@@ -149,16 +149,25 @@ function Get-McStatus([int]$port) {
 }
 
 # ---------- 子服 RCON，只监听本机 ----------
+# 服务端启动时会重写 server.properties，正在写的时候也要能读
+function Read-Lines([string]$f) {
+    for ($i = 0; ; $i++) {
+        try {
+            $in = New-Object IO.FileStream $f, 'Open', 'Read', ([IO.FileShare]'ReadWrite, Delete')
+            try { return (New-Object IO.StreamReader $in, $Latin1).ReadToEnd() -split '\r?\n' } finally { $in.Dispose() }
+        } catch { if ($i -ge 20) { throw }; Start-Sleep -Milliseconds 100 }
+    }
+}
 function Get-Props([string]$dir) {
     $f = Join-Path $dir 'server.properties'; $h = @{}
-    if (Test-Path -LiteralPath $f) { foreach ($l in [IO.File]::ReadAllLines($f, $Latin1)) { if ($l -match '^([^#=]+)=(.*)$') { $h[$Matches[1].Trim()] = $Matches[2] } } }
+    if (Test-Path -LiteralPath $f) { foreach ($l in Read-Lines $f) { if ($l -match '^([^#=]+)=(.*)$') { $h[$Matches[1].Trim()] = $Matches[2] } } }
     $h
 }
 # 只改给出的几项，其余原样保留。返回有没有改动
 function Set-Props([string]$dir, $want) {
     $f = Join-Path $dir 'server.properties'; $changed = $false
     $lines = New-Object Collections.Generic.List[string]
-    if (Test-Path -LiteralPath $f) { $lines.AddRange([string[]][IO.File]::ReadAllLines($f, $Latin1)) }
+    if (Test-Path -LiteralPath $f) { $lines.AddRange([string[]]@(Read-Lines $f)); while ($lines.Count -and -not $lines[$lines.Count - 1]) { $lines.RemoveAt($lines.Count - 1) } }
     foreach ($k in $want.Keys) {
         $i = $lines.FindIndex([Predicate[string]] { param($l) $l -match ('^\s*' + [regex]::Escape($k) + '\s*=') }); $line = "$k=$($want[$k])"
         if ($i -lt 0) { $lines.Add($line) } elseif ($lines[$i] -eq $line) { continue } else { $lines[$i] = $line }
@@ -391,8 +400,9 @@ function Start-Server($svc) {
     if (-not $window) {
         if ($svc.Kind -eq 'backend') { Enable-Rcon $svc.Dir $svc.Port; Remove-Item (Join-Path $svc.Dir '.panel-stop'), (Join-Path $svc.Dir '.panel-restart') -ErrorAction SilentlyContinue }
         if ($svc.Kind -ne 'console') { Update-RunMemory $svc }
-        Open-Window $svc
     }
+    $p = if ($svc.Kind -eq 'backend') { Get-Props $svc.Dir }
+    if (-not $window) { Open-Window $svc }
     Set-Detail "等待端口 $($svc.Port) 打开"
     # 第一次启动要下载原版文件、生成世界，多等一会儿
     $limit = switch ($svc.Kind) { 'backend' { if (Test-Path -LiteralPath (Join-Path $svc.Dir 'logs\latest.log')) { 300 } else { 1200 } } 'proxy' { 120 } default { 40 } }
@@ -405,7 +415,6 @@ function Start-Server($svc) {
     } $limit "超过 $limit 秒还没启动好，请看它的窗口"
     # 游戏端口在插件加载之前就打开了，RCON 要等插件和世界都加载完才打开
     if ($svc.Kind -eq 'backend') {
-        $p = Get-Props $svc.Dir
         if ($p['enable-rcon'] -eq 'true' -and $p['rcon.port']) {
             Set-Detail '正在加载插件和世界'
             Wait-Until {
