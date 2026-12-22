@@ -448,6 +448,31 @@ $ui.Min.Add_Click({ $Window.WindowState = 'Minimized' })
 $ui.Max.Add_Click({ $Window.WindowState = if ($Window.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' } })
 # 无边框窗口最大化时会超出屏幕一圈，用边距补回来
 $Window.Add_StateChanged({ $ui.Root.Margin = if ($Window.WindowState -eq 'Maximized') { '7' } else { '0' } })
+# ---------- 屏幕自适应 ----------
+# 内容比例：窗口小于 1100×720 时整体等比缩小，很大时放大，中间保持原样
+function Get-Fit([double]$w, [double]$h) {
+    $s = [Math]::Min($w / 1100, $h / 720); if ($s -ge 1) { $s = [Math]::Max(1.0, [Math]::Min($w / 1700, $h / 1060)) }
+    [Math]::Round([Math]::Max(0.55, [Math]::Min(1.6, $s)), 3)
+}
+function Set-Fit([double]$w, [double]$h) {
+    $s = Get-Fit $w $h; if ($s -eq $script:Fit) { return }; $script:Fit = $s
+    $ui.Root.LayoutTransform = New-Object Windows.Media.ScaleTransform $s, $s
+    # Display 模式只适合原尺寸，缩放后字距会乱
+    [Windows.Media.TextOptions]::SetTextFormattingMode($ui.Root, $(if ($s -eq 1) { 'Display' } else { 'Ideal' }))
+    [Windows.Shell.WindowChrome]::GetWindowChrome($Window).CaptionHeight = 56 * $s
+}
+# 窗口不超过屏幕去掉任务栏以后的部分，居中。打开时和分辨率变化时调用
+function Set-WindowSize($area) {
+    $script:ScreenKey = "$area"
+    $Window.MaxWidth = $area.Width + 14; $Window.MaxHeight = $area.Height + 14
+    $Window.MinWidth = [Math]::Min(640, $area.Width); $Window.MinHeight = [Math]::Min(420, $area.Height)
+    $Window.Width = [Math]::Min(1240, $area.Width - 16); $Window.Height = [Math]::Min(820, $area.Height - 16)
+    $Window.Left = $area.Left + ($area.Width - $Window.Width) / 2; $Window.Top = $area.Top + ($area.Height - $Window.Height) / 2
+}
+Set-WindowSize ([Windows.SystemParameters]::WorkArea); Set-Fit $Window.Width $Window.Height
+$Window.Add_SizeChanged({ $m = if ($Window.WindowState -eq 'Maximized') { 14 } else { 0 }; Set-Fit ($Window.ActualWidth - $m) ($Window.ActualHeight - $m) })
+$ScreenTimer = New-Object Windows.Threading.DispatcherTimer; $ScreenTimer.Interval = '0:0:1'
+$ScreenTimer.Add_Tick({ $a = [Windows.SystemParameters]::WorkArea; if ("$a" -ne $script:ScreenKey) { Set-WindowSize $a } }); $ScreenTimer.Start()
 $ui.Close.Add_Click({ $Window.Close() })
 $Window.Add_Closing({ if ($Sync.Job -and -not $script:Force) { $_.Cancel = $true; Show-Dialog '还没做完' "$($Sync.Job)。现在关窗口会停在半路，比如子服关了却没有再启动。" '仍要关闭' { $script:Force = $true; $Window.Close() } } })
 
