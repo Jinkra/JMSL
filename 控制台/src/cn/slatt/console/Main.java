@@ -1,0 +1,76 @@
+package cn.slatt.console;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.BindException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+
+/** SLATT团队MC服务器远程控制面板。用法：java -jar console.jar，设置在同目录的 config.properties。 */
+public final class Main {
+    /** 退出码 3 表示已经有一个面板在运行，run.bat 看到它就不再重试。 */
+    private static final int ALREADY_RUNNING = 3;
+    private static final char[] PASS = "slatt-console".toCharArray(); // 只为满足证书格式，保密靠文件本身
+
+    private Main() {}
+
+    public static void main(String[] args) throws Exception {
+        // 断掉迟迟不发完请求的连接，避免被空连接占住；JDK 只在首次使用时读取
+        System.setProperty("sun.net.httpserver.maxReqTime", "30");
+        System.setProperty("sun.net.httpserver.maxRspTime", "60");
+        System.setProperty("jdk.httpserver.maxConnections", "300");
+        Path home = Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent();
+        Config config = Config.load(home);
+        try {
+            new Web(config, tls(home.resolve("data"), config.origins()), Sessions.Limits.NORMAL);
+        } catch (BindException e) {
+            log("端口 " + config.port() + " 已被占用，面板可能已经在运行");
+            System.exit(ALREADY_RUNNING);
+        }
+        log("面板已启动：" + String.join("  ", config.origins()) + "（监听 " + config.bind() + ":" + config.port() + "）");
+    }
+
+    static synchronized void log(String text) {
+        System.out.println(LocalDateTime.now().format(DateTimeFormatter.ofPattern("MM-dd HH:mm:ss ")) + text);
+    }
+
+    /** 没有 cert.p12 时生成自签名证书。想用正式证书，换掉这个文件即可（格式 PKCS12，口令 slatt-console）。 */
+    static SSLContext tls(Path dir, List<String> origins) throws IOException, GeneralSecurityException {
+        Path file = Files.createDirectories(dir).resolve("cert.p12");
+        if (!Files.exists(file)) {
+            String names = origins.stream().map(o -> URI.create(o).getHost()).distinct()
+                .map(h -> (h.matches("[\\d.]+") ? "ip:" : "dns:") + h).collect(Collectors.joining(","));
+            Process p = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "keytool").toString(),
+                "-genkeypair", "-alias", "web", "-keyalg", "EC", "-groupname", "secp256r1", "-validity", "3650",
+                "-dname", "CN=SLATT MC Console", "-ext", "san=" + names, "-storetype", "PKCS12", "-keystore", file.toString(),
+                "-storepass", new String(PASS)).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            try {
+                if (!p.waitFor(30, TimeUnit.SECONDS) || p.exitValue() != 0) throw new IOException("keytool 生成证书失败");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException(e);
+            } finally {
+                p.destroy();
+            }
+        }
+        KeyStore store = KeyStore.getInstance("PKCS12");
+        try (InputStream in = Files.newInputStream(file)) {
+            store.load(in, PASS);
+        }
+        KeyManagerFactory keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        keys.init(store, PASS);
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(keys.getKeyManagers(), null, null);
+        return context;
+    }
+}

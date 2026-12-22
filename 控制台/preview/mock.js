@@ -1,0 +1,121 @@
+'use strict'
+// 预览用的假后端：数据全在内存里，刷新就复原，不连接任何服务器。
+{
+  const now = Date.now(), MIN = 60000, uuid = n => { let x = 7; for (const c of n) x = (x * 31 + c.charCodeAt(0)) >>> 0; const s = x.toString(16).padStart(8, '0'); return `${s}-4bb9-3517-8202-${(s + s).slice(0, 12)}` }
+  let signed = !/login/.test(location.search), step = null, target = null, proxyStart = now - 21 * 3600e3, rev = 1
+  const first = ['Jinkra', 'StarRiver', 'Maple_Leaf', 'Time_Keeper_', 'PixelFox', '.Bedrock_Fox', 'SnowLantern']
+  const history = Array.from({ length: 170 }, (_, i) => ({ time: now - (170 - i) * 5000, tps: Math.min(20, 19.96 + Math.sin(i / 9) * .05 - (i > 96 && i < 108 ? 1.9 : 0)), mspt: 11 + Math.sin(i / 7) * 2.4 + (i > 96 && i < 108 ? 24 : 0) + (i % 5) * .5, cpu: .21 + Math.sin(i / 11) * .05 + (i > 96 && i < 108 ? .25 : 0) + (i % 3) * .008, memory: (19.4 + Math.sin(i / 30) * .3) * 2 ** 30, players: 7 }))
+  const F = (key, group, label, help, type, value, extra = {}) => ({ key, group, label, help, type, value, options: [], min: 0, max: 300, managed: false, applies: key.startsWith('velocity:') ? 'proxy' : 'server', ...extra })
+  const fields = [
+    F('motd', '基本', '服务器介绍', '', 'text', 'SLATT 2027 跨年大厅 / 一起看烟花', { managed: true }), F('max-players', '基本', '子服人数上限', '满了以后代理也送不进来', 'number', '66', { min: 1, max: 1000 }),
+    F('gamemode', '基本', '默认游戏模式', '新玩家第一次进来时的模式', 'choice', 'adventure', { options: ['survival=生存', 'creative=创造', 'adventure=冒险', 'spectator=旁观'] }), F('difficulty', '基本', '难度', '', 'choice', 'peaceful', { options: ['peaceful=和平', 'easy=简单', 'normal=普通', 'hard=困难'] }), F('hardcore', '基本', '极限模式', '死亡后变成旁观者', 'toggle', 'false'),
+    F('enforce-whitelist', '准入', '立即踢出名单外的玩家', '移出白名单时立即踢出', 'toggle', 'false'), F('player-idle-timeout', '准入', '挂机多久踢出（分钟）', '0 表示不踢', 'number', '0', { max: 1440 }), F('spawn-protection', '准入', '出生点保护半径', '半径内只有 OP 能改方块，0 为关闭', 'number', '16', { max: 1000 }), F('allow-flight', '准入', '允许飞行', '关闭后，被判定飞行的非创造玩家会被踢出', 'toggle', 'true'),
+    F('view-distance', '性能', '视距（区块）', '越大越吃 CPU、内存和带宽', 'number', '8', { min: 2, max: 32 }), F('simulation-distance', '性能', '模拟距离（区块）', '生物和红石的运算范围', 'number', '6', { min: 2, max: 32 }), F('entity-broadcast-range-percentage', '性能', '实体可见距离（%）', '影响能从多远看到生物、烟花等', 'number', '100', { min: 10, max: 1000 }), F('sync-chunk-writes', '性能', '同步写入区块', '关闭更流畅，断电时可能丢最近的改动', 'toggle', 'false'),
+    F('resource-pack', '资源包', '资源包地址', 'http 或 https 开头，留空为不使用', 'text', ''), F('require-resource-pack', '资源包', '必须使用资源包', '拒绝的玩家会被断开', 'toggle', 'false'),
+    F('velocity:motd', '代理', '代理介绍', '', 'text', 'SLATT 2027 跨年大厅 / 一起看烟花', { managed: true }), F('velocity:show-max-players', '代理', '显示的人数上限', '只是显示，不限制人数', 'number', '100', { min: 1, max: 100000 })]
+  // 每个子服一份自己的数据；PREVIEW_MULTI 时演示三个子服
+  const server = (id, name, port, more) => ({ id, name, port, joined: true, problem: '', up: true, start: now - 21.5 * 3600e3, online: [], white: [], whiteOn: false, ops: ['Jinkra'], bans: [], memory: 4.1, cpu: .05, max: 66,
+    fields: fields.filter(f => f.applies === 'server').map(f => ({ ...f })), rules: { ...rules }, ...more })
+  const proxyFields = fields.filter(f => f.applies === 'proxy'), changed = list => list.filter(f => !f.managed && f.was !== undefined && f.was !== f.value).map(f => f.label), settle = list => list.forEach(f => { delete f.was })
+  const setField = (f, v) => { f.was ??= f.value; f.value = v }
+  const backups = [[40, 0, { 'max-players': '50', 'view-distance': '8' }], [26 * 60, 0, { 'spawn-protection': '0' }], [27 * 60, 1, { 'velocity:show-max-players': '66' }]].map(([m, p, was]) => { const t = new Date(now - m * MIN), z = n => String(n).padStart(2, '0'); return { name: `${p ? 'velocity.toml' : 'server.properties'}.${t.getFullYear()}${z(t.getMonth() + 1)}${z(t.getDate())}-${z(t.getHours())}${z(t.getMinutes())}${z(t.getSeconds())}-000`, time: +t, proxy: !!p, was } })
+  const G = [['default', '玩家', 0], ['vip', '贵宾', 10], ['builder', '建筑师', 20], ['zhuguan', '主管', 80], ['admin', '管理员', 100]].map(([name, label, weight]) => ({ name, label, weight, admin: weight > 50 }))
+  const users = [...first, 'Alex_Wu', 'Cloudberry', 'Kirin_07', 'MoonCake', 'PaperCrane', 'RedPanda22', 'Steve_Lee', 'TeaTime'].map((name, i) => ({ uuid: uuid(name), name, primary: i === 0 ? 'admin' : i === 1 ? 'zhuguan' : 'default', groups: [i === 0 && 'admin', i === 1 && 'zhuguan', i % 5 === 2 && 'builder', i % 4 === 3 && 'vip'].filter(Boolean).map(group => ({ group, value: true, server: 'global', world: 'global', contexts: '{}', expiry: group === 'vip' ? Math.floor(now / 1000) + 7 * 86400 : 0 })) }))
+  const rules = { advance_time: 'false', advance_weather: 'false', pvp: 'false', keep_inventory: 'true', fall_damage: 'false', immediate_respawn: 'true', natural_health_regeneration: 'true', respawn_radius: '0', spawn_mobs: 'false', spawn_monsters: 'false', spawn_phantoms: 'false', mob_griefing: 'false', tnt_explodes: 'false', block_drops: 'true', random_tick_speed: '0', spread_vines: 'false', show_death_messages: 'true', show_advancement_messages: 'false', log_admin_commands: 'true', command_blocks_work: 'true', max_block_modifications: '32768' }
+  const servers = [server('lobby', '大厅', 30066, { online: [...first], white: ['StarRiver', 'Maple_Leaf', 'Time_Keeper_', 'PixelFox'], whiteOn: true, memory: 16.9, cpu: .14, bans: [{ name: 'xX_Griefer_Xx', reason: '在大厅放岩浆', created: '2026-12-20 21:14:08 +0800' }] })]
+  if (window.PREVIEW_MULTI) {
+    servers[0].memory = 10.2
+    servers.push(server('survival', '生存服', 30067, { online: ['Alex_Wu', 'Cloudberry', 'Kirin_07', 'MoonCake', 'RedPanda22'], start: now - 5 * 3600e3, memory: 6.4, cpu: .09, max: 40 }), server('build', '建筑服', 30068, { up: false, memory: 3 }), server('creative', '创造服', 30069, { up: false, joined: false, problem: '还没写进代理的 velocity.toml，玩家进不去' }))
+    const f = servers[1].fields, set = (key, value) => { const x = f.find(x => x.key === key); x.value = value; delete x.was }
+    set('gamemode', 'survival'); set('difficulty', 'hard'); set('max-players', '40')
+    Object.assign(servers[1].rules, { advance_time: 'true', advance_weather: 'true', spawn_mobs: 'true', spawn_monsters: 'true', fall_damage: 'true', keep_inventory: 'false', random_tick_speed: '3' })
+    setField(f.find(x => x.key === 'simulation-distance'), '8')
+  }
+  setField(servers[0].fields.find(f => f.key === 'view-distance'), '10')
+  const of = id => servers.find(s => s.id === id) || servers[0], several = b => b.server === '*' ? servers : [of(b.server)], where = b => servers.length < 2 ? '' : b.server === '*' ? '全部子服：' : of(b.server).name + '：'
+  const audits = [['重载代理配置', 'velocity reload', 12], ['修改配置', '视距（区块）：8 → 10', 18], ['控制台命令', '大厅：jfw schedule list', 25], ['踢出玩家', 'xX_Griefer_Xx：在大厅放岩浆', 63, false], ['白名单', '添加 Time_Keeper_、PixelFox', 1100], ['修改 gamerule', 'minecraft:overworld pvp：true → false', 1190], ['加入权限组', 'Maple_Leaf → builder', 1310], ['登录', '', 1330]].map(([action, detail, m, ok = true]) => ({ time: now - m * MIN, user: 'Jinkra', ip: '192.0.2.10', action, detail, ok }))
+  const plug = (name, version, description, file, mb, more = {}) => ({ name, version, description, file, size: mb * 2 ** 20, modified: now - 9e7, pending: false, broken: false, ...more })
+  const plugins = { lobby: [plug('AuthMe', '5.7.0', '登录和注册', 'AuthMe-5.7.0.jar', .9), plug('AxiomPaper', '6.0.1+1.21.11', '', 'AxiomPaperPlugin-6.0.1-for-MC1.21.11.jar', 7.1), plug('Citizens', '2.0.43', '', 'Citizens-2.0.43-b4220.jar', 4.2), plug('', '', '', 'core.jar', .1, { broken: true }), plug('JinkraFireworks', '1.6.2', '可热重载的烟花秀', 'JinkraFireworks.jar', .1, { pending: true }), plug('LuckPerms', '5.5.61', 'A permissions plugin', 'LuckPerms-Bukkit-5.5.61.jar', 1.4), plug('SlattLittleSkin', '1.1.0', 'LittleSkin 和正版皮肤', 'SlattLittleSkin.jar', .01), plug('ViaVersion', '5.13.2', 'Allow newer clients to join older server versions', 'ViaVersion-5.13.2.jar', 6.3)], proxy: [plug('Geyser', '2.9.0', '', 'Geyser-Velocity.jar', 17), plug('LuckPerms', '5.5.61', 'A permissions plugin', 'LuckPerms-Velocity-5.5.61.jar', 1.4), plug('MiniMOTD', '2.2.4', '', 'minimotd-velocity-2.2.4.jar', .8), plug('SlattConsole', '1.0.0', '网页控制台的命令通道', 'SlattConsole.jar', .01), plug('TAB', '6.1.0', '', 'TAB.v6.1.0.jar', 8)] }
+  const log = { lobby: ['[18:52:45] [Server thread/INFO]: [JinkraFireworks] 核心已启动，演出 2 场', '[18:52:51] [Server thread/INFO]: Jinkra issued server command: /jfw play newyear2027', '[18:52:51] [Server thread/INFO]: [JinkraFireworks] 播报：烟花燃放开始：SLATT 2027 跨年大秀', '[18:53:20] [Server thread/WARN]: Can\'t keep up! Is the server overloaded? Running 2104ms or 42 ticks behind', '[18:56:03] [Server thread/INFO]: [JinkraFireworks] 播报：烟花燃放结束：SLATT 2027 跨年大秀', '[19:02:11] [Async Chat Thread - #12/INFO]: [大厅][主管] StarRiver: 新年快乐！', '[19:03:40] [ForkJoinPool.commonPool-worker-1/ERROR]: [SkinsRestorer] Error while clearing skin', 'net.skinsrestorer.shared.exception.DataRequestExceptionShared: Failed to get profile', '\tat net.skinsrestorer.shared.connections.MojangAPIImpl.getProfile(MojangAPIImpl.java:240)', '[19:05:02] [Server thread/INFO]: SnowLantern joined the game'], proxy: ['[18:05:20 INFO]: Listening on /[0:0:0:0:0:0:0:0]:25565', '[18:05:21 INFO] [geyser]: Started Geyser on UDP port 19132', '[19:05:01 INFO]: [connected player] SnowLantern (/192.0.2.44:51022) has connected'] }
+  for (const s of servers.slice(1)) { plugins[s.id] = plugins.lobby.filter(p => /LuckPerms|ViaVersion/.test(p.name)); log[s.id] = [`[13:58:02] [Server thread/INFO]: Starting minecraft server version 1.21.11`, `[13:58:09] [Server thread/INFO]: Done (6.812s)! For help, type "help"`, ...s.online.map((n, i) => `[1${4 + i % 5}:2${i}:11] [Server thread/INFO]: ${n} joined the game`)] }
+  const add = (action, detail, ok = true) => audits.unshift({ time: Date.now(), user: 'Jinkra', ip: '192.0.2.10', action, detail, ok })
+  const no = (status, error, confirm = false) => { throw { status, error, confirm } }
+  const later = (texts, done) => { const next = () => { step = texts.shift() || null; if (step) setTimeout(next, 2500); else { target = null; done() } }; next() }
+  let batch = { running: false, title: '', done: 0, total: 0, changed: 0, skipped: 0, failed: [] }
+
+  const read = (path, q) => {
+    const S = of(q.get('server'))
+    switch (path) {
+      case '/api/me': return signed ? { name: 'Jinkra', csrf: 'preview' } : no(401, '')
+      case '/api/status': {
+        const t = Date.now(), last = history.at(-1), live = servers.filter(s => s.up), count = live.reduce((n, s) => n + s.online.length, 0)
+        if (t - last.time > 4500) history.push({ time: t, cpu: .2 + Math.random() * .06, memory: (2.6 + live.reduce((n, s) => n + s.memory, 0)) * 2 ** 30, tps: 19.97, mspt: 10 + Math.random() * 4 })
+        const view = h => ({ time: h.time, cpu: h.cpu, memory: h.memory, players: count, servers: Object.fromEntries(servers.map((s, i) => [s.id, s.up ? { tps: h.tps, mspt: h.mspt * (i ? .6 : 1), players: s.online.length } : { players: 0 }])) })
+        const p = history.at(-1), at = view(p)
+        return { time: t, step, target, pending: { servers: Object.fromEntries(servers.map(s => [s.id, s.up ? changed(s.fields) : []])), proxy: changed(proxyFields) }, missing: window.PREVIEW_MULTI ? ['event'] : [],
+          servers: servers.map(s => ({ id: s.id, name: s.name, port: s.port, joined: s.joined, problem: s.problem, up: s.up, players: s.up ? s.online.map(name => ({ name, uuid: uuid(name) })) : [], ...(s.up && { memory: s.memory * 2 ** 30, cpu: s.cpu, started: s.start, maxPlayers: s.max, ...at.servers[s.id], players: s.online.map(name => ({ name, uuid: uuid(name) })) }) })),
+          proxy: { up: true, memory: 1.8 * 2 ** 30, cpu: .02, started: proxyStart }, database: { up: true }, cpu: p.cpu, memory: { used: p.memory, total: 24 * 2 ** 30 }, disk: { used: 4.9 * 2 ** 30, total: 160 * 2 ** 30 }, history: history.filter(h => t - h.time < 15 * MIN).map(view) }
+      }
+      case '/api/ops': return { ops: S.ops.map(name => ({ name, uuid: uuid(name), level: 4 })) }
+      case '/api/whitelist': return { on: S.whiteOn, kick: false, easy: false, players: S.white.map(name => ({ name, uuid: uuid(name) })) }
+      case '/api/bans': return { bans: S.bans }
+      case '/api/settings': return { rev: String(rev), pending: changed(S.fields).length > 0, fields: [...S.fields, ...proxyFields].map(f => ({ ...f, pending: (f.applies === 'proxy' || S.up) && f.was !== undefined && f.was !== f.value })) }
+      case '/api/backups': { const mine = backups.filter(b => b.proxy || S === servers[0]); if (!q.get('name')) return { backups: mine }; const b = backups.find(b => b.name === q.get('name')); return { rev: String(rev), changes: Object.entries(b.was).map(([key, was]) => { const f = [...S.fields, ...proxyFields].find(f => f.key === key); return { key, label: f.label, was, now: f.value } }).filter(c => c.was !== c.now) } }
+      case '/api/plugins': return { plugins: plugins[q.get('server')] }
+      case '/api/log': { const l = log[q.get('server')], from = Number(q.get('from')); return { text: l.slice(Math.max(0, from)).map(x => x + '\n').join(''), pos: l.length, id: 'x', reset: from < 0 } }
+      case '/api/groups': return { primaryStored: false, total: users.length, groups: G.map(g => ({ ...g, members: g.name === 'default' ? users.filter(u => !u.groups.length).length : users.filter(u => u.groups.some(x => x.group === g.name)).length })) }
+      case '/api/groups/batch': if (batch.running && (batch.done = Math.min(batch.total, batch.done + 3)) === batch.total) batch.running = false; return batch
+      case '/api/users': { const hit = users.filter(u => u.name.toLowerCase().includes(q.get('q').toLowerCase()) && (!q.get('group') || (q.get('group') === 'default' ? !u.groups.length : u.groups.some(g => g.group === q.get('group'))))); return { total: hit.length, users: hit.slice(q.get('page') * q.get('size')).slice(0, q.get('size')) } }
+      case '/api/users/resolve': { const names = q.get('names').split(','), hit = users.filter(u => names.some(n => n.toLowerCase() === u.name.toLowerCase())); return { users: hit, missing: names.filter(n => !hit.some(u => u.name.toLowerCase() === n.toLowerCase())) } }
+      case '/api/worlds': return !S.up ? no(503, '连不上子服，它可能没有运行或正在启动') : { worlds: ['minecraft:overworld', 'minecraft:the_nether', 'minecraft:the_end'] }
+      case '/api/gamerules': return S.up ? { rules: S.rules } : no(503, '连不上子服，它可能没有运行或正在启动')
+      case '/api/audit': return { records: audits }
+    }
+    no(404, '预览里没有这个接口')
+  }
+  const user = b => users.find(u => u.uuid === b.uuid), join = (u, group, seconds) => { u.groups = u.groups.filter(g => g.group !== group); u.groups.push({ group, value: true, server: 'global', world: 'global', contexts: '{}', expiry: seconds ? Math.floor(Date.now() / 1000) + seconds : 0 }) }
+  const write = (path, b) => {
+    const S = of(b.server), all = several(b), at = where(b)
+    const sure = text => { if (!b.confirm) no(409, text, true) }
+    switch (path) {
+      case '/api/logout': signed = false; return {}
+      case '/api/alive': return {}
+      case '/api/power':
+        if (step) no(409, '正在处理上一个操作：' + step)
+        target = b.action === 'restart-proxy' ? 'proxy' : S.id
+        if (b.action === 'start') later(['等待部署器启动' + S.name], () => { S.up = true; S.start = Date.now(); settle(S.fields) })
+        else if (b.action === 'restart-proxy') { sure(`重启代理会断开所有在线玩家，大约半分钟后可以重新进服。确定重启吗？`); later(['正在重启代理', '等待代理重新启动'], () => { proxyStart = Date.now(); settle(proxyFields) }) }
+        else {
+          const re = b.action === 'restart', verb = re ? '重启' : '关闭', move = S !== servers[0]
+          sure(`确定${verb}${S.name}吗？现在有 ${S.online.length} 人在线，会先公告倒计时 10 秒，然后${move ? `把他们送到${servers[0].name}${re ? '，重启好再送回来' : ''}` : '断开连接'}。`)
+          later([S.name + verb + '倒计时 5 秒', ...(move ? ['把玩家送到' + servers[0].name] : []), '正在保存并关闭' + S.name, ...(re ? [`等待${S.name}重新启动`] : [])], () => { S.up = re; S.start = Date.now(); settle(S.fields) })
+        }
+        return add('开关服', { start: '启动' + S.name, stop: '关闭' + S.name, restart: '重启' + S.name, 'restart-proxy': '重启代理' }[b.action])
+      case '/api/proxy/reload': settle(proxyFields); return add('重载代理配置', 'velocity reload')
+      case '/api/players/kick': S.online = S.online.filter(n => n !== b.name); return add('踢出玩家', at + b.name + (b.reason && '：' + b.reason))
+      case '/api/bans/add': if (all.every(s => s.bans.some(x => x.name === b.name))) no(400, b.name + ' 已经被封禁'); for (const s of all) { s.online = s.online.filter(n => n !== b.name); s.bans = [...s.bans.filter(x => x.name !== b.name), { name: b.name, reason: b.reason, created: '刚刚' }] } return add('封禁玩家', at + b.name)
+      case '/api/bans/remove': for (const s of all) s.bans = s.bans.filter(x => x.name !== b.name); return add('解除封禁', at + b.name)
+      case '/api/announce': return add('发公告', at + b.text)
+      case '/api/ops/add': sure(`OP 拥有服务器的全部命令权限。确定给 ${b.name} OP 吗？请确认名字没有写错。`); for (const s of all) if (!s.ops.includes(b.name)) s.ops.push(b.name); return add('添加 OP', at + b.name)
+      case '/api/ops/remove': sure(`确定移除 ${b.name} 的 OP 吗？`); for (const s of all) s.ops = s.ops.filter(n => n !== b.name); return add('移除 OP', at + b.name)
+      case '/api/whitelist/power': sure(b.on === 'true' ? `打开后只有名单里的 ${S.white.length} 人和 OP 能进服。确定打开吗？` : '关闭后任何人都能进服。确定关闭吗？'); S.whiteOn = b.on === 'true'; return add('白名单', at + (S.whiteOn ? '打开' : '关闭'))
+      case '/api/whitelist/add': S.white = [...new Set([...S.white, ...b.names])]; add('白名单', at + '添加 ' + b.names.join('、')); return { reply: `已添加 ${b.names.length} 人` }
+      case '/api/whitelist/remove': S.white = S.white.filter(n => !b.names.includes(n)); add('白名单', at + '移除 ' + b.names.join('、')); return { reply: `已移除 ${b.names.length} 人` }
+      case '/api/settings': rev++; add('修改配置', at + Object.entries(b.changes).map(([k, v]) => { const f = [...S.fields, ...proxyFields].find(f => f.key === k), t = `${f.label}：${f.value} → ${v}`; setField(f, v); return t }).join('；')); return {}
+      case '/api/gamerules': S.rules[b.rule] = b.value; return add('修改 gamerule', at + `${b.world} ${b.rule} → ${b.value}`)
+      case '/api/groups/add': if (G.find(g => g.name === b.group).admin) sure('这个组拥有管理权限，确定加入吗？'); join(user(b), b.group, b.seconds); return add('加入权限组', user(b).name + ' → ' + b.group)
+      case '/api/groups/remove': user(b).groups = user(b).groups.filter(g => g.group !== b.group); return add('移出权限组', user(b).name + ' ← ' + b.group)
+      case '/api/groups/primary': user(b).primary = b.group; return add('设置主组', user(b).name + ' → ' + b.group)
+      case '/api/groups/batch': for (const id of b.uuids) { const u = user({ uuid: id }); b.action === 'add' ? join(u, b.group, b.seconds) : u.groups = u.groups.filter(g => g.group !== b.group) } batch = { running: true, title: b.action === 'add' ? '批量加入' : '批量移出', done: 0, total: b.uuids.length, changed: b.uuids.length, skipped: 0, failed: [] }; return add('批量修改权限组', `${b.group}，${b.uuids.length} 人`)
+      case '/api/command': { const c = b.command.replace(/^\//, ''), s = b.server || 'lobby'; if (/^(stop|shutdown|reload|op |deop )/.test(c + ' ')) sure('这条命令影响较大，确定执行吗？\n' + c); add('控制台命令', (s === 'proxy' ? '代理' : S.name) + '：' + c); return { reply: s === 'proxy' ? '' : /^tps/.test(c) ? '§6TPS from last 5s, 1m, 5m, 15m: §a20.0, §a20.0, §a19.9, §a20.0' : /list$/.test(c) && !/jfw/.test(c) ? `There are ${S.online.length} of a max of ${S.max} players online: ${S.online.join(', ')}` : /jfw schedule list/.test(c) ? '#5 §bnewyear2027§r 2026-12-31 23:59:30 首爆，等待' : '§7预览模式，没有真的执行' } }
+    }
+    no(404, '预览里没有这个接口')
+  }
+  window.fetch = async (url, opt = {}) => {
+    const u = new URL(url, 'https://preview.invalid')
+    await new Promise(r => setTimeout(r, 60))
+    try { const body = opt.method === 'POST' ? write(u.pathname, JSON.parse(opt.body)) : read(u.pathname, u.searchParams); return new Response(JSON.stringify(body || {})) } catch (e) { if (!e.status) throw e; return new Response(JSON.stringify(e), { status: e.status }) }
+  }
+  // 登录按钮原本会跳去 slatt.cn，预览里直接当作登录成功
+  addEventListener('click', e => { if (e.target.closest?.('.login button')) { e.stopImmediatePropagation(); signed = true; app.replaceChildren(); call('/api/me').then(r => { csrf = r.csrf; me = r.name; shell() }) } }, true)
+}

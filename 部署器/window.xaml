@@ -1,0 +1,155 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SLATT团队服务器部署器" Width="1240" Height="820" MinWidth="1000" MinHeight="640" WindowStartupLocation="CenterScreen"
+        Background="#0B0B0A" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display" WindowStyle="None">
+  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="56" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
+  <Grid x:Name="Root" Background="#0B0B0A" TextElement.Foreground="#F5F2EA" TextElement.FontSize="14" TextElement.FontFamily="Segoe UI, Microsoft YaHei UI">
+    <Grid.Resources>
+      <SolidColorBrush x:Key="Bg" Color="#0B0B0A"/><SolidColorBrush x:Key="Panel" Color="#141413"/><SolidColorBrush x:Key="Raised" Color="#1E1D1B"/><SolidColorBrush x:Key="Hover" Color="#262522"/>
+      <SolidColorBrush x:Key="Line" Color="#2B2A27"/><SolidColorBrush x:Key="Edge" Color="#403E39"/><SolidColorBrush x:Key="Ink" Color="#F5F2EA"/><SolidColorBrush x:Key="Soft" Color="#AAA598"/><SolidColorBrush x:Key="Faint" Color="#8B867A"/>
+      <SolidColorBrush x:Key="Gold" Color="#FFDA4D"/><SolidColorBrush x:Key="OnGold" Color="#1C1602"/><SolidColorBrush x:Key="Good" Color="#63D392"/><SolidColorBrush x:Key="Wait" Color="#FFA05C"/><SolidColorBrush x:Key="Bad" Color="#FF766C"/><SolidColorBrush x:Key="Link" Color="#9CC0FF"/>
+      <SolidColorBrush x:Key="WaitBg" Color="#33231A"/>
+      <FontFamily x:Key="Figure">Bahnschrift, Segoe UI, Microsoft YaHei UI</FontFamily><FontFamily x:Key="Mono">Cascadia Mono, Consolas, Microsoft YaHei</FontFamily>
+
+      <Style x:Key="Focus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Margin="-3" RadiusX="11" RadiusY="11" Stroke="#FFDA4D" StrokeThickness="2"/></ControlTemplate></Setter.Value></Setter></Style>
+      <Style x:Key="H1" TargetType="TextBlock"><Setter Property="FontSize" Value="28"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+      <Style x:Key="H2" TargetType="TextBlock"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+      <Style x:Key="Note" TargetType="TextBlock"><Setter Property="FontSize" Value="13"/><Setter Property="Foreground" Value="{StaticResource Soft}"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+      <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="{StaticResource Panel}"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="14"/><Setter Property="Padding" Value="22,18"/><Setter Property="Margin" Value="0,0,0,14"/></Style>
+
+      <Style x:Key="Btn" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="{StaticResource Edge}"/><Setter Property="Padding" Value="15,0"/><Setter Property="Height" Value="36"/><Setter Property="Margin" Value="0,0,8,0"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+          <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/></Border>
+          <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="#262522"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.75"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="Main" TargetType="Button" BasedOn="{StaticResource Btn}">
+        <Setter Property="Foreground" Value="{StaticResource OnGold}"/><Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+          <Border x:Name="B" Background="#FFDA4D" CornerRadius="9"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/></Border>
+          <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="#FFE47A"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.8"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource Btn}"><Setter Property="Foreground" Value="{StaticResource Bad}"/><Setter Property="BorderBrush" Value="#6B3431"/></Style>
+      <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource Btn}"><Setter Property="Height" Value="30"/><Setter Property="Padding" Value="11,0"/><Setter Property="FontSize" Value="13"/><Setter Property="Margin" Value="6,0,0,0"/></Style>
+      <Style x:Key="SmallDanger" TargetType="Button" BasedOn="{StaticResource Small}"><Setter Property="Foreground" Value="{StaticResource Bad}"/><Setter Property="BorderBrush" Value="#6B3431"/></Style>
+      <Style x:Key="Chrome" TargetType="Button">
+        <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/><Setter Property="Width" Value="44"/><Setter Property="Height" Value="32"/><Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="B" Background="Transparent" CornerRadius="8"><Path Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stroke="#AAA598" StrokeThickness="1.2" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="#262522"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="Nav" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource Soft}"/><Setter Property="Height" Value="42"/><Setter Property="Margin" Value="0,0,0,3"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+          <Border x:Name="B" Background="Transparent" CornerRadius="10"><StackPanel Orientation="Horizontal" Margin="13,0"><Viewbox Width="18" Height="18"><Canvas Width="24" Height="24"><Path x:Name="I" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stroke="#AAA598" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><ContentPresenter VerticalAlignment="Center" Margin="13,0,0,0"/></StackPanel></Border>
+          <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="#171614"/><Setter Property="Foreground" Value="#F5F2EA"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="B" Property="Background" Value="#1E1D1B"/><Setter TargetName="I" Property="Stroke" Value="#FFDA4D"/><Setter Property="Foreground" Value="#F5F2EA"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger></ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="Seg" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource Soft}"/><Setter Property="Height" Value="30"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><Border x:Name="B" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="8"><ContentPresenter VerticalAlignment="Center" Margin="13,0"/></Border>
+          <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#F5F2EA"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="B" Property="Background" Value="#1E1D1B"/><Setter TargetName="B" Property="BorderBrush" Value="#403E39"/><Setter Property="Foreground" Value="#F5F2EA"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="SegBox" TargetType="Border"><Setter Property="Background" Value="#0F0F0E"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="11"/><Setter Property="Padding" Value="3"/><Setter Property="HorizontalAlignment" Value="Left"/></Style>
+      <Style x:Key="Input" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="CaretBrush" Value="{StaticResource Gold}"/><Setter Property="SelectionBrush" Value="{StaticResource Gold}"/><Setter Property="Height" Value="38"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox"><Border x:Name="B" Background="#0F0F0E" BorderBrush="#2B2A27" BorderThickness="1" CornerRadius="9"><Grid><TextBlock x:Name="P" Text="{TemplateBinding Tag}" Foreground="#8B867A" Margin="13,0" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False"/><ScrollViewer x:Name="PART_ContentHost" Margin="10,0"/></Grid></Border>
+          <ControlTemplate.Triggers><Trigger Property="Text" Value=""><Setter TargetName="P" Property="Visibility" Value="Visible"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="#FFDA4D"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="Check" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,0,10"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox"><StackPanel Orientation="Horizontal" Background="Transparent"><Border x:Name="B" Width="19" Height="19" CornerRadius="5" BorderThickness="1" BorderBrush="#403E39" Background="#0F0F0E"><Path x:Name="T" Data="M4,9 L8,13 L14,5.5" Stroke="#1C1602" StrokeThickness="2" Visibility="Collapsed"/></Border><ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center"/></StackPanel>
+          <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="B" Property="Background" Value="#FFDA4D"/><Setter TargetName="T" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style TargetType="ScrollBar">
+        <Setter Property="Width" Value="10"/><Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar"><Track x:Name="PART_Track" IsDirectionReversed="True"><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#403E39" CornerRadius="3" Margin="2,0"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="Meter" TargetType="ProgressBar"><Setter Property="Height" Value="6"/><Setter Property="Maximum" Value="1"/><Setter Property="Foreground" Value="{StaticResource Gold}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ProgressBar"><Grid><Border x:Name="PART_Track" Background="#262522" CornerRadius="3"/><Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="3" HorizontalAlignment="Left"/></Grid></ControlTemplate></Setter.Value></Setter></Style>
+    </Grid.Resources>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition/></Grid.ColumnDefinitions>
+
+    <Border Background="#0F0F0E" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="13,18,13,16">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,24"><Image x:Name="Logo" Width="36" Height="36" RenderOptions.BitmapScalingMode="HighQuality"/><StackPanel Margin="12,0,0,0" VerticalAlignment="Center"><TextBlock Text="SLATT团队" FontWeight="SemiBold" FontSize="15"/><TextBlock Text="服务器部署器" Foreground="{StaticResource Soft}" FontSize="12.5"/></StackPanel></StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" FontSize="12.5" Foreground="{StaticResource Faint}" HorizontalAlignment="Center" Margin="0,14,0,0">© Made by <Hyperlink x:Name="Author" Foreground="{StaticResource Gold}" TextDecorations="None" FocusVisualStyle="{StaticResource Focus}" ToolTip="jinkra.slatt.cn">Jinkra</Hyperlink></TextBlock>
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Panel}" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="10" Padding="13,11"><TextBlock Style="{StaticResource Note}" FontSize="12.5" LineHeight="19" Text="关掉这个窗口不影响服务器。服务器的黑色窗口已最小化，不要直接点叉。"/></Border>
+        <StackPanel>
+          <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" GroupName="nav" Content="总览" Tag="M3,11.5 L12,4 L21,11.5 M5.5,9.5 V20 H18.5 V9.5 M10,20 V14.5 H14 V20" IsChecked="True"/>
+          <RadioButton x:Name="NavLog" Style="{StaticResource Nav}" GroupName="nav" Content="日志与命令" Tag="M4,5 H20 V19 H4 Z M7.5,9.5 L10.5,12 L7.5,14.5 M12.5,15 H16.5" />
+          <RadioButton x:Name="NavMemory" Style="{StaticResource Nav}" GroupName="nav" Content="性能" Tag="M6,6 H18 V18 H6 Z M9.5,9.5 H14.5 V14.5 H9.5 Z M9,3 V6 M15,3 V6 M9,18 V21 M15,18 V21 M3,9 H6 M3,15 H6 M18,9 H21 M18,15 H21" />
+          <RadioButton x:Name="NavDb" Style="{StaticResource Nav}" GroupName="nav" Content="数据库" Tag="M5,6.5 C5,3.5 19,3.5 19,6.5 C19,9.5 5,9.5 5,6.5 V17.5 C5,20.5 19,20.5 19,17.5 V6.5 M5,12 C5,15 19,15 19,12" />
+          <RadioButton x:Name="NavHistory" Style="{StaticResource Nav}" GroupName="nav" Content="运行记录" Tag="M6,3 H15 L19,7 V21 H6 Z M14.5,3 V7.5 H19 M9,12 H16 M9,16 H16" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Column="1">
+      <Grid.RowDefinitions><RowDefinition Height="56"/><RowDefinition/></Grid.RowDefinitions>
+      <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"><DockPanel Margin="28,0,10,0" LastChildFill="False">
+        <Ellipse x:Name="LiveDot" Width="8" Height="8" Fill="{StaticResource Faint}" VerticalAlignment="Center"/>
+        <TextBlock x:Name="LiveText" Text="正在读取状态" Foreground="{StaticResource Soft}" VerticalAlignment="Center" Margin="9,0,0,0"/>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button x:Name="Min" Style="{StaticResource Chrome}" Tag="M0,5 H10" ToolTip="最小化"/><Button x:Name="Max" Style="{StaticResource Chrome}" Tag="M0,0 H10 V10 H0 Z" ToolTip="最大化"/><Button x:Name="Close" Style="{StaticResource Chrome}" Tag="M0,0 L10,10 M10,0 L0,10" ToolTip="关闭"/></StackPanel>
+        <TextBlock x:Name="Clock" DockPanel.Dock="Right" Foreground="{StaticResource Faint}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,14,0"/>
+      </DockPanel></Border>
+
+      <ScrollViewer x:Name="PageHome" Grid.Row="1" VerticalScrollBarVisibility="Auto"><StackPanel Margin="28,24,28,20">
+        <Border Style="{StaticResource Card}" CornerRadius="18" Padding="30,26">
+          <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#1D1B16" Offset="0"/><GradientStop Color="#131312" Offset="0.6"/></LinearGradientBrush></Border.Background>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center"><TextBlock x:Name="Title" Style="{StaticResource H1}" FontSize="32" Text="正在读取状态"/><TextBlock x:Name="Subtitle" Style="{StaticResource Note}" FontSize="14" Margin="0,8,20,20"/>
+              <WrapPanel Margin="0,0,0,-8"><Button x:Name="Deploy" Style="{StaticResource Main}" Height="40" Margin="0,0,8,8" Padding="20,0" Content="一键部署" Visibility="Collapsed"/><Button x:Name="OpenServers" Style="{StaticResource Btn}" Height="40" Margin="0,0,8,8" Content="打开子服文件夹" Visibility="Collapsed"/><Button x:Name="StartAll" Style="{StaticResource Main}" Height="40" Margin="0,0,8,8" Padding="20,0" Content="一键启动"/><Button x:Name="OpenPanel" Style="{StaticResource Btn}" Height="40" Margin="0,0,8,8" Content="打开控制面板"/><Button x:Name="StopAll" Style="{StaticResource Danger}" Height="40" Margin="0,0,8,8" Content="全部关闭"/><Button x:Name="StopExport" Style="{StaticResource Danger}" Height="40" Margin="0,0,8,8" Content="停服并导出数据库" ToolTip="保存存档，关闭所有子服和代理，再把数据库导出成备份"/></WrapPanel></StackPanel>
+            <StackPanel x:Name="Chain" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+        <Border x:Name="StepsCard" Style="{StaticResource Card}" Visibility="Collapsed"><StackPanel>
+          <DockPanel><Button x:Name="StepsClose" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="收起"/><TextBlock x:Name="StepsTitle" Style="{StaticResource H2}" VerticalAlignment="Center"/></DockPanel>
+          <ProgressBar x:Name="StepsBar" Style="{StaticResource Meter}" Margin="0,14,0,12"/><StackPanel x:Name="StepsList"/></StackPanel></Border>
+        <Border Style="{StaticResource Card}" Padding="22,8"><StackPanel x:Name="Services"/></Border>
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Border Style="{StaticResource Card}"><StackPanel><DockPanel><TextBlock x:Name="CpuText" DockPanel.Dock="Right" FontFamily="{StaticResource Figure}" FontSize="24"/><TextBlock Style="{StaticResource Note}" VerticalAlignment="Center" Text="整机 CPU"/></DockPanel><Canvas x:Name="CpuPlot" Height="54" Margin="0,10,0,0" ClipToBounds="True"/><TextBlock Style="{StaticResource Note}" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,6,0,0" Text="最近几分钟，满格 100%"/></StackPanel></Border>
+          <Border Grid.Column="2" Style="{StaticResource Card}"><StackPanel><DockPanel><TextBlock x:Name="MemText" DockPanel.Dock="Right" FontFamily="{StaticResource Figure}" FontSize="24"/><TextBlock Style="{StaticResource Note}" VerticalAlignment="Center" Text="整机内存"/></DockPanel><Canvas x:Name="MemPlot" Height="54" Margin="0,10,0,0" ClipToBounds="True"/><TextBlock x:Name="MemNote" Style="{StaticResource Note}" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,6,0,0"/></StackPanel></Border>
+          <Border Grid.Column="4" Style="{StaticResource Card}"><StackPanel><DockPanel><TextBlock x:Name="DiskText" DockPanel.Dock="Right" FontFamily="{StaticResource Figure}" FontSize="24"/><TextBlock x:Name="DiskName" Style="{StaticResource Note}" VerticalAlignment="Center" Text="磁盘"/></DockPanel><Grid Height="54" Margin="0,10,0,0"><ProgressBar x:Name="DiskBar" Style="{StaticResource Meter}" VerticalAlignment="Center"/></Grid><TextBlock x:Name="DiskNote" Style="{StaticResource Note}" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,6,0,0"/></StackPanel></Border>
+        </Grid>
+        <Border x:Name="AddressCard" Style="{StaticResource Card}"><StackPanel><TextBlock Style="{StaticResource H2}" Text="连接地址" Margin="0,0,0,6"/><StackPanel x:Name="Addresses"/></StackPanel></Border>
+      </StackPanel></ScrollViewer>
+
+      <Grid x:Name="PageLog" Grid.Row="1" Margin="28,24" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,16"><Border DockPanel.Dock="Right" Style="{StaticResource SegBox}" VerticalAlignment="Center"><StackPanel x:Name="LogTargets" Orientation="Horizontal"/></Border><StackPanel><TextBlock Style="{StaticResource H1}" Text="日志与命令"/><TextBlock Style="{StaticResource Note}" Margin="0,4,0,0" Text="命令立即执行，不用再去翻黑色窗口。"/></StackPanel></DockPanel>
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" Margin="0"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <DockPanel Margin="12"><Border DockPanel.Dock="Right" Style="{StaticResource SegBox}" Margin="10,0,0,0"><StackPanel Orientation="Horizontal"><RadioButton x:Name="LevelAll" GroupName="level" Style="{StaticResource Seg}" Content="全部" IsChecked="True"/><RadioButton x:Name="LevelWarn" GroupName="level" Style="{StaticResource Seg}" Content="警告和报错"/><RadioButton x:Name="LevelError" GroupName="level" Style="{StaticResource Seg}" Content="只看报错"/></StackPanel></Border><TextBox x:Name="LogFilter" Style="{StaticResource Input}" Tag="筛选日志"/></DockPanel>
+          <Border Grid.Row="1" Background="#0B0B0A" BorderBrush="{StaticResource Line}" BorderThickness="0,1"><ListBox x:Name="LogList" Background="Transparent" BorderThickness="0" Padding="8" SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" FontFamily="{StaticResource Mono}" FontSize="13">
+            <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="B" Padding="8,1" CornerRadius="4"><TextBlock Text="{Binding Text}" Foreground="{Binding Color}" TextWrapping="Wrap"/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="B" Property="Background" Value="#3A3320"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+          </ListBox></Border>
+          <StackPanel Grid.Row="2" Margin="12"><WrapPanel x:Name="Quick" Margin="-6,0,0,10"/><DockPanel><Button x:Name="SendCommand" DockPanel.Dock="Right" Style="{StaticResource Main}" Height="38" Padding="20,0" Margin="10,0,0,0" Content="发送"/><TextBox x:Name="CommandText" Style="{StaticResource Input}" FontFamily="{StaticResource Mono}"/></DockPanel></StackPanel>
+        </Grid></Border>
+      </Grid>
+
+      <ScrollViewer x:Name="PageMemory" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,24,28,20">
+        <TextBlock Style="{StaticResource H1}" Text="性能"/><TextBlock Style="{StaticResource Note}" Margin="0,4,0,18" Text="设为自动的子服，内存在每次启动前按机器配置、插件数和在线高峰重新分配；运行中卡了会自动降低模拟距离和视距，空闲后升回来。手动的不动。"/>
+        <Border Style="{StaticResource Card}"><StackPanel><DockPanel><TextBlock x:Name="PlanText" DockPanel.Dock="Right" FontFamily="{StaticResource Figure}" FontSize="22"/><TextBlock Style="{StaticResource H2}" VerticalAlignment="Center" Text="计划占用的内存"/></DockPanel><ProgressBar x:Name="PlanBar" Style="{StaticResource Meter}" Height="8" Margin="0,12,0,10"/><TextBlock x:Name="PlanNote" Style="{StaticResource Note}"/><TextBlock x:Name="CpuNote" Style="{StaticResource Note}" Margin="0,4,0,0"/></StackPanel></Border>
+        <Border Style="{StaticResource Card}" Padding="22,8"><StackPanel x:Name="MemoryRows"/></Border>
+      </StackPanel></ScrollViewer>
+
+      <ScrollViewer x:Name="PageDb" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,24,28,20">
+        <TextBlock Style="{StaticResource H1}" Text="数据库" Margin="0,0,0,18"/>
+        <Border Style="{StaticResource Card}"><DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="DbStart" Style="{StaticResource Small}" Content="启动"/><Button x:Name="DbStop" Style="{StaticResource SmallDanger}" Content="停止"/></StackPanel><Ellipse x:Name="DbDot" Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,12,0"/><StackPanel><TextBlock x:Name="DbState" Style="{StaticResource H2}"/><TextBlock x:Name="DbName" Style="{StaticResource Note}" Margin="0,2,0,0"/></StackPanel></DockPanel></Border>
+        <Border Style="{StaticResource Card}"><StackPanel><TextBlock Style="{StaticResource H2}" Text="导出备份"/><TextBlock Style="{StaticResource Note}" Margin="0,4,0,14" Text="玩家账号、权限组都在数据库里。平时直接导出就行，不影响在线玩家；准备搬家或关机时，再勾选下面两项。"/>
+          <CheckBox x:Name="ExportClose" Style="{StaticResource Check}" Content="先保存并关闭子服（在线玩家会收到 10 秒倒计时）"/><CheckBox x:Name="ExportStop" Style="{StaticResource Check}" Content="导出后停止数据库（代理上的权限插件会连不上）"/>
+          <Button x:Name="Export" Style="{StaticResource Main}" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="20,0" Content="导出数据库"/></StackPanel></Border>
+        <Border Style="{StaticResource Card}"><StackPanel><DockPanel Margin="0,0,0,6"><Button x:Name="OpenBackups" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="打开文件夹"/><TextBlock Style="{StaticResource H2}" VerticalAlignment="Center" Text="已有的备份"/></DockPanel><StackPanel x:Name="BackupRows"/></StackPanel></Border>
+      </StackPanel></ScrollViewer>
+
+      <ScrollViewer x:Name="PageHistory" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,24,28,20">
+        <TextBlock Style="{StaticResource H1}" Text="运行记录"/><TextBlock Style="{StaticResource Note}" Margin="0,4,0,18" Text="这次打开部署器以来做过的事。完整记录在 deploy\launcher.log。"/>
+        <Border Style="{StaticResource Card}" Padding="22,8"><StackPanel x:Name="HistoryRows"/></Border>
+      </StackPanel></ScrollViewer>
+    </Grid>
+
+    <StackPanel x:Name="Toasts" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="24" MaxWidth="420"/>
+    <Grid x:Name="Dialog" Grid.ColumnSpan="2" Background="#B3000000" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle"><Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="16" Padding="26,24" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center"><StackPanel>
+      <TextBlock x:Name="DialogTitle" Style="{StaticResource H2}" FontSize="18"/><TextBlock x:Name="DialogText" TextWrapping="Wrap" Foreground="{StaticResource Soft}" LineHeight="22" Margin="0,12,0,0"/><TextBlock x:Name="DialogLink" Margin="0,10,0,0" Visibility="Collapsed"><Hyperlink x:Name="Eula" Foreground="{StaticResource Link}">查看 Minecraft 最终用户许可协议</Hyperlink></TextBlock>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0"><Button x:Name="DialogNo" Style="{StaticResource Btn}" Content="取消" IsCancel="True"/><Button x:Name="DialogYes" Style="{StaticResource Main}" Margin="0"/></StackPanel></StackPanel></Border></Grid>
+  </Grid>
+</Window>

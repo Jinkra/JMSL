@@ -1,0 +1,7 @@
+# 批处理是 GBK，PowerShell 要 CRLF，都不要转换换行
+*.bat -text
+*.ps1 -text
+*.xaml -text
+*.txt -text
+*.jar binary
+*.png binary

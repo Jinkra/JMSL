@@ -1,0 +1,28 @@
+﻿SLATT团队服务器部署器
+
+一、准备子服
+  在 servers 里给每个子服建一个文件夹，里面放服务端核心（Paper、Purpur、Leaf 等，1.13 以上）。
+  大厅的文件夹必须叫 lobby，别的文件夹都是子服，名字随意：
+      servers\lobby\paper-1.21.11.jar
+      servers\survival\paper-1.21.11.jar
+  以前用过的子服整个文件夹放进来也可以，存档和插件都保留。放之前先把它关掉。
+
+二、一键部署
+  双击 start-all.bat，点“一键部署”。它会：
+    下载代理 Velocity，生成转发密钥，把所有子服接到代理上
+    给每个子服分配不重复的端口，只允许从代理进入
+    装跨版本插件 ViaVersion、ViaBackwards，装基岩版互通 Geyser、Floodgate
+    需要时安装 Java 25 和 PostgreSQL，放行防火墙（会弹一次管理员授权）
+    按顺序启动全部服务
+  改动过的配置旁边都有一份“.部署前”备份。
+
+三、以后加子服
+  把新文件夹放进 servers，再点一次“一键部署”。已经配好的不会重新配置。
+
+要知道的几件事
+  大厅装了 AuthMe 这类登录插件时，代理允许离线玩家进入；没装时打开正版验证，防止别人冒用管理员的名字。
+  用 AuthMe 时，代理和所有子服都要装 AuthMeVelocity，不然没登录的人可以用 /server 去别的子服。
+  想让所有子服共用权限组：每个子服和代理都装 LuckPerms，启动一次，把它们 config.yml 里的 storage-method
+  改成 postgresql，再删掉 deploy\.setup-done 重新打开部署器，它会装好数据库并填好连接信息。
+  云服务器还要在服务商的安全组里放行 TCP 25565，还有 19132 的 TCP 和 UDP（基岩版两种都要）。
+  Forge、Fabric、Spigot 和原版核心不能直接接入。
