@@ -212,10 +212,13 @@ function Invoke-Rcon([string]$dir, [string]$command) {
     } finally { $c.Close() }
 }
 
-# 代理没有 RCON，命令交给 SlattConsole 插件：写一个文件，插件执行后会删掉它
+# 代理没有 RCON，命令交给 JinkraConsole 插件：写一个文件，插件执行后会删掉它
+function Get-ProxyInbox([string]$dir) {
+    foreach ($n in 'jinkra-console', 'slatt-console') { $in = Join-Path $dir "plugins\$n\in"; if (Test-Path -LiteralPath $in) { return $in } }   # 后一个是改名前的旧版
+}
 function Send-ProxyCommand([string]$command) {
-    $in = Join-Path (Get-ProxyDir) 'plugins\slatt-console\in'
-    if (-not (Test-Path $in)) { throw '代理没有装 SlattConsole 插件，请在代理窗口里输入命令' }
+    $in = Get-ProxyInbox (Get-ProxyDir)
+    if (-not $in) { throw '代理没有装 JinkraConsole 插件，请在代理窗口里输入命令' }
     $tmp = Join-Path $in ('{0}.tmp' -f [guid]::NewGuid()); $cmd = $tmp -replace 'tmp$', 'cmd'
     [IO.File]::WriteAllText($tmp, $command, (New-Object Text.UTF8Encoding $false))
     [IO.File]::Move($tmp, $cmd)
@@ -448,7 +451,7 @@ function Get-Players($svc) {
 function Get-Refuge($svc) {
     $main = Get-Backends | Select-Object -First 1; $proxy = Get-One 'proxy'
     if ($svc.Kind -ne 'backend' -or $main.Id -eq $svc.Id -or -not $proxy -or $main.Problem -or $svc.Problem -or -not $main.Joined -or "$($main.Id)$($svc.Id)" -notmatch '^[\w.-]+$') { return }
-    if (-not (Test-Path -LiteralPath (Join-Path $proxy.Dir 'plugins\slatt-console\in'))) { return }
+    if (-not (Get-ProxyInbox $proxy.Dir)) { return }
     $ports = Get-Listeners
     if ($ports.ContainsKey($main.Port) -and $ports.ContainsKey($proxy.Port)) { $main }
 }

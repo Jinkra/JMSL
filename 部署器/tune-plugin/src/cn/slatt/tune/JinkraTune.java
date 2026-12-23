@@ -21,7 +21,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * 低于 30 毫秒保持一段时间后按相反顺序升回来，最高到配置文件里写的值。刚升上去又卡，下次就等更久，免得来回跳。
  * 只改运行中的值，不写配置文件。插件目录里有 off 文件时恢复原值，只上报不调整。
  */
-public final class SlattTune extends JavaPlugin {
+public final class JinkraTune extends JavaPlugin {
     private static final double HOT = 45, CALM = 30;
     private static final int MIN_SIMULATION = 4, MIN_VIEW = 5, WAIT = 12, LONGEST = 180;
 

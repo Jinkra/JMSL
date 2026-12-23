@@ -213,8 +213,8 @@ function Install-Proxy($list, [string]$proxy) {
 }
 function Install-ProxyPlugins([string]$proxy, [bool]$bedrock) {
     $have = @(Get-PluginNames $proxy); $added = @()
-    $own = Join-Path $Source 'SlattConsole.jar'
-    if ($have -notcontains 'slattconsole' -and $have -notcontains 'slatt-console' -and (Test-Path -LiteralPath $own)) { Install-Plugin $own $proxy; $added += 'SlattConsole' }
+    $own = Join-Path $Source 'JinkraConsole.jar'
+    if (-not ($have -match '^(jinkra|slatt)-?console$') -and (Test-Path -LiteralPath $own)) { Install-Plugin $own $proxy; $added += 'JinkraConsole' }
     if ($bedrock) {
         foreach ($p in @('geyser', 'Geyser'), @('floodgate', 'Floodgate')) { if ($have -notcontains $p[0]) { Install-Plugin (Get-Component $p[0] $p[1]) $proxy; $added += $p[1] } }
         $f = Join-Path $proxy 'plugins\Geyser-Velocity\config.yml'

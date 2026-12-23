@@ -28,6 +28,10 @@ final class Status {
     private final OperatingSystemMXBean os = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
     private final Map<Long, long[]> cpu = new HashMap<>();
     private final Deque<Map<String, Object>> history = new ArrayDeque<>();
+    private static final Pattern LOAD = Pattern.compile("memory=([\\d.]+)/([\\d.]+) cpu=([\\d.]+) upload=([\\d.]+) tps=([\\d.]+) mspt=([\\d.]+)");
+    private final Object loadLock = new Object();
+    private Map<String, Object> load;
+    private long loadAt;
     private volatile long asked;
     private volatile Map<String, Object> last;
 
@@ -64,6 +68,33 @@ final class Status {
         asked = now;
         if (last == null || cold) collect();
         return last;
+    }
+
+    /** 发给网站的资源状态，向大厅问一次。5 秒内重复取用同一份，取不到也一样。 */
+    Map<String, Object> load() throws IOException {
+        synchronized (loadLock) {
+            long now = System.currentTimeMillis();
+            if (now - loadAt >= EVERY) {
+                loadAt = now;
+                load = null;
+                for (Layout.Server s : layout.servers()) {
+                    if (s.blocked()) continue;
+                    try {
+                        Matcher m = LOAD.matcher(consoles.rcon(s).run("papi parse --null %jinkra_stats%"));
+                        if (!m.find()) continue;
+                        load = new LinkedHashMap<>();
+                        load.put("at", now);
+                        String[] names = {"memoryUsedGb", "memoryTotalGb", "cpu", "uploadMbps", "tps", "mspt"};
+                        for (int i = 0; i < names.length; i++) load.put(names[i], Double.parseDouble(m.group(i + 1)));
+                        break;
+                    } catch (Fail e) {
+                        // 这个子服没有运行，看下一个
+                    }
+                }
+            }
+            if (load == null) throw new Fail(503, "暂时读取不到资源状态");
+            return load;
+        }
     }
 
     /** 开关服之后立刻更新，不等下一次采集。 */

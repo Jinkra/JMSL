@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -110,12 +111,14 @@ final class LuckPerms {
                     g.put("weight", 0);
                     g.put("members", 0);
                     g.put("admin", false);
+                    g.put("colors", List.of());
                     groups.put(r.getString(1), g);
                 }
             }
             try (PreparedStatement p = c.prepareStatement("select name, permission from " + prefix + "group_permissions where value = ? and (expiry = 0 or expiry > ?)")) {
                 p.setBoolean(1, true);
                 p.setLong(2, now());
+                Map<String, Integer> top = new HashMap<>();
                 try (ResultSet r = p.executeQuery()) {
                     while (r.next()) {
                         Map<String, Object> g = groups.get(r.getString(1));
@@ -123,6 +126,13 @@ final class LuckPerms {
                         if (g == null) continue;
                         if (node.startsWith("displayname.")) g.put("label", node.substring(12).replaceAll("\\\\(.)", "$1").replaceAll("[&§][0-9A-Fa-fK-Ok-oRr]", ""));
                         else if (node.matches("weight\\.-?\\d{1,9}")) g.put("weight", Math.max((int) g.get("weight"), Integer.parseInt(node.substring(7))));
+                        else if (node.matches("(?s)prefix\\.-?\\d{1,9}\\..*")) {
+                            int dot = node.indexOf('.', 7), at = Integer.parseInt(node.substring(7, dot));
+                            if (at >= top.getOrDefault(r.getString(1), Integer.MIN_VALUE)) {
+                                top.put(r.getString(1), at);
+                                g.put("colors", colors(node.substring(dot + 1)));
+                            }
+                        }
                         else if (full(node)) g.put("admin", true);
                     }
                 }
@@ -145,6 +155,33 @@ final class LuckPerms {
             return Map.of("groups", list, "total", total, "primaryStored", setting("primary-group-calculation", "parents-by-weight").equals("stored"));
         });
     }
+
+    // 称号里文字用到的颜色，按出现顺序；分隔符号的颜色不算
+    static List<String> colors(String prefix) {
+        List<String> list = new ArrayList<>();
+        String now = null;
+        for (int i = 0; i < prefix.length(); i++) {
+            char c = prefix.charAt(i);
+            if ((c == '&' || c == '§') && i + 1 < prefix.length()) {
+                if (prefix.startsWith("#", i + 1) && i + 8 <= prefix.length() && prefix.substring(i + 2, i + 8).matches("[0-9A-Fa-f]{6}")) {
+                    now = prefix.substring(i + 1, i + 8).toLowerCase(Locale.ROOT);
+                    i += 7;
+                    continue;
+                }
+                int k = "0123456789abcdef".indexOf(Character.toLowerCase(prefix.charAt(i + 1)));
+                if (k >= 0) now = LEGACY[k];
+                if (k >= 0 || "klmnorKLMNOR".indexOf(prefix.charAt(i + 1)) >= 0) {
+                    i++;
+                    continue;
+                }
+            }
+            if (now != null && Character.isLetterOrDigit(c) && !list.contains(now)) list.add(now);
+        }
+        return list;
+    }
+
+    private static final String[] LEGACY = {"#000000", "#0000aa", "#00aa00", "#00aaaa", "#aa0000", "#aa00aa", "#ffaa00", "#aaaaaa",
+        "#555555", "#5555ff", "#55ff55", "#55ffff", "#ff5555", "#ff55ff", "#ffff55", "#ffffff"};
 
     private static boolean full(String node) {
         return node.equals("*") || node.equals("'*'") || node.equals("luckperms.*") || node.equals("minecraft.command.op");

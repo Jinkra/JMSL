@@ -75,6 +75,11 @@ final class Web implements AutoCloseable {
         http.start();
     }
 
+    /** 设置里打开了才把资源状态发给网站。 */
+    void report(java.security.KeyStore keys) throws java.security.GeneralSecurityException {
+        if (config.reportLoad()) new Reporter(status, sso, keys).start();
+    }
+
     int port() {
         return http.getAddress().getPort();
     }
@@ -312,7 +317,7 @@ final class Web implements AutoCloseable {
                         consoles.proxy(List.of("slatt-kick " + name + " " + why.strip()));
                     } else {
                         game(server).kick(name, why);
-                        if (!server.id().equals(layout.main().id()) && layout.proxy() != null) reply[0] = "已经踢出" + server.name() + "，他会回到" + layout.main().name() + "。更新代理插件 SlattConsole 后可以直接断开";
+                        if (!server.id().equals(layout.main().id()) && layout.proxy() != null) reply[0] = "已经踢出" + server.name() + "，他会回到" + layout.main().name() + "。更新代理插件 JinkraConsole 后可以直接断开";
                     }
                     return null;
                 });

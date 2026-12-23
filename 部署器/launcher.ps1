@@ -166,7 +166,7 @@ $MemoryRows = @{}
 function Switch-Auto([string]$id) {
     $s = Get-Svc $id
     if ($s.Auto) { $Sync.Commands.Enqueue(@{ Kind = 'auto'; Id = $id; Value = $false }); return }
-    $text = if ($s.Kind -eq 'proxy') { '代理的内存以后由部署器决定，重启代理后生效。' } else { '部署器会重新分配它的内存，按这台机器的 CPU 设置视距和模拟距离（只会调低，不会调高），改三项不影响玩法的区块和爆炸设置，再装上插件 SlattTune，卡顿时自动降距离。改动过的配置会留备份，重启它以后生效。' }
+    $text = if ($s.Kind -eq 'proxy') { '代理的内存以后由部署器决定，重启代理后生效。' } else { '部署器会重新分配它的内存，按这台机器的 CPU 设置视距和模拟距离（只会调低，不会调高），改三项不影响玩法的区块和爆炸设置，再装上插件 JinkraTune，卡顿时自动降距离。改动过的配置会留备份，重启它以后生效。' }
     Show-Dialog "自动优化$($s.Name)" $text '改为自动' { param($d) $Sync.Commands.Enqueue(@{ Kind = 'auto'; Id = $d; Value = $true }) } $id
 }
 function Save-Memory([string]$id) {

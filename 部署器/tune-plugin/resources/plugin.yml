@@ -1,6 +1,6 @@
-name: SlattTune
-version: 1.0.0
-main: cn.slatt.tune.SlattTune
+name: JinkraTune
+version: 1.0.1
+main: cn.slatt.tune.JinkraTune
 api-version: '1.18'
 description: 卡顿时自动降低模拟距离和视距，空闲后再升回来，并把运行情况告诉部署器
-author: SLATT
+author: Jinkra

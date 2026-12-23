@@ -39,9 +39,14 @@ function Get-Machine {
     [pscustomobject]@{ Name = $name; Speed = $t.Cpu; Cores = [Environment]::ProcessorCount; Grade = $(if ($t.Cpu -ge $Strong) { 3 } elseif ($t.Cpu -ge $Medium) { 2 } else { 1 }) }
 }
 
-# 插件 SlattTune 每 10 秒写一次的运行情况，太旧的不算
+# 插件 JinkraTune 的文件夹。以前装的旧版叫 SlattTune，没换掉之前接着用
+function Get-TuneDir([string]$dir) {
+    $p = Join-Path $dir 'plugins'
+    Join-Path $p $(if ((Test-Path -LiteralPath "$p\SlattTune.jar") -and -not (Test-Path -LiteralPath "$p\JinkraTune.jar")) { 'SlattTune' } else { 'JinkraTune' })
+}
+# 它每 10 秒写一次的运行情况，太旧的不算
 function Get-Tune([string]$dir) {
-    $f = Join-Path $dir 'plugins\SlattTune\status.json'
+    $f = Join-Path (Get-TuneDir $dir) 'status.json'
     if (-not (Test-Path -LiteralPath $f) -or ((Get-Date) - (Get-Item -LiteralPath $f).LastWriteTime).TotalSeconds -gt 40) { return }
     try { [IO.File]::ReadAllText($f) | ConvertFrom-Json } catch {}
 }
@@ -114,7 +119,7 @@ function Set-Yaml([string]$text, [string]$path, [string]$value) {
     }
     ($lines -join "`n") + "`n"
 }
-# 推荐的视距和模拟距离。CPU 越慢、子服越多，给得越低；卡的时候 SlattTune 还会往下降
+# 推荐的视距和模拟距离。CPU 越慢、子服越多，给得越低；卡的时候 JinkraTune 还会往下降
 function Get-Distances([int]$grade, [int]$cores, [int]$count, [bool]$main) {
     if ($cores -lt $count * 2 + 2) { $grade-- }
     $v = @(6, 6, 8, 10)[[Math]::Max(0, $grade)]; $s = @(4, 4, 6, 8)[[Math]::Max(0, $grade)]
@@ -134,9 +139,9 @@ function Optimize-Backend($svc, [int]$count, [bool]$main) {
         foreach ($i in @('chunks/max-auto-save-chunks-per-tick', '8'), @('chunks/prevent-moving-into-unloaded-chunks', 'true'), @('environment/optimize-explosions', 'true')) { $t = Set-Yaml $t $i[0] $i[1] }
         Save-Text $f $t
     }
-    $jar = Join-Path $Source 'SlattTune.jar'; $to = Join-Path $svc.Dir 'plugins\SlattTune.jar'
-    if ((Test-Path -LiteralPath $jar) -and -not (Test-Path -LiteralPath $to) -and $core.Number -ge [version]'1.18.2') { Install-Plugin $jar $svc.Dir }
-    Remove-Item -LiteralPath (Join-Path $svc.Dir 'plugins\SlattTune\off') -ErrorAction SilentlyContinue
+    $jar = Join-Path $Source 'JinkraTune.jar'; $own = Get-TuneDir $svc.Dir
+    if ((Test-Path -LiteralPath $jar) -and -not (Test-Path -LiteralPath "$own.jar") -and $core.Number -ge [version]'1.18.2') { Install-Plugin $jar $svc.Dir }
+    Remove-Item -LiteralPath (Join-Path $own 'off') -ErrorAction SilentlyContinue
     $d
 }
 # 界面上的“改为自动”“改为手动”
@@ -145,7 +150,7 @@ function Set-Auto([string]$id, [bool]$on) {
     [void](Edit-Tuning { param($t) $t.Auto = @(@($t.Auto | Where-Object { $_ -ne $id }) + @(if ($on) { $id })) })
     if ($svc.Kind -eq 'backend') {
         if ($on) { $list = @(Get-Backends); $d = Optimize-Backend $svc $list.Count ($list[0].Id -eq $id) }
-        else { $dir = Join-Path $svc.Dir 'plugins\SlattTune'; [void](New-Item -ItemType Directory $dir -Force); [IO.File]::WriteAllText((Join-Path $dir 'off'), '') }
+        else { $dir = Get-TuneDir $svc.Dir; [void](New-Item -ItemType Directory $dir -Force); [IO.File]::WriteAllText((Join-Path $dir 'off'), '') }
     }
     Write-Log "$($svc.Name)改为$(if ($on) { '自动' } else { '手动' })优化"
     if (-not $on) { $w = Read-Waiting; $w.Remove($id); Save-Waiting $w; return "$($svc.Name)以后不再自动调整" }

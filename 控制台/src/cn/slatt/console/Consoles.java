@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 给各个服务器发命令：子服走 RCON，代理走 SlattConsole 插件。 */
+/** 给各个服务器发命令：子服走 RCON，代理走 JinkraConsole 插件。 */
 final class Consoles {
     private final Layout layout;
     private final Map<Path, Rcon> rcons = new ConcurrentHashMap<>();
@@ -49,8 +49,13 @@ final class Consoles {
 
     /** 代理插件的收件目录，没有代理或没装插件时为 null。 */
     private Path inbox() throws IOException {
-        Path proxy = layout.proxy(), in = proxy == null ? null : proxy.resolve("plugins/slatt-console/in");
-        return in != null && Files.isDirectory(in) ? in : null;
+        Path proxy = layout.proxy();
+        if (proxy == null) return null;
+        for (String name : new String[]{"jinkra-console", "slatt-console"}) { // 后一个是改名前的旧版
+            Path in = proxy.resolve("plugins/" + name + "/in");
+            if (Files.isDirectory(in)) return in;
+        }
+        return null;
     }
 
     boolean canProxy() throws IOException {
@@ -66,7 +71,7 @@ final class Consoles {
     void proxy(List<String> commands) throws IOException {
         for (String c : commands) if (c.isEmpty() || c.length() > Rcon.MAX_COMMAND || c.chars().anyMatch(Character::isISOControl)) throw Fail.bad("命令为空、太长或含有控制字符");
         Path in = inbox();
-        if (in == null) throw new Fail(503, layout.proxy() == null ? "这里没有代理" : "代理还没有装上 SlattConsole 插件，重启一次代理后才能发命令");
+        if (in == null) throw new Fail(503, layout.proxy() == null ? "这里没有代理" : "代理还没有装上 JinkraConsole 插件，重启一次代理后才能发命令");
         List<Path> files = new ArrayList<>();
         for (String c : commands) {
             // 先写临时文件再改名，插件不会读到写了一半的命令

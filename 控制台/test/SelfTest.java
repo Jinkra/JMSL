@@ -43,6 +43,9 @@ public final class SelfTest {
         }
     }
 
+    /** 假网站最近收到的资源状态。 */
+    private static volatile JsonObject report;
+
     private static final class User {
         String session, csrf;
     }
@@ -62,7 +65,7 @@ public final class SelfTest {
         HttpServer fake = fakeSite();
         String db = "jdbc:sqlite:" + root.resolve("servers/lobby/plugins/LuckPerms/luckperms-sqlite.db") + "?busy_timeout=4000";
         if (features) seed(db);
-        Config config = new Config(home, "127.0.0.1", port, List.of(ORIGIN), "http://127.0.0.1:" + fake.getAddress().getPort(), "", db, "");
+        Config config = new Config(home, "127.0.0.1", port, List.of(ORIGIN), "http://127.0.0.1:" + fake.getAddress().getPort(), "", db, "", features);
         SSLContext trust = SSLContext.getInstance("TLS");
         trust.init(null, new TrustManager[] {new TrustAll()}, null);
         http = HttpClient.newBuilder().sslContext(trust).build();
@@ -70,6 +73,7 @@ public final class SelfTest {
         byte[] savedProps = Files.readAllBytes(props), savedToml = Files.readAllBytes(toml);
         try {
             if (features) try (Web w = new Web(config, Main.tls(home.resolve("data"), config.origins()), Sessions.Limits.NORMAL)) {
+                w.report(Main.keys(home.resolve("data")));
                 User u = signIn();
                 operations(u, root, props);
                 logout(u);
@@ -165,6 +169,7 @@ public final class SelfTest {
             check("未登录不能读 " + p, get(p, null).status == 401);
         for (String p : List.of("/api/ops/add", "/api/groups/add", "/api/groups/batch", "/api/whitelist/power", "/api/whitelist/add", "/api/whitelist/remove", "/api/settings", "/api/gamerules", "/api/command", "/api/power", "/api/logout", "/api/players/kick", "/api/bans/add", "/api/bans/remove", "/api/announce", "/api/proxy/reload"))
             check("未登录不能写 " + p, post(p, "{}", null).status == 401);
+        check("资源状态默认不发给网站", report == null);
         check("静态页面可打开", get("/", null).status == 200);
         check("不能取程序包里的其他文件", get("/../cn/slatt/console/Main.class", null).status == 404 && get("/%2e%2e/config.properties", null).status == 404);
         check("安全响应头齐全", get("/", null).raw.headers().firstValue("content-security-policy").orElse("").contains("frame-ancestors 'none'"));
@@ -246,6 +251,15 @@ public final class SelfTest {
     // ---------- 功能 ----------
 
     private static void operations(User u, Path root, Path props) throws Exception {
+        for (int i = 0; i < 80 && report == null; i++) Thread.sleep(100);
+        JsonObject sent = JsonParser.parseString(report.get("data").getAsString()).getAsJsonObject();
+        check("资源状态会发给网站，只有七个数字", sent.keySet().equals(java.util.Set.of("at", "cpu", "memoryUsedGb", "memoryTotalGb", "uploadMbps", "tps", "mspt")));
+        java.security.cert.Certificate cert = java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(
+            new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(report.get("certificate").getAsString())));
+        java.security.Signature sign = java.security.Signature.getInstance("SHA256withECDSA");
+        sign.initVerify(cert);
+        sign.update((Reporter.PREFIX + report.get("data").getAsString()).getBytes(StandardCharsets.UTF_8));
+        check("资源状态的签名能用面板证书验证", sign.verify(java.util.Base64.getDecoder().decode(report.get("signature").getAsString())));
         get("/api/status", u);
         Thread.sleep(6000);
         Reply st = get("/api/status", u);
@@ -261,7 +275,7 @@ public final class SelfTest {
         check("重复加 OP 有提示", post("/api/ops/add", "{\"name\":\"test_1\",\"confirm\":true}", u).status == 400);
         check("移除 OP", post("/api/ops/remove", "{\"name\":\"Test_1\",\"confirm\":true}", u).status == 200 && !get("/api/ops", u).text.contains("Test_1"));
 
-        for (String c : List.of("lp creategroup vip", "lp creategroup admin", "lp group admin permission set * true", "lp group vip setweight 10", "lp group vip setdisplayname 贵宾"))
+        for (String c : List.of("lp creategroup vip", "lp creategroup admin", "lp group admin permission set * true", "lp group vip setweight 10", "lp group vip setdisplayname 贵宾", "lp group vip meta setprefix 5 \\\"&c旧\\\"", "lp group vip meta setprefix 10 \\\"&#FFE48A贵&#ff9d1e宾 &8┃\\\""))
             post("/api/command", "{\"command\":\"" + c + "\"}", u);
         Reply lp = post("/api/command", "{\"command\":\"lp listgroups\"}", u);
         check("LuckPerms 命令给出说明", lp.json().get("reply").getAsString().contains("LuckPerms"));
@@ -275,12 +289,13 @@ public final class SelfTest {
         }
         String groups = get("/api/groups", u).text;
         check("权限组列表", groups.contains("\"name\":\"vip\",\"label\":\"贵宾\",\"weight\":10") && groups.contains("\"admin\":true"));
+        check("权限组颜色取自称号", groups.contains("\"colors\":[\"#ffe48a\",\"#ff9d1e\"]"));
         post("/api/groups/remove", node("vip", false), u);
         post("/api/groups/remove", node("vip", true), u);
         post("/api/groups/remove", node("admin", false), u);
         check("加入组", post("/api/groups/add", add("vip", 0, false), u).status == 200);
         check("重复加入有提示", post("/api/groups/add", add("vip", 0, false), u).status == 400);
-        check("限时加入", post("/api/groups/add", add("vip", 7200, false), u).status == 200);
+        check("限时加入，时长自己定（90 分钟）", post("/api/groups/add", add("vip", 5400, false), u).status == 200 && get("/api/audit", u).text.contains("限时 90 分钟")); // 每分钟最多 90 次操作，这组测试已接近上限，别再多加请求
         check("设置主组", post("/api/groups/primary", "{\"uuid\":\"" + STEVE + "\",\"group\":\"vip\"}", u).status == 200);
         JsonArray users = get("/api/users?q=steve&group=vip", u).json().getAsJsonArray("users");
         check("玩家列表显示组、主组和期限", users.size() == 1 && users.get(0).getAsJsonObject().get("primary").getAsString().equals("vip") && users.get(0).getAsJsonObject().getAsJsonArray("groups").asList().stream().filter(g -> g.getAsJsonObject().get("group").getAsString().equals("vip")).count() == 2);
@@ -396,7 +411,7 @@ public final class SelfTest {
         } finally {
             Files.deleteIfExists(late);
         }
-        check("代理插件", get("/api/plugins?server=proxy", u).text.contains("SlattConsole.jar"));
+        check("代理插件", get("/api/plugins?server=proxy", u).text.contains("JinkraConsole.jar"));
         check("没有的服务器不能看插件", get("/api/plugins?server=..", u).status == 400);
     }
 
@@ -497,6 +512,13 @@ public final class SelfTest {
         s.createContext("/", x -> {
             try (x) {
                 JsonObject in = JsonParser.parseString(new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+                if (x.getRequestURI().getPath().endsWith("/report")) {
+                    report = in;
+                    byte[] ok = "{\"watching\":false}".getBytes(StandardCharsets.UTF_8);
+                    x.sendResponseHeaders(200, ok.length);
+                    x.getResponseBody().write(ok);
+                    return;
+                }
                 boolean token = x.getRequestURI().getPath().endsWith("/token");
                 int status = 200;
                 String user = "{\"id\":\"u1\",\"username\":\"测试站务\",\"is_site_staff\":" + !site.equals("lying") + "}", body;

@@ -52,5 +52,5 @@ function Get-Component([string]$name, [string]$label) {
 }
 function Test-Udp { $false }
 function Get-Machine { [pscustomobject]@{ Name = 'Intel Xeon Platinum 8369HC'; Speed = 118; Cores = 8; Grade = 2 } }
-function Get-Tune([string]$dir) { switch (Split-Path $dir -Leaf) { 'survival' { [pscustomobject]@{ tps = 19.2; mspt = 47.6; view = 8; simulation = 4; fullView = 8; fullSimulation = 6; live = 1.4GB } } 'lobby' { if (Test-Path -LiteralPath (Join-Path $dir 'plugins\SlattTune.jar')) { [pscustomobject]@{ tps = 20.0; mspt = 11.3; view = 8; simulation = 4; fullView = 8; fullSimulation = 4; live = 1.1GB } } } } }
+function Get-Tune([string]$dir) { switch (Split-Path $dir -Leaf) { 'survival' { [pscustomobject]@{ tps = 19.2; mspt = 47.6; view = 8; simulation = 4; fullView = 8; fullSimulation = 6; live = 1.4GB } } 'lobby' { if (Test-Path -LiteralPath (Join-Path $dir 'plugins\JinkraTune.jar')) { [pscustomobject]@{ tps = 20.0; mspt = 11.3; view = 8; simulation = 4; fullView = 8; fullSimulation = 4; live = 1.1GB } } } } }
 function Get-FreePort([int]$from, $used) { while ($used[$from]) { $from++ }; $from }

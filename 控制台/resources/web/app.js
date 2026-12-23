@@ -104,6 +104,8 @@ const gb = n => (n / 2 ** 30).toFixed(1)
 const pct = n => Math.round(n * 100) + '%'
 const clock = t => new Date(t).toLocaleTimeString('zh-CN', { hour12: false })
 const when = t => new Date(t).toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+/** 到期时间：不是今年的带上年份。 */
+const due = t => (new Date(t).getFullYear() === new Date().getFullYear() ? '' : new Date(t).getFullYear() + '/') + when(t).slice(0, -3)
 function span(ms) {
   const m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), hours = Math.floor(m / 60) % 24
   return d ? `${d} 天 ${hours} 小时` : hours ? `${hours} 小时 ${m % 60} 分` : `${m} 分钟`
@@ -642,6 +644,8 @@ async function groupsPage(main, page) {
   if (!page.live()) return
   let labels = {}, group = '', at = 0, total = 0, shown = [], turn = 0, wait, working = false
   const label = n => n === 'default' && (labels[n]?.label ?? n) === 'default' ? '默认组' : labels[n]?.label || n
+  // 圆点用称号的颜色，多种颜色时画成渐变
+  const dot = n => { const c = labels[n]?.colors ?? []; return c.length ? h('span', { class: 'dot', style: `background: ${c.length > 1 ? `linear-gradient(90deg, ${c.join(', ')})` : c[0]}` }) : null }
   const chosen = new Map() // uuid -> 名字，翻页和换筛选条件后仍保留
   const search = h('input', { type: 'search', placeholder: '搜索玩家名', 'aria-label': '搜索玩家名', value: groupSearch })
   groupSearch = ''
@@ -656,7 +660,7 @@ async function groupsPage(main, page) {
   const query = (n, size) => call(`/api/users?q=${encodeURIComponent(search.value.trim())}&group=${encodeURIComponent(group)}&page=${n}&size=${size}`)
   const drawFilters = () => {
     labels = Object.fromEntries(data.groups.map(g => [g.name, g]))
-    const one = (id, text, n, admin) => h('button', { type: 'button', class: admin ? 'admin' : '', title: admin ? '拥有管理权限' : undefined, 'aria-pressed': String(group === id), onclick: () => { group = id; at = 0; drawFilters(); safe() } }, text, h('span', { class: 'num soft' }, String(n)))
+    const one = (id, text, n, admin) => h('button', { type: 'button', class: admin ? 'admin' : '', title: admin ? '拥有管理权限' : undefined, 'aria-pressed': String(group === id), onclick: () => { group = id; at = 0; drawFilters(); safe() } }, id && dot(id), text, h('span', { class: 'num soft' }, String(n)))
     filters.replaceChildren(one('', '全部', data.total), ...data.groups.map(g => one(g.name, label(g.name), g.members, g.admin)))
   }
   const load = async () => {
@@ -678,11 +682,11 @@ async function groupsPage(main, page) {
 
   const row = u => h('li', {},
     h('label', { class: 'who' }, h('input', { type: 'checkbox', value: u.uuid, onchange: e => { e.target.checked ? chosen.set(u.uuid, u.name) : chosen.delete(u.uuid); mark() } }), h('span', {}, u.name)),
-    h('div', { class: 'tags grow' }, u.groups.filter(n => n.value && n.group !== 'default').map(n => tag(u, n)), !u.groups.some(n => n.value && n.group !== 'default') && h('span', { class: 'soft small' }, label('default'))),
+    h('div', { class: 'tags grow' }, u.groups.filter(n => n.value && n.group !== 'default').map(n => tag(u, n)), !u.groups.some(n => n.value && n.group !== 'default') && h('span', { class: 'soft small plain' }, dot('default'), label('default'))),
     h('button', { onclick: () => edit(u) }, '分配'))
   const tag = (u, n) => {
-    const extra = [n.server !== 'global' && n.server, n.world !== 'global' && n.world, n.contexts !== '{}' && '有附加条件', n.expiry && '到 ' + when(n.expiry * 1000).slice(0, -3)].filter(Boolean).join('，')
-    return h('span', { class: 'tag' + (labels[n.group]?.admin ? ' admin' : '') }, label(n.group) + (n.group === u.primary ? ' · 主组' : '') + (extra ? `（${extra}）` : ''),
+    const extra = [n.server !== 'global' && n.server, n.world !== 'global' && n.world, n.contexts !== '{}' && '有附加条件', n.expiry && '到 ' + due(n.expiry * 1000)].filter(Boolean).join('，')
+    return h('span', { class: 'tag' + (labels[n.group]?.admin ? ' admin' : '') }, dot(n.group), label(n.group) + (n.group === u.primary ? ' · 主组' : '') + (extra ? `（${extra}）` : ''),
       h('button', { title: '移出', 'aria-label': `把 ${u.name} 移出 ${label(n.group)}`, onclick: async () => {
         if (!await ask('移出权限组', `把 ${u.name} 移出“${label(n.group)}”？`, '移出')) return
         if (await change('/api/groups/remove', { uuid: u.uuid, group: n.group, temporary: n.expiry > 0, server: n.server, world: n.world, contexts: n.contexts }, '已移出')) again()
@@ -713,21 +717,38 @@ async function groupsPage(main, page) {
 
   const options = () => data.groups.filter(g => g.name !== 'default').map(g => h('option', { value: g.name, selected: g.name === group }, g.label + (g.label === g.name ? '' : `（${g.name}）`) + (g.admin ? '，管理权限' : '')))
   const terms = [['3600', '1 小时'], ['86400', '1 天'], ['604800', '7 天'], ['2592000', '30 天']]
+  /** 期限选“自定义”时出现的一行：数字加单位，并写明到什么时候为止。 */
+  const custom = select => {
+    const amount = h('input', { type: 'number', min: 1, step: 1, value: 3, required: true, inputmode: 'numeric', 'aria-label': '时长' })
+    const unit = h('select', { 'aria-label': '时间单位' }, h('option', { value: '60' }, '分钟'), h('option', { value: '3600', selected: true }, '小时'), h('option', { value: '86400' }, '天'))
+    const until = h('p', { class: 'small soft', 'aria-live': 'polite' }), row = h('div', { class: 'term' }, h('div', {}, amount, unit), until)
+    const seconds = () => select.value === 'custom' ? Math.round(amount.value * unit.value) : Number(select.value)
+    const draw = () => {
+      row.hidden = amount.disabled = select.value !== 'custom' // 藏起来时停用，免得空着的数字挡住保存
+      amount.max = 3650 * 86400 / unit.value
+      until.textContent = amount.validity.valid ? `到 ${due(Date.now() + seconds() * 1000)} 自动移出` : '请填整数，最长 3650 天'
+    }
+    select.addEventListener('change', () => { draw(); if (!row.hidden) amount.select() })
+    amount.addEventListener('input', draw)
+    unit.addEventListener('change', draw)
+    draw()
+    return { row, seconds }
+  }
   const edit = async u => {
     const target = h('select', {}, options())
-    const what = h('select', {}, h('option', { value: '0' }, '加入，永久'), terms.map(([v, t]) => h('option', { value: v }, '加入，限时 ' + t)), h('option', { value: 'primary' }, '设为主组'))
+    const what = h('select', {}, h('option', { value: '0' }, '加入，永久'), terms.map(([v, t]) => h('option', { value: v }, '加入，限时 ' + t)), h('option', { value: 'custom' }, '加入，自定义时长…'), h('option', { value: 'primary' }, '设为主组')), term = custom(what)
     const note = h('p', { class: 'small soft' }, data.primaryStored ? '主组决定玩家默认显示的称号。' : '服务器现在按权重决定显示哪个组，“设为主组”只做记录，不改变显示。')
-    if (!await ask('给 ' + u.name + ' 分配权限组', h('div', { class: 'stack' }, h('label', {}, '权限组', target), h('label', {}, '操作', what), note), '保存')) return
+    if (!await ask('给 ' + u.name + ' 分配权限组', h('div', { class: 'stack' }, h('label', {}, '权限组', target), h('label', {}, '操作', what), term.row, note), '保存')) return
     const r = what.value === 'primary' ? await change('/api/groups/primary', { uuid: u.uuid, group: target.value }, '已设为主组')
-      : await change('/api/groups/add', { uuid: u.uuid, group: target.value, seconds: Number(what.value) }, '已加入')
+      : await change('/api/groups/add', { uuid: u.uuid, group: target.value, seconds: term.seconds() }, '已加入')
     if (r) again()
   }
   const bulk = async action => {
-    const adding = action === 'add', target = h('select', {}, options()), term = h('select', {}, h('option', { value: '0' }, '永久'), terms.map(([v, t]) => h('option', { value: v }, t)))
+    const adding = action === 'add', target = h('select', {}, options()), term = h('select', {}, h('option', { value: '0' }, '永久'), terms.map(([v, t]) => h('option', { value: v }, t)), h('option', { value: 'custom' }, '自定义时长…')), limit = custom(term)
     const names = [...chosen.values()], who = names.slice(0, 8).join('、') + (names.length > 8 ? ` 等 ${names.length} 位` : '')
-    if (!await ask(`批量${adding ? '加入' : '移出'} ${names.length} 位玩家`, h('div', { class: 'stack' }, h('p', { class: 'soft small' }, who), h('label', {}, adding ? '加入哪个组' : '移出哪个组', target), adding && h('label', {}, '期限', term),
+    if (!await ask(`批量${adding ? '加入' : '移出'} ${names.length} 位玩家`, h('div', { class: 'stack' }, h('p', { class: 'soft small' }, who), h('label', {}, adding ? '加入哪个组' : '移出哪个组', target), adding && h('label', {}, '期限', term), adding && limit.row,
       h('p', { class: 'small soft' }, adding ? '已经在组里的会自动跳过，原有的其他组不受影响。' : '不在这个组里的会自动跳过，其他组不受影响。')), adding ? '加入' : '移出')) return
-    if (await change('/api/groups/batch', { action, group: target.value, seconds: adding ? Number(term.value) : 0, uuids: [...chosen.keys()] })) follow()
+    if (await change('/api/groups/batch', { action, group: target.value, seconds: adding ? limit.seconds() : 0, uuids: [...chosen.keys()] })) follow()
   }
   /** 显示批量修改的进度，直到做完。 */
   const follow = async () => {

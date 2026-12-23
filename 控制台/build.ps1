@@ -30,7 +30,7 @@ try {
   # 代理插件：放进开服目录 plugins（Velocity 4.4 要求 Java 25），代理重启后网页控制台才能给代理发命令
   Compile "$here\proxy-plugin\src" "$out\proxy" "$here\..\slatt\velocity-4.4.1-1.jar" 25
   Copy-Item "$here\proxy-plugin\resources\*" "$out\proxy"
-  & "$Jdk\bin\jar.exe" --create --file "$here\dist\SlattConsole.jar" -C "$out\proxy" .
+  & "$Jdk\bin\jar.exe" --create --file "$here\dist\JinkraConsole.jar" -C "$out\proxy" .
   if (Get-ChildItem "$here\test" -Filter *.java) {
     Compile "$here\test" "$out\test" (($jars + "$out\main") -join ';')
     & "$Jdk\bin\jar.exe" --create --file "$here\dist\test.jar" -C "$out\test" .

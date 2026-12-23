@@ -10,7 +10,7 @@ import java.util.Properties;
 import java.util.stream.Stream;
 
 /** 面板设置。home 是面板目录（slatt\console），root 是它的上级开服目录。server 和 dbUrl 留空就自动识别。密码只在用到时从原文件读取，不存进这里。 */
-record Config(Path home, String bind, int port, List<String> origins, String sso, String server, String dbUrl, String dbUser) {
+record Config(Path home, String bind, int port, List<String> origins, String sso, String server, String dbUrl, String dbUser, boolean reportLoad) {
     private static final String DEFAULTS = """
         # SLATT团队MC服务器远程控制面板 设置，改完重启面板生效
 
@@ -24,6 +24,10 @@ record Config(Path home, String bind, int port, List<String> origins, String sso
 
         # 登录用的网站
         sso=https://slatt.cn
+
+        # 改成 true 后，把处理器、内存、上传带宽和 TPS（只有这几个数字）发给上面的网站，给它的状态页用。没人看时每分钟一次
+        # 数字来自大厅的 PlaceholderAPI 变量 %jinkra_stats%
+        report-load=false
         """;
 
     Path root() {
@@ -46,6 +50,7 @@ record Config(Path home, String bind, int port, List<String> origins, String sso
         if (!sso.startsWith("https://") && !"127.0.0.1".equals(URI.create(sso).getHost())) throw new IOException("sso 必须是 https 地址");
         String server = p.getProperty("server", "").strip();
         return new Config(home, p.getProperty("bind", "127.0.0.1").strip(), Integer.parseInt(p.getProperty("port", "8768").strip()),
-            origins, sso, server, p.getProperty("db.url", "").strip(), p.getProperty("db.user", "").strip());
+            origins, sso, server, p.getProperty("db.url", "").strip(), p.getProperty("db.user", "").strip(),
+            p.getProperty("report-load", "false").strip().equals("true"));
     }
 }

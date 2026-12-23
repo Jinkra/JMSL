@@ -8,7 +8,7 @@ function New-DemoRoot([string]$scene) {
     if ($scene -eq 'new') { foreach ($n in 'lobby', 'survival', '小镇') { Put "servers\$n\paper-1.21.11.jar" '' }; Put 'servers\survival\server.properties' "server-port=25565`nmotd=hello`n"; return $r }
     $list = @(if ($scene -eq 'multi') { @('lobby', 30066, 16), @('survival', 30067, 4), @('build', 30068, 2) } else { , @('lobby', 30066, 16) })
     Put 'velocity.toml' ("bind = `"0.0.0.0:25565`"`n[servers]`n" + (-join ($list | ForEach-Object { "$($_[0]) = `"127.0.0.1:$($_[1])`"`n" })) + "try = [`"lobby`"]`n")
-    Put 'run.bat' "set MEM=1536M`r`n"; Put 'plugins\Geyser-Velocity\config.yml' "bedrock:`n  port: 19132`n"; Put 'plugins\slatt-console\in\.keep' ''
+    Put 'run.bat' "set MEM=1536M`r`n"; Put 'plugins\Geyser-Velocity\config.yml' "bedrock:`n  port: 19132`n"; Put 'plugins\jinkra-console\in\.keep' ''
     foreach ($s in $list) { Put "servers\$($s[0])\run.bat" "set MEM_MIN=$($s[2])G`r`nset MEM_MAX=$($s[2])G`r`nrem .panel-stop`r`n"; Put "servers\$($s[0])\server.properties" "server-port=$($s[1])`nenable-rcon=true`nrcon.password=demo`n"; Put "servers\$($s[0])\logs\latest.log" "[19:05:02] [Server thread/INFO]: Done`n" }
     if ($scene -eq 'multi') { Put 'deploy\tuning.json' '{"Auto":["survival","build"],"Peaks":{"survival":{"Count":18,"Day":"2099-01-01"}}}'; Put 'servers\creative\server.properties' "server-port=30066`n"; Put 'servers\creative\paper-1.21.11.jar' '' }
     Put 'servers\lobby\plugins\LuckPerms\config.yml' "storage-method: postgresql`ndata:`n  address: 127.0.0.1:5432`n  database: slatt`n  username: slatt`n  password: 'demo'`n"

@@ -20,7 +20,7 @@ import javax.net.ssl.SSLContext;
 public final class Main {
     /** 退出码 3 表示已经有一个面板在运行，run.bat 看到它就不再重试。 */
     private static final int ALREADY_RUNNING = 3;
-    private static final char[] PASS = "slatt-console".toCharArray(); // 只为满足证书格式，保密靠文件本身
+    static final char[] PASS = "slatt-console".toCharArray(); // 只为满足证书格式，保密靠文件本身
 
     private Main() {}
 
@@ -32,7 +32,8 @@ public final class Main {
         Path home = Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent();
         Config config = Config.load(home);
         try {
-            new Web(config, tls(home.resolve("data"), config.origins()), Sessions.Limits.NORMAL);
+            Web web = new Web(config, tls(home.resolve("data"), config.origins()), Sessions.Limits.NORMAL);
+            web.report(keys(home.resolve("data")));
         } catch (BindException e) {
             log("端口 " + config.port() + " 已被占用，面板可能已经在运行");
             System.exit(ALREADY_RUNNING);
@@ -63,14 +64,18 @@ public final class Main {
                 p.destroy();
             }
         }
-        KeyStore store = KeyStore.getInstance("PKCS12");
-        try (InputStream in = Files.newInputStream(file)) {
-            store.load(in, PASS);
-        }
         KeyManagerFactory keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-        keys.init(store, PASS);
+        keys.init(keys(dir), PASS);
         SSLContext context = SSLContext.getInstance("TLS");
         context.init(keys.getKeyManagers(), null, null);
         return context;
+    }
+
+    static KeyStore keys(Path dir) throws IOException, GeneralSecurityException {
+        KeyStore store = KeyStore.getInstance("PKCS12");
+        try (InputStream in = Files.newInputStream(dir.resolve("cert.p12"))) {
+            store.load(in, PASS);
+        }
+        return store;
     }
 }

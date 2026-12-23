@@ -1,4 +1,4 @@
-﻿# 运行测试。-Part 是 security（登录、来源、注入、过期）或 features（全部功能），两个可以同时开；restart 会真的重启测试用的大厅和代理，要单独跑。先启动 testserver\servers\lobby 里的本地测试服（端口 25590）。
+﻿# 运行测试。-Part 是 security（登录、来源、注入、过期）或 features（全部功能），两个可以同时开；restart 会真的重启测试用的大厅和代理，要单独跑。先启动 testserver\servers\lobby 里的本地测试服（端口 25590）。features 还要启动 testserver 的代理，测试服里要有 PlaceholderAPI 和 JinkraLoad.jar。
 param([ValidateSet('security','features','restart')][string]$Part = 'features')
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot; $lobby = "$here\testserver\servers\lobby"

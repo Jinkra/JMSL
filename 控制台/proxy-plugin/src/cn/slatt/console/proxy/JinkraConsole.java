@@ -16,15 +16,15 @@ import org.slf4j.Logger;
 
 /**
  * 执行网页管理控制台交来的命令。Velocity 没有 RCON，所以用本机文件传递：
- * 面板把命令写成 plugins/slatt-console/in/*.cmd，这里先删文件再以控制台身份执行，回复进代理日志。
+ * 面板把命令写成 plugins/jinkra-console/in/*.cmd，这里先删文件再以控制台身份执行，回复进代理日志。
  */
-public final class SlattConsole {
+public final class JinkraConsole {
     private final ProxyServer proxy;
     private final Logger log;
     private final Path in;
 
     @Inject
-    public SlattConsole(ProxyServer proxy, Logger log, @DataDirectory Path data) {
+    public JinkraConsole(ProxyServer proxy, Logger log, @DataDirectory Path data) {
         this.proxy = proxy;
         this.log = log;
         in = data.resolve("in");

@@ -80,6 +80,17 @@ final class Sso {
         }
     }
 
+    /** 把签过名的资源状态交给网站，返回现在有没有人在看。 */
+    boolean report(JsonObject signed) throws IOException {
+        HttpResponse<String> r = post("/api/monitor/minecraft/report", signed);
+        if (r.statusCode() != 200) throw new IOException("网站返回 " + r.statusCode());
+        try {
+            return JsonParser.parseString(r.body()).getAsJsonObject().get("watching").getAsBoolean();
+        } catch (RuntimeException e) {
+            throw new IOException("网站的回应看不懂");
+        }
+    }
+
     private HttpResponse<String> post(String path, JsonObject body) throws IOException {
         try {
             return http.send(HttpRequest.newBuilder(URI.create(site + path)).timeout(Duration.ofSeconds(8))

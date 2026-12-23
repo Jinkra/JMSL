@@ -1,1 +1,1 @@
-{"id": "slatt-console", "name": "SlattConsole", "version": "2.0.0", "description": "让网页管理控制台能在代理上执行命令", "authors": ["SLATT"], "main": "cn.slatt.console.proxy.SlattConsole"}
+{"id": "jinkra-console", "name": "JinkraConsole", "version": "2.0.1", "description": "让网页管理控制台能在代理上执行命令", "authors": ["Jinkra"], "main": "cn.slatt.console.proxy.JinkraConsole"}
