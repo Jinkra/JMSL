@@ -2,12 +2,18 @@
 # 只换部署器和控制面板的程序，不碰子服、代理和任何设置。换之前留一份在 deploy\上一版，中途失败会换回来。
 
 # 发新版时改这里，工具\pack-release.py 会核对
-$Version = '1.3.0'
+$Version = '1.3.1'
 $Repo = 'Jinkra/JMSL'
 
 # ---------- 检查和下载 ----------
-function Get-Release { Get-Json "https://api.github.com/repos/$Repo/releases/latest" }
 function Get-ReleaseFile([string]$url, [string]$file) { Invoke-WebRequest $url -OutFile $file -UseBasicParsing -UserAgent $Agent -TimeoutSec 60 }
+# 先读发行版附带的 latest.json，格式和接口一样。接口每个 IP 每小时只能查 60 次，共用代理的人很容易用完，只在读不到文件时才用
+function Get-Release {
+    $f = Join-Path $Here 'cache\latest.json'; [void](New-Item -ItemType Directory (Split-Path $f) -Force)
+    try { Get-ReleaseFile "https://github.com/$Repo/releases/latest/download/latest.json" $f; return [IO.File]::ReadAllText($f) | ConvertFrom-Json } catch {}
+    try { Get-Json "https://api.github.com/repos/$Repo/releases/latest" }
+    catch { throw $(if ("$_" -match 'rate limit') { 'GitHub 限制了这个网络的查询次数，过一会儿再试' } else { "连不上 GitHub（$($_.Exception.Message)）" }) }
+}
 # 更新说明里“改动”那一节的要点，去掉 Markdown 记号。太长就截断
 function Get-Changes([string]$body) {
     $part = if ($body -match '(?ms)^## 改动\s*$(.*?)(?=^## |\z)') { $Matches[1] } else { $body }
