@@ -1,40 +1,315 @@
-# JMSL · Jinkra Minecraft Server Launcher
+<p align="center">
+  <img src="images/banner.png" alt="JMSL：把子服放进文件夹，点一次，群组服就搭好了">
+</p>
 
-Windows 上的 Minecraft 群组服部署器：把子服放进 `servers` 文件夹，点一次“一键部署”，自动搭好代理、端口、跨版本和基岩版互通。另带一个网页远程控制面板。
+<p align="center">
+  <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=%E7%89%88%E6%9C%AC&color=ffda4d&labelColor=141413" alt="最新版本"></a>
+  <a href="https://github.com/Jinkra/JMSL/releases"><img src="https://img.shields.io/github/downloads/Jinkra/JMSL/total?label=%E4%B8%8B%E8%BD%BD&color=63d392&labelColor=141413" alt="下载次数"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server-9cc0ff?labelColor=141413" alt="Windows 10、11、Server">
+  <img src="https://img.shields.io/badge/Java-25%2B-ffa05c?labelColor=141413" alt="Java 25 以上">
+  <img src="https://img.shields.io/badge/Velocity-Paper%20%7C%20Purpur%20%7C%20Leaf-aaa598?labelColor=141413" alt="Velocity 代理，Paper 系子服">
+</p>
 
-![部署器总览](部署器/界面截图.png)
+<p align="center">
+  <a href="#快速开始"><b>快速开始</b></a> ·
+  <a href="#一键部署">一键部署</a> ·
+  <a href="#性能">性能</a> ·
+  <a href="#定时开放">定时开放</a> ·
+  <a href="#远程控制面板">远程控制面板</a> ·
+  <a href="#常见问题">常见问题</a> ·
+  <a href="#从源码编译">从源码编译</a>
+</p>
 
-## 能做什么
+JMSL 是 Windows 上的 Minecraft 群组服部署器。把几个子服的文件夹放在一起，点“一键部署”，它会搭好 Velocity 代理、分配端口、接通跨版本和基岩版，再按顺序启动。之后的启停、内存、定时开放和远程管理也都用它。
 
-- **一键部署**：自动识别子服，名叫 `lobby` 的文件夹是大厅。下载 Velocity、Geyser、Floodgate、ViaVersion、ViaBackwards 并核对 SHA-256，配置转发密钥和端口，按顺序启动。可以反复运行，已经配好的不动。
-- **自动优化**：按 CPU 单核速度、内存、插件数和在线高峰分配每个子服的内存与视距；卡顿时自动降低模拟距离和视距，空闲后恢复；按负载调整进程优先级。
-- **动态内存**：每个子服按实际占用和在线人数伸缩内存，不用重启。
-- **定时开放**：给大厅以外的子服设一段开放时间，到点自动启动，关服前提醒玩家并送回大厅。
-- **日常管理**：启动、关闭、重启、日志、命令。重启子服时玩家先被送到大厅，启动好再送回来。
-- **数据库**：停服保存并导出 PostgreSQL。
-- **远程控制面板**：控制台、定时开放、玩家与封禁、白名单、权限组、OP、游戏规则、配置、插件、备份、操作记录，支持多个子服。
-
-## 要求
-
-- Windows 10、11 或 Windows Server，64 位。缺 Java 25 时会自动安装。
-- 子服核心是 Paper 系（Paper、Purpur、Leaf 等），1.13 以上。不支持 Forge、Fabric、Spigot 和原版核心。
-- 首次部署要联网。
-
-## 目录
-
-| 路径 | 内容 |
+| 功能 | 说明 |
 | --- | --- |
-| `部署器/` | 窗口程序（PowerShell 5.1 + WPF）和自动优化插件 JinkraTune，见 [使用说明](部署器/使用说明.md) |
-| `控制台/` | 网页面板（Java）和代理插件 JinkraConsole，见 [使用说明](控制台/使用说明.md) |
+| **一键部署** | 自动识别子服和大厅，配好代理、转发密钥、端口和防火墙。可以反复运行，加新子服也是点这一下 |
+| **自动调优** | 按 CPU、内存、插件数和在线高峰分配资源。卡顿时降低视距和模拟距离，空闲后恢复 |
+| **动态内存** | 子服运行中按实际占用伸缩内存，不用重启 |
+| **定时开放** | 到点自动开服，关服前提醒，把玩家送回大厅再关 |
+| **平滑重启** | 重启子服时玩家先去大厅，启动好再送回来 |
+| **远程控制面板** | 在浏览器里管理所有子服：控制台、玩家、权限组、配置、备份和操作记录 |
 
-想先看界面，双击 `部署器/` 里的三个“部署器预览”，全部是示例数据，不会碰到任何服务器。
+## 快速开始
 
-## 编译
+**你需要**：64 位的 Windows 10、11 或 Windows Server；能联网；Paper 系的服务端核心（Paper、Purpur、Leaf 等），1.13 以上。
 
-需要 JDK 25 以上。编译时要用到两样不在仓库里的文件，请自己放好：
+1. 从 [Releases](https://github.com/Jinkra/JMSL/releases/latest) 下载 `JMSL-版本号.zip`，**完整解压**，不要直接在压缩包里运行。
+2. 在 `servers` 里给每个子服建一个文件夹，放入服务端核心。大厅的文件夹叫 `lobby`，其他名字随意。
 
-- `slatt/servers/lobby/libraries`：启动过一次的 Leaf 或 Paper 1.21.11 服务端生成的依赖文件夹
-- `slatt/velocity-4.4.1-1.jar`：[Velocity](https://papermc.io/downloads/velocity) 4.4.1
+   ```text
+   SLATT团队服务器部署器/
+   ├─ start-all.bat                ← 双击这个
+   ├─ deploy/
+   ├─ console/
+   └─ servers/
+      ├─ lobby/
+      │  └─ paper-1.21.11.jar      ← 大厅
+      └─ survival/
+         └─ paper-1.21.11.jar      ← 子服
+   ```
+
+3. 双击 `start-all.bat`，点“一键部署”。缺 Java 时会弹一次管理员授权来安装。
+
+完成后，Java 版玩家连 `服务器地址:25565`，基岩版玩家连 `19132`。云服务器还要在安全组里放行 **TCP 25565**，以及 **19132 的 TCP 和 UDP**。
+
+> [!TIP]
+> 以前用过的子服可以整个文件夹放进来，存档和插件都保留。放之前先把它关掉。
+
+> [!NOTE]
+> 一键部署会替你同意 [Minecraft EULA](https://www.minecraft.net/eula)，点确认前会先提示。
+
+## 工作方式
+
+```mermaid
+flowchart LR
+    J["Java 版玩家"] -->|"TCP 25565"| V
+    B["基岩版玩家"] -->|"19132"| V
+    subgraph G["同一台 Windows 机器"]
+        V["Velocity 代理"] -->|"modern 转发"| S["大厅和各个子服<br/>只监听 127.0.0.1"]
+        D["部署器窗口<br/>启停、内存、定时开放"] -.-> S
+        P["远程控制面板"] -.->|"RCON"| S
+    end
+    W["管理员的浏览器"] -->|"HTTPS 8768"| P
+```
+
+部署器和面板也管理代理，图里省略了这两条线。子服只监听 `127.0.0.1`，并且只接受带转发密钥的连接，外人不能绕过代理直接进子服。
+
+关掉部署器窗口不影响正在运行的服务器，但动态内存、优先级调整和定时开放会暂停。
+
+## 一键部署
+
+![一键部署完成](images/deploy.png)
+
+| 步骤 | 做什么 |
+| --- | --- |
+| 检查子服 | 读取每个核心的类型和版本，不支持的会说明原因并停下 |
+| 配置代理 | 没有代理就下载 Velocity，写好 `velocity.toml` 并生成转发密钥 |
+| 接通基岩版 | 在代理装 Geyser 和 Floodgate |
+| 配置子服 | 从 30066 起分配不重复的端口，写好转发设置，装 ViaVersion 和 ViaBackwards |
+| 安装环境 | 缺 Java 25 或需要 PostgreSQL 时安装，并放行防火墙 |
+| 分配内存 | 按这台机器的配置算出每个子服的内存 |
+| 启动 | 按顺序启动数据库、子服、代理和控制面板 |
+
+- **下载只走官方接口**：代理和插件来自 PaperMC、GeyserMC 和 Hangar，逐个核对 SHA-256，不一致就不用。
+- **可以放心重复运行**：已经配好的不动。第一次改动 `velocity.toml`、`server.properties` 这类现有配置前，会在旁边留一份 `.部署前` 备份。
+- **正版验证自动选择**：新建代理时，大厅装了 AuthMe 这类登录插件就允许离线玩家进，没装就打开正版验证，防止有人冒用管理员的名字。
+
+> [!IMPORTANT]
+> 大厅用 AuthMe 登录时，代理和**所有子服**都要装 AuthMeVelocity，否则没登录的人能用 `/server` 去别的子服。
+
+## 性能
+
+![性能页](images/performance.png)
+
+每个子服可以单独选择内存由谁管：
+
+| | 手动 | 自动 | 动态内存 |
+| --- | --- | --- | --- |
+| **内存大小** | 自己填 | 每次启动前重新计算 | 运行中随时伸缩，填的是上限 |
+| **要不要重启** | 改大小后要 | 下次启动时用新的大小 | 伸缩不用，开关它或改上限要 |
+| **垃圾回收** | 启动脚本里写的 | 启动脚本里写的 | ZGC |
+| **适合** | 已经调好的服 | 大多数子服 | 几个子服轮流有人、内存紧张的机器 |
+
+新部署的子服默认自动，原来就有的保持手动，不会擅自接管。
+
+<details>
+<summary><b>自动分配怎么算</b></summary>
+
+- 总内存先扣掉系统、数据库、代理和手动的子服，剩下的按插件数、最近一周的在线高峰和实际占用来分。
+- 每个子服通常在 2 到 12 GB 之间，只有一个子服时最多 16 GB。变化不到 1 GB 就不改。
+- 第一次运行时测 CPU 单核速度，分三档决定默认视距和模拟距离。你自己调低过的不会被抬高。
+
+</details>
+
+<details>
+<summary><b>卡顿时怎么处理</b></summary>
+
+由子服里的 JinkraTune 插件负责，每 10 秒看一次每刻耗时。只对自动管理的子服生效，需要 1.18.2 以上。
+
+| 情况 | 动作 |
+| --- | --- |
+| 连续两次达到 45 毫秒 | 降一档，先降模拟距离（最低 4），再降视距（最低 5） |
+| 达到 60 毫秒 | 一次降两档 |
+| 低于 30 毫秒并保持约 2 分钟 | 升一档，先升视距。刚恢复又卡，下次就等更久 |
+
+只改运行中的值，不写配置文件，重启后回到你设的数。
+
+部署器还会调整进程优先级：代理和大厅总是较高，正在卡或人数不少于大厅的子服也会提高；整机 CPU 超过八成时，没人的子服让路。
+
+</details>
+
+<details>
+<summary><b>动态内存的细节</b></summary>
+
+- 部署器每 10 秒按实际占用、在线人数和整机空闲内存算出目标，JinkraTune 据此调整 ZGC 的 `SoftMaxHeapSize`，用不到的内存还给系统。
+- 目标不是硬限制，突然不够时子服可以超过它，直到你设的上限。
+- 内存紧张时，大厅的目标不低于 4 GB，其他子服不低于 1.5 GB。
+- 开启时会改启动脚本，原来的存在 `run.bat.固定内存`，关闭时换回来。
+- 需要 1.18.2 以上。
+
+**不适合要大量生成新地形的子服**，例如每局换地图的小游戏。实测生成速度约慢三分之一，这类请用固定内存。
+
+</details>
+
+## 定时开放
+
+给大厅以外的子服各设一段开放时间，按北京时间，精确到分钟。部署器和网页面板共用一份设置，在哪边改都一样。
+
+![定时开放](images/panel-schedule.png)
+
+1. **到点**：自动启动，并在大厅公告。
+2. **关服前 10、5、1 分钟**：提醒子服里的玩家。临时想多玩一会，点“延长 30 分钟”。
+3. **结束**：倒计时 10 秒，把玩家送回大厅，再关服。
+
+只在到点那一刻动作：开放时间里手动关掉的不会又打开，时间外手动开着的不会被关。
+
+> [!IMPORTANT]
+> 部署器窗口要一直开着，定时才会执行。如果错过了关服时间，重新打开后会补上。
+
+想提前开着子服做准备、又不让玩家进，再给代理装上 [JinkraGate](https://github.com/Jinkra/JinkraGate)：没到开放时间只有管理员能进。
+
+## 远程控制面板
+
+![控制面板总览](images/panel-status.png)
+
+> [!WARNING]
+> 面板目前只接 slatt.cn 的登录，**只有该站的站务账号能进**。用在别处要改 [`Sso.java`](控制台/src/cn/slatt/console/Sso.java) 换成自己的登录。部署器本身不需要登录，不用面板也能完整使用。
+
+除了控制台，每一页都把所有子服放在一起，不用来回切换。
+
+| 服务器配置：各子服的值并排改 | 权限组：批量分配，可限时 |
+| --- | --- |
+| ![服务器配置](images/panel-settings.png) | ![权限组](images/panel-groups.png) |
+
+<details>
+<summary><b>全部页面</b></summary>
+
+| 页面 | 内容 |
+| --- | --- |
+| 总览 | 每个子服和代理的状态、在线人数、TPS、内存、CPU 和曲线，直接启动、重启、关闭 |
+| 控制台 | 实时日志，按文字和级别筛选，发送命令 |
+| 定时开放 | 设置开放时间，延长 30 分钟 |
+| 玩家与封禁 | 踢出、封禁、解封 |
+| 白名单 | 每个子服一个开关，批量添加和移除 |
+| 权限组 | LuckPerms 的组，一次最多改 1000 人，可设 1 分钟到 10 年的期限 |
+| OP | 查看、添加、移除 |
+| 游戏规则 | 按世界修改，立即生效 |
+| 服务器配置 | `server.properties` 常用项和代理的介绍、显示人数，标明什么时候生效 |
+| 插件 | 所有子服和代理的插件和版本 |
+| 配置备份 | 每次改配置前自动备份，每个文件留 40 份，可对比和还原 |
+| 操作记录 | 谁在什么时候做了什么，失败的也有 |
+
+权限组页面要求 LuckPerms 使用 PostgreSQL。
+
+</details>
+
+<details>
+<summary><b>安全设计</b></summary>
+
+- **默认不对外**：只监听 `127.0.0.1:8768`，全程 HTTPS。要从外面访问需要自己改设置。
+- **不接触密码**：登录用一次性授权码加 PKCE，面板拿不到网站密码。
+- **持续核对身份**：约每分钟复查一次站务身份，撤销后很快失效。30 分钟没操作或登录满 8 小时要重新登录。
+- **连不上网站时只读**：无法确认身份就不执行任何操作，10 分钟后退出登录。
+- **防跨站和重绑定**：只接受设置里列出的访问地址，校验请求来源，限制请求频率。
+- **密钥不外露**：端口、RCON、数据库密码和转发密钥不显示，也不能在面板里改。
+- **危险操作先确认**：关服、重启、给 OP 等操作要再确认一次；有人在线时先倒计时 10 秒。
+
+</details>
+
+打开方式、对外开放和证书设置见 [控制台使用说明](控制台/使用说明.md)。
+
+## 端口和文件
+
+| 端口 | 用途 | 对外开放 |
+| --- | --- | --- |
+| 25565 TCP | Java 版入口 | 需要 |
+| 19132 TCP 和 UDP | 基岩版入口 | 要支持基岩版时需要 |
+| 30066 起 TCP | 各子服 | 不需要，只监听本机 |
+| 8768 TCP | 远程控制面板 | 默认只有本机能打开 |
+
+| 文件 | 内容 |
+| --- | --- |
+| `deploy/tuning.json` | 哪些子服自动管理或开了动态内存 |
+| `deploy/schedule.json` | 定时开放 |
+| `deploy/backups/` | “停服并导出数据库”导出的文件 |
+| `deploy/launcher.log` | 部署器的操作记录 |
+| `console/config.properties` | 面板设置 |
+| `console/backups/` | 面板自动保存的配置备份 |
+
+> [!CAUTION]
+> `forwarding.secret` 和 `deploy/.db-password` 是密钥，不要发给别人，也不要上传到公开仓库。
+
+## 更新
+
+1. 用新包 `deploy` 里的全部文件覆盖原来的，关掉部署器窗口重新打开。不用停服。
+2. 关掉控制面板，用新包的 `console/console.jar` 覆盖原来的，再启动面板。
+
+不要覆盖 `servers` 和 `console/config.properties`。个别版本还要更新子服或代理里的插件，以 [Releases](https://github.com/Jinkra/JMSL/releases) 里的说明为准。
+
+## 常见问题
+
+<details>
+<summary><b>支持 Forge、Fabric 或原版吗？</b></summary>
+
+不支持。Forge、Fabric、Spigot 和原版核心不能安全地接到代理，部署时会直接提示。请换成 Paper、Purpur 或 Leaf。
+
+</details>
+
+<details>
+<summary><b>没有大厅可以用吗？</b></summary>
+
+可以。没有叫 `lobby` 的文件夹时，会先把识别到的第一个子服当作大厅。
+
+</details>
+
+<details>
+<summary><b>以后怎么加子服？</b></summary>
+
+把新文件夹放进 `servers`，再点一次“一键部署”。代理正在运行时会自动重载，玩家不会掉线。
+
+</details>
+
+<details>
+<summary><b>怎么让所有子服共用权限组？</b></summary>
+
+每个子服和代理都装 LuckPerms 并启动一次，把它们 `config.yml` 里的 `storage-method` 改成 `postgresql`，再删掉 `deploy/.setup-done`，重新打开部署器。它会装好数据库并填好连接信息。
+
+</details>
+
+<details>
+<summary><b>基岩版连不上？</b></summary>
+
+防火墙、安全组和端口映射都要同时放行 19132 的 **TCP 和 UDP**，只放行 UDP 不够。
+
+</details>
+
+<details>
+<summary><b>提示找不到 Java？</b></summary>
+
+需要 Java 25 以上，新版 Velocity 要求这个版本。删除 `deploy/.setup-done` 后重新打开部署器可以自动安装，也可以在 `deploy/find-java.bat` 里指定路径。
+
+</details>
+
+## 已知限制
+
+- 自动安装 Java 和 PostgreSQL 还没有在全新的机器上测试过。
+- 自动生成的启动脚本使用 Java 25。较老的核心可能不支持这么新的 Java，需要自己写 `run.bat` 指定旧版；文件夹里已有启动脚本时，部署器会沿用。
+- CPU 分档的界线只用一台机器校准过。云服务器上如果不合适，在“性能”页改为手动。
+- 数据库相关功能只支持本机的 PostgreSQL。
+
+## 从源码编译
+
+需要 Windows 和 JDK 25 以上。JDK 装在 `C:\Program Files\Eclipse Adoptium`，或放在仓库根目录的 `openjdk-26`。
+
+仓库里不含第三方文件，先按下面的位置放好：
+
+| 放到 | 从哪里来 |
+| --- | --- |
+| `slatt/servers/lobby/libraries/` | 启动过一次的 Leaf 或 Paper 1.21.11 生成的 `libraries` 文件夹 |
+| `slatt/servers/lobby/libraries/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar` | [Maven Central](https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.5/)，服务端核心不自带 |
+| `slatt/velocity-4.4.1-1.jar` | [Velocity](https://papermc.io/downloads/velocity) 4.4.1 |
 
 然后依次运行：
 
@@ -43,12 +318,22 @@ powershell -ExecutionPolicy Bypass -File 控制台\build.ps1
 powershell -ExecutionPolicy Bypass -File 部署器\build.ps1
 ```
 
-成品在 `部署器\dist\SLATT团队服务器部署器`，整个文件夹复制到服务器，按里面的 `使用说明.txt` 操作。
+成品在 `部署器\dist\SLATT团队服务器部署器`，整个文件夹复制到服务器就能用。
 
-## 要知道的
+**只想看界面**：双击 `部署器/` 里的三个“部署器预览”，或运行 `python3 控制台/preview/build.py` 生成面板的预览页。全部是示例数据，不会碰到任何服务器。
 
-- 网页面板目前只接 slatt.cn 的登录，只有站务账号能进。用在别处要改 `控制台/src/cn/slatt/console/Sso.java`。部署器本身不需要登录。
-- 按 CPU 单核速度分档的界线只用一台机器校准过，云服务器上可以在“性能”页改为手动。
-- 大厅用 AuthMe 登录时，代理和所有子服都要装 AuthMeVelocity，否则没登录的人能去别的子服。
+### 目录
 
-© Made by [Jinkra](https://jinkra.slatt.cn)
+| 路径 | 内容 |
+| --- | --- |
+| [`部署器/`](部署器) | 窗口程序，PowerShell 5.1 加 WPF。见 [使用说明](部署器/使用说明.md) |
+| [`部署器/tune-plugin/`](部署器/tune-plugin) | JinkraTune，子服插件：卡顿时调视距，伸缩内存 |
+| [`控制台/`](控制台) | 远程控制面板，Java，只依赖 Gson 和 PostgreSQL 驱动。见 [使用说明](控制台/使用说明.md) |
+| [`控制台/proxy-plugin/`](控制台/proxy-plugin) | JinkraConsole，代理插件：执行面板和部署器发给代理的命令，不开端口 |
+| [`控制台/test/`](控制台/test) | 面板的登录、权限和功能测试 |
+
+## 反馈
+
+遇到问题请提 [Issue](https://github.com/Jinkra/JMSL/issues)，附上 Windows 版本、核心和版本，以及 `deploy/launcher.log` 里相关的几行。发之前先删掉密码、密钥和玩家的 IP。
+
+<p align="center">© Made by <a href="https://jinkra.slatt.cn">Jinkra</a></p>
