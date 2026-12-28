@@ -38,13 +38,13 @@ if (-not $Test) { [void][Slatt.Native]::SetProcessDPIAware(); [void][Slatt.Nativ
 
 # ---------- 后台线程 ----------
 $Sync = [hashtable]::Synchronized(@{
-    Snapshot = $null; MonitorError = ''; Address = ''; Job = ''; JobFailed = $false; Exit = $false; Opening = ''; Update = @{ State = '' }; CheckNow = $false; Restart = $false
+    Snapshot = $null; MonitorError = ''; Address = ''; Job = ''; JobFailed = $false; Exit = $false; Opening = ''; Update = @{ State = '' }; CheckNow = $false; Restart = $false; Doors = $null
     Steps = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList)); Log = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList))
     Jobs = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'; Commands = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'
     Toasts = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'; Replies = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'
 })
 if ($Demo) { $Sync.Fake = New-DemoState $Scene }
-$Threads = foreach ($entry in 'Start-Monitor', 'Start-Worker', 'Start-Updater') {
+$Threads = foreach ($entry in 'Start-Monitor', 'Start-Worker', 'Start-Updater', 'Start-Doors') {
     $ps = [PowerShell]::Create()
     [void]$ps.AddScript({ param($Sync, $Root, $Here, $Source, $Extra, $Entry)
         try { . (Join-Path $Source 'core.ps1'); if ($Extra) { . $Extra }; & $Entry } catch { $Sync.MonitorError = "$_ $($_.ScriptStackTrace)" } })
@@ -254,9 +254,10 @@ function Update-Plot($canvas, $values) {
 function Update-Home($snap) {
     $list = $snap.Services; $game = @($list | Where-Object { $_.Kind -eq 'proxy' -or ($_.Kind -eq 'backend' -and -not $_.Blocked -and ($_.Joined -or -not ($list | Where-Object Kind -eq 'proxy'))) }); $down = @($game | Where-Object { $_.State -eq 'down' -and -not $_.Plan.Rest }); $starting = @($game | Where-Object State -eq 'starting'); $players = Get-PlayerCount
     if ($snap.Db.Used -and -not $snap.Db.Up) { $down += [pscustomobject]@{ Name = '数据库' } }
+    $shut = @(if ($Sync.Doors.Java -in 'blocked', 'down') { 'Java 版' }; if ($snap.Bedrock -and $Sync.Doors.Bedrock -in 'blocked', 'down') { '基岩版' })
     $busy = [bool]$Sync.Job
     $empty = -not $snap.Fresh -and -not ($list | Where-Object Kind -eq 'backend'); $first = -not ($list | Where-Object Kind -eq 'proxy')
-    $title = if ($busy) { $Sync.Job } elseif ($empty) { '先放入子服' } elseif ($snap.Fresh -and $first) { "找到 $($snap.Fresh.Count) 个子服" } elseif (-not $down -and -not $starting) { '全部运行正常' } elseif ($starting -and -not $down) { '正在启动' } elseif ($down.Count -gt $game.Count) { '服务器没有运行' } else { ($down.Name -join '、') -replace '([A-Za-z0-9])$', '$1 ' -replace '$', '没有运行' }
+    $title = if ($busy) { $Sync.Job } elseif ($empty) { '先放入子服' } elseif ($snap.Fresh -and $first) { "找到 $($snap.Fresh.Count) 个子服" } elseif (-not $down -and -not $starting) { if ($shut) { "$($shut -join '、')未连接" } else { '全部运行正常' } } elseif ($starting -and -not $down) { '正在启动' } elseif ($down.Count -gt $game.Count) { '服务器没有运行' } else { ($down.Name -join '、') -replace '([A-Za-z0-9])$', '$1 ' -replace '$', '没有运行' }
     $ui.Title.Text = $title
     $up = $list | Where-Object { $_.Kind -eq 'backend' -and $_.Started } | Sort-Object Started | Select-Object -First 1
     $ui.Subtitle.Text = if ($busy) { '进度在下面，完成前先不要关这个窗口。' } elseif ($empty) { '把子服文件夹放进 servers，大厅的文件夹叫 lobby，其他名字随意。每个文件夹里至少要有 Paper、Purpur 或 Leaf 这类核心。' } elseif ($snap.Fresh) { "$($snap.Fresh -join '、')还没有部署。点`“一键部署`”会自动接好代理、端口、跨版本和基岩版。" } elseif ($down) { '点“一键启动”会按顺序启动没在运行的服务，已经在运行的不受影响。' } elseif ($up) { "$players 人在线，已连续运行 $(Format-Span $up.Started)。" } else { '' }
@@ -269,7 +270,7 @@ function Update-Home($snap) {
     $ui.StopExport.IsEnabled = -not $busy; Set-Show $ui.StopExport $snap.Db.Used
     Set-Show $ui.OpenPanel ([bool]($list | Where-Object { $_.Kind -eq 'console' -and $_.State -eq 'up' }))
     $ui.LiveText.Text = if ($Sync.MonitorError) { "读取状态出错：$($Sync.MonitorError)" } else { "$title    $players 人在线" }
-    $ui.LiveDot.Fill = Get-Brush $(if ($Sync.MonitorError) { 'Bad' } elseif ($busy -or $starting) { 'Wait' } elseif ($down) { 'Bad' } else { 'Good' })
+    $ui.LiveDot.Fill = Get-Brush $(if ($Sync.MonitorError) { 'Bad' } elseif ($busy -or $starting) { 'Wait' } elseif ($down -or $shut) { 'Bad' } else { 'Good' })
     $ui.Clock.Text = '更新于 {0:HH:mm:ss}' -f $snap.Time
 
     # 方块
@@ -313,18 +314,33 @@ function Update-Home($snap) {
     Update-Addresses $list
 }
 
+$DoorText = @{}
 function Update-Addresses($list) {
-    $door = @($list | Where-Object Kind -eq 'proxy') + @($list | Where-Object Kind -eq 'backend') | Select-Object -First 1; $be = $Sync.Snapshot.Bedrock; $key = "$($Sync.Address) $($door.Port) $be"
-    if (-not $Sync.Address -or $ui.Addresses.Tag -eq $key) { return }
-    $ui.Addresses.Tag = $key; $ui.Addresses.Children.Clear(); $items = @()
-    if ($door) { $items += , @('Java 版', "$($Sync.Address):$($door.Port)") }
-    if ($be) { $items += , @('基岩版', "$($Sync.Address):$be") }
+    $door = @($list | Where-Object Kind -eq 'proxy') + @($list | Where-Object Kind -eq 'backend') | Select-Object -First 1; $be = $Sync.Snapshot.Bedrock; $play = $Sync.Doors.Address; $key = "$($Sync.Address) $play $($door.Port) $be"
+    if (-not $Sync.Address -and -not $play) { return }
+    if ($ui.Addresses.Tag -eq $key) { Update-Doors; return }
+    $ui.Addresses.Tag = $key; $ui.Addresses.Children.Clear(); $DoorText.Clear(); $items = @()
+    if ($door) { $items += , @('Java 版', $(if ($play) { $play } else { "$($Sync.Address):$($door.Port)" }), 'Java') }
+    if ($be) { $items += , @('基岩版', "$(if ($play) { ($play -split ':')[0] } else { $Sync.Address }):$be", 'Bedrock') }
     if ($PanelUrl) { $items += , @('控制面板', $PanelUrl) }
     foreach ($i in $items) {
-        $r = New-Part '<DockPanel Margin="0,5"><TextBlock Width="110" Foreground="#AAA598" VerticalAlignment="Center"/><Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="复制"/><TextBlock FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center"/></DockPanel>'
-        $r.Children[0].Text = $i[0]; $r.Children[1].Tag = $i[1]; $r.Children[2].Text = $i[1]
+        $r = New-Part '<DockPanel Margin="0,5"><TextBlock Width="110" Foreground="#AAA598" VerticalAlignment="Center"/><Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="复制"/><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,16,0"><Ellipse Width="8" Height="8" Margin="0,1,8,0"/><TextBlock/></StackPanel><TextBlock FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center"/></DockPanel>'
+        $r.Children[0].Text = $i[0]; $r.Children[1].Tag = $i[1]; $r.Children[3].Text = $i[1]
+        if ($i[2]) { $DoorText[$i[2]] = $r.Children[2] } else { Set-Show $r.Children[2] $false }
         $r.Children[1].Add_Click({ try { [Windows.Clipboard]::SetText($this.Tag); Show-Toast "已复制 $($this.Tag)" $false } catch { Show-Toast '剪贴板正被别的程序占用，请再点一次' $true } })
         [void]$ui.Addresses.Children.Add($r)
+    }
+    Update-Doors
+}
+# 地址旁边写玩家从外网能不能连上
+function Update-Doors {
+    foreach ($k in $DoorText.Keys) {
+        $now = switch ($Sync.Doors.$k) {
+            'up' { 'Good', '已连接', '从外网测的，和玩家走同一条路' } 'local' { 'Good', '已连接', '没有写外网地址，只查了本机。把玩家用的地址写进 deploy\address.txt 就会从外网查' }
+            'blocked' { 'Bad', '未连接', '服务器在运行，但从外网进不来，请检查域名和端口映射' } 'down' { 'Bad', '未连接', '代理没有运行，或这个入口没有启动。代理在运行时，重启一次代理通常能恢复' } default { 'Wait', '正在检查', '' }
+        }
+        $p = $DoorText[$k]; $p.Children[0].Fill = Get-Brush $now[0]; $p.Children[1].Text = $now[1]; $p.ToolTip = if ($now[2]) { $now[2] }; $p.Background = 'Transparent'
+        $p.Children[1].Foreground = Get-Brush $(if ($now[0] -eq 'Bad') { 'Bad' } else { 'Soft' })
     }
 }
 $PanelUrl = & { $f = Join-Path $Root 'console\config.properties'; if (Test-Path $f) { foreach ($l in [IO.File]::ReadAllLines($f)) { if ($l -match '^\s*origins\s*=\s*(.+?)\s*$') { return $Matches[1].Split(',')[-1].Trim() } } } }

@@ -258,6 +258,10 @@ function moment(text) {
   const day = beijing(now?.time ?? Date.now()).slice(0, 10), [d, t] = text.split(' '), next = beijing(Date.parse(day + 'T00:00Z') + 16 * 3600e3).slice(0, 10), [y, m, n] = d.split('-').map(Number)
   return `${d === day ? '今天' : d === next ? '明天' : `${d.slice(0, 4) === day.slice(0, 4) ? '' : y + ' 年 '}${m} 月 ${n} 日`} ${t}`
 }
+/** 玩家从 Java 版、基岩版能不能连上。 */
+const DOORS = { up: ['', '已连接', ''], local: ['', '已连接', '没有写外网地址，只查了本机'], blocked: ['off', '未连接', '服务器在运行，但从外网进不来，请检查域名和端口映射'], down: ['off', '未连接', '代理没有运行'], checking: ['wait', '正在检查', ''] }
+const doors = () => Object.entries({ java: 'Java 版', bedrock: '基岩版' }).filter(([k]) => now?.entrance?.[k]).map(([k, name]) => ({ name, ...now.entrance[k] }))
+const shut = () => doors().filter(d => d.state === 'blocked' || d.state === 'down')
 const resting = s => !s.up && ['before', 'after'].includes(phase(s.id))
 
 function drawTop() {
@@ -265,7 +269,7 @@ function drawTop() {
   if (!live || !now) return
   const n = waiting(), down = fleet().filter(s => !s.up && !resting(s)), slow = Math.min(...fleet().map(s => s.tps ?? 99))
   live.replaceChildren(
-    h('span', { class: 'state' + (now.step ? ' wait' : down.length ? ' off' : '') }, h('span', { class: 'word' }, now.step || (down.length ? `${down.map(s => s.name).join('、')}没有运行` : '运行正常'))),
+    h('span', { class: 'state' + (now.step ? ' wait' : down.length || shut().length ? ' off' : '') }, h('span', { class: 'word' }, now.step || (down.length ? `${down.map(s => s.name).join('、')}没有运行` : shut().length ? `${shut().map(d => d.name).join('、')}未连接` : '运行正常'))),
     h('span', {}, h('b', { class: 'num' }, String(everyone().length)), ' 人在线'),
     ...(slow === 99 ? [] : [h('span', {}, many() && '最低 ', h('b', { class: 'num' }, slow.toFixed(1)), ' TPS')]))
   chip.hidden = !n || !!now.step
@@ -513,7 +517,7 @@ async function statusPage(main, page) {
 
   const draw = s => {
     const busy = !!s.step, live = s.servers.filter(x => x.up), down = s.servers.filter(x => !x.up && !resting(x)), slow = live.filter(x => x.tps < 19 || x.mspt > 45), all = everyone(), names = l => l.map(x => x.name).join('、')
-    title.textContent = busy ? s.step : down.length ? names(down) + '没有运行' : slow.length ? names(slow) + '有点吃力' : '全部运行正常'
+    title.textContent = busy ? s.step : down.length ? names(down) + '没有运行' : shut().length ? names(shut()) + '未连接' : slow.length ? names(slow) + '有点吃力' : '全部运行正常'
     note.textContent = busy ? '完成后这里会自动更新。' : `${live.length} / ${s.servers.length} 个子服在运行，${all.length} 人在线。` + (slow.length ? 'TPS 偏低，可以在控制台用 spark 查原因。' : '')
     const load = l => [gb(l.reduce((n, p) => n + (p.memory ?? 0), 0)) + ' GB', l.some(p => p.cpu !== undefined) ? 'CPU ' + pct(l.reduce((n, p) => n + (p.cpu ?? 0), 0)) : 'CPU …']
     chain.replaceChildren(node('玩家', all.length > 0, [`${all.length} 人在线`], 'people'), ...(s.proxy ? [node('代理', s.proxy.up, s.proxy.up ? load([s.proxy]) : ['没有运行'], '', !s.proxy.up)] : []),
@@ -523,7 +527,12 @@ async function statusPage(main, page) {
     const rows = s.history.filter((p, i, a) => i === a.length - 1 || (a.length - 1 - i) % 12 === 0).reverse()
     const lines = live.map(x => { const own = s.history.map(p => ({ time: p.time, ...p.servers[x.id] })); return curve === 'tps' ? metric(x.name + ' TPS', x.tps === undefined ? '—' : x.tps.toFixed(1), '', chart(own, 'tps', (v, tick) => tick ? String(v) : v.toFixed(1), 20))
       : metric(x.name + '每刻耗时', x.mspt === undefined ? '—' : x.mspt.toFixed(1), '毫秒', chart(own, 'mspt', (v, tick) => tick ? String(+v.toFixed(1)) : v.toFixed(1) + ' 毫秒')) })
-    body.replaceChildren(services(s),
+    const entry = doors().map(d => {
+      const [kind, text, why] = DOORS[d.state] ?? DOORS.checking, hint = d.state === 'down' && s.proxy?.up ? '代理在运行，但这个入口没有启动，重启一次代理通常能恢复' : why
+      return h('section', { class: 'card door' }, h('div', { class: 'row' }, h('h2', {}, d.name), h('span', { class: 'state ' + kind }, h('b', {}, text))),
+        d.address && h('div', {}, h('span', { class: 'soft small' }, '地址 '), h('code', {}, d.address), d.port && [h('span', { class: 'soft small' }, '　端口 '), h('code', {}, String(d.port))]), hint && h('div', { class: 'small ' + (kind === 'off' ? 'managed' : 'soft') }, hint))
+    })
+    body.replaceChildren(...(entry.length ? [h('div', { class: 'grid doors' }, entry)] : []), services(s),
       ...(live.length ? [h('div', { class: 'row lead' }, h('p', { class: 'soft' }, curve === 'tps' ? '最近 15 分钟的 TPS，满值 20' : '最近 15 分钟的每刻耗时，50 毫秒以内不掉 TPS'), seg('曲线', [['tps', 'TPS'], ['mspt', '每刻耗时']], curve, v => { curve = v; draw(now) })), h('div', { class: 'grid' }, lines)] : []),
       h('div', { class: 'grid wide' },
         metric('整机 CPU', pct(s.cpu), '', chart(s.history, 'cpu', v => pct(v), 1)),

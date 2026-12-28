@@ -88,6 +88,7 @@ public final class SelfTest {
             else {
                 layouts();
                 schedules();
+                entrances();
                 try (Web w = new Web(config, Main.tls(home.resolve("data"), config.origins()), Sessions.Limits.NORMAL)) {
                     login();
                     gate(signIn());
@@ -198,6 +199,50 @@ public final class SelfTest {
                 for (Path p : all.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(p);
             }
         }
+    }
+
+    // ---------- 玩家能不能连上 ----------
+
+    private static void entrances() throws Exception {
+        String json = "{\"players\":{}}";
+        try (java.net.ServerSocket game = new java.net.ServerSocket(0); java.net.ServerSocket mute = new java.net.ServerSocket(0); java.net.ServerSocket http = new java.net.ServerSocket(0); java.net.DatagramSocket raknet = new java.net.DatagramSocket(0)) {
+            // 假的 Java 版：收到状态请求就回一段；mute 只接受连接不回话，像映射通了但后面没有服务器
+            Thread.ofVirtual().start(() -> { while (true) try (Socket s = game.accept()) { s.getInputStream().read(new byte[64]); s.getOutputStream().write(new byte[] {(byte) (json.length() + 2), 0, (byte) json.length()}); s.getOutputStream().write(json.getBytes()); Thread.sleep(50); } catch (Exception e) { if (game.isClosed()) return; } });
+            Thread.ofVirtual().start(() -> { while (true) try (Socket s = http.accept()) { s.getInputStream().read(new byte[64]); s.getOutputStream().write("HTTP/1.1 404 Not Found\r\n\r\n".getBytes()); Thread.sleep(50); } catch (Exception e) { if (http.isClosed()) return; } });
+            Thread.ofVirtual().start(() -> { while (true) try { var p = new java.net.DatagramPacket(new byte[64], 64); raknet.receive(p); raknet.send(new java.net.DatagramPacket(new byte[] {0x1c, 1, 2}, 3, p.getSocketAddress())); } catch (Exception e) { return; } });
+            int up = game.getLocalPort(), pe = http.getLocalPort(), old = raknet.getLocalPort(), closed;
+            try (java.net.ServerSocket s = new java.net.ServerSocket(0)) { closed = s.getLocalPort(); }
+            check("能从外网地址连上，新版基岩版", door("localhost:" + up, up, pe).equals("up,up"));
+            check("旧版基岩版（UDP）也认得", door("localhost:" + up, up, old).equals("up,up"));
+            check("没写外网地址只查本机", door("", up, pe).equals("local,local"));
+            check("外网不通、本机在运行", door("localhost:" + closed, up, pe).equals("blocked,up"));
+            check("端口通但没有服务器回应，不算能连上", door("localhost:" + mute.getLocalPort(), up, pe).equals("blocked,up"));
+            check("都没有运行", door("localhost:" + closed, closed, closed).equals("down,down"));
+            check("没装基岩版就不显示", Entrance.check("", up, 0).keySet().equals(java.util.Set.of("java")));
+        }
+        Path root = Files.createTempDirectory("slatt-door"), geyser = root.resolve("plugins/Geyser-Velocity");
+        try {
+            Files.createDirectories(root.resolve("deploy"));
+            Files.writeString(root.resolve("velocity.toml"), "bind = \"0.0.0.0:25565\"");
+            Entrance e = new Entrance(root, new Layout(root, ""));
+            check("没装 Geyser、没写地址", e.bedrockPort() == 0 && e.address().isEmpty());
+            Files.createDirectories(geyser);
+            Files.writeString(geyser.resolve("config.yml"), "bedrock:\n  address: 0.0.0.0\n  port: 19140\n  webrtc-port: 0\njava:\n  port: 1\n");
+            Files.writeString(root.resolve("deploy/address.txt"), "\uFEFFplay.example.com\r\n");
+            check("读出 Geyser 端口和外网地址", e.bedrockPort() == 19140 && e.address().equals("play.example.com"));
+            Files.writeString(root.resolve("deploy/address.txt"), "http://a b/");
+            check("地址写得不对就当没写", e.address().isEmpty());
+            check("代理没开时直接说没有运行", ((java.util.Map<?, ?>) e.get(false).get("java")).get("state").equals("down"));
+        } finally {
+            try (var all = Files.walk(root)) {
+                for (Path p : all.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(p);
+            }
+        }
+    }
+
+    private static String door(String address, int java, int bedrock) {
+        var m = Entrance.check(address, java, bedrock);
+        return ((java.util.Map<?, ?>) m.get("java")).get("state") + "," + ((java.util.Map<?, ?>) m.get("bedrock")).get("state");
     }
 
     private static boolean refused(java.util.concurrent.Callable<?> job) throws Exception {

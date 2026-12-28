@@ -192,6 +192,9 @@ th { color: var(--soft); font-weight: 400; font-size: 13px; }
 .who { display: flex; align-items: center; gap: 14px; min-height: 40px; flex: 0 1 240px; overflow-wrap: anywhere; cursor: pointer; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 .picked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.door { display: grid; gap: 6px; align-content: start; padding-block: 18px; }
+.door .state { white-space: nowrap; }
+.doors + .card { margin-top: 18px; }
 .fleet .fact { width: 74px; }
 .fleet .actions { min-width: 236px; justify-content: flex-end; }
 .fleet + .lead { margin-top: 26px; } .lead + .grid { margin-top: 14px; } .lead + .grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }

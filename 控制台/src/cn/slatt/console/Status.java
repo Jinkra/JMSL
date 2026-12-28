@@ -25,6 +25,7 @@ final class Status {
     private final Config config;
     private final Layout layout;
     private final Consoles consoles;
+    private final Entrance entrance;
     private final OperatingSystemMXBean os = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
     private final Map<Long, long[]> cpu = new HashMap<>();
     private final Deque<Map<String, Object>> history = new ArrayDeque<>();
@@ -41,6 +42,7 @@ final class Status {
         this.config = config;
         this.layout = layout;
         this.consoles = consoles;
+        entrance = new Entrance(config.root(), layout);
         Thread.ofPlatform().daemon().name("status").start(this::loop);
     }
 
@@ -177,6 +179,7 @@ final class Status {
         all.put("time", now);
         if (layout.proxy() != null) all.put("proxy", process(ports.get(layout.proxyPort()), memory));
         all.put("servers", list);
+        if (layout.proxy() != null) all.put("entrance", entrance.get(ports.containsKey(layout.proxyPort())));
         Layout.Database db = layout.database();
         if (db != null && db.type().equals("postgresql")) all.put("database", Map.of("up", db.host().matches("localhost|127\\..*") ? ports.containsKey(db.port()) : reachable(db.host(), db.port())));
         all.put("missing", layout.missing());

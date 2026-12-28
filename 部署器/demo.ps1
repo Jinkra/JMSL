@@ -33,6 +33,9 @@ function Get-DbService { [pscustomobject]@{ Name = 'postgresql-x64-17'; Status =
 function Start-Service { $Fake.Db = $true }
 function Stop-Service { $Fake.Db = $false }
 function Get-Address { '203.0.113.27' }
+function Get-PlayAddress { if ($Fake.NoAddress) { '' } else { 'play.example.com' } }
+function Test-JavaDoor { -not $Fake.JavaShut }
+function Test-BedrockDoor([string]$to) { -not $Fake.BedrockDown -and ($to -eq '127.0.0.1' -or -not $Fake.BedrockShut) }
 function Test-Setup { Start-Sleep -Milliseconds 400; Set-Detail '已部署' }
 function Test-Java { Start-Sleep -Milliseconds 400; Set-Detail 'openjdk version "25.0.1"' }
 function Export-Database {

@@ -108,13 +108,13 @@
         <Border x:Name="StepsCard" Style="{StaticResource Card}" Visibility="Collapsed"><StackPanel>
           <DockPanel><Button x:Name="StepsClose" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="收起"/><TextBlock x:Name="StepsTitle" Style="{StaticResource H2}" VerticalAlignment="Center"/></DockPanel>
           <ProgressBar x:Name="StepsBar" Style="{StaticResource Meter}" Margin="0,14,0,12"/><StackPanel x:Name="StepsList"/></StackPanel></Border>
+        <Border x:Name="AddressCard" Style="{StaticResource Card}"><StackPanel><TextBlock Style="{StaticResource H2}" Text="连接状态" Margin="0,0,0,6"/><StackPanel x:Name="Addresses"/></StackPanel></Border>
         <Border Style="{StaticResource Card}" Padding="22,8"><StackPanel x:Name="Services"/></Border>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
           <Border Style="{StaticResource Card}"><StackPanel><DockPanel><TextBlock x:Name="CpuText" DockPanel.Dock="Right" FontFamily="{StaticResource Figure}" FontSize="24"/><TextBlock Style="{StaticResource Note}" VerticalAlignment="Center" Text="整机 CPU"/></DockPanel><Canvas x:Name="CpuPlot" Height="54" Margin="0,10,0,0" ClipToBounds="True"/><TextBlock Style="{StaticResource Note}" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,6,0,0" Text="最近几分钟，满格 100%"/></StackPanel></Border>
           <Border Grid.Column="2" Style="{StaticResource Card}"><StackPanel><DockPanel><TextBlock x:Name="MemText" DockPanel.Dock="Right" FontFamily="{StaticResource Figure}" FontSize="24"/><TextBlock Style="{StaticResource Note}" VerticalAlignment="Center" Text="整机内存"/></DockPanel><Canvas x:Name="MemPlot" Height="54" Margin="0,10,0,0" ClipToBounds="True"/><TextBlock x:Name="MemNote" Style="{StaticResource Note}" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,6,0,0"/></StackPanel></Border>
           <Border Grid.Column="4" Style="{StaticResource Card}"><StackPanel><DockPanel><TextBlock x:Name="DiskText" DockPanel.Dock="Right" FontFamily="{StaticResource Figure}" FontSize="24"/><TextBlock x:Name="DiskName" Style="{StaticResource Note}" VerticalAlignment="Center" Text="磁盘"/></DockPanel><Grid Height="54" Margin="0,10,0,0"><ProgressBar x:Name="DiskBar" Style="{StaticResource Meter}" VerticalAlignment="Center"/></Grid><TextBlock x:Name="DiskNote" Style="{StaticResource Note}" FontSize="12" Foreground="{StaticResource Faint}" Margin="0,6,0,0"/></StackPanel></Border>
         </Grid>
-        <Border x:Name="AddressCard" Style="{StaticResource Card}"><StackPanel><TextBlock Style="{StaticResource H2}" Text="连接地址" Margin="0,0,0,6"/><StackPanel x:Name="Addresses"/></StackPanel></Border>
       </StackPanel></ScrollViewer>
 
       <Grid x:Name="PageLog" Grid.Row="1" Margin="28,24" Visibility="Collapsed">

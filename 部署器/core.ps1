@@ -126,13 +126,13 @@ function Read-VarInt($s) {
     do { $x = $s.ReadByte(); if ($x -lt 0) { throw 'eof' }; $r = $r -bor (($x -band 0x7F) -shl $shift); $shift += 7 } while ($x -band 0x80)
     $r
 }
-function Get-McStatus([int]$port) {
+function Get-McStatus([int]$port, [string]$to = '127.0.0.1', [int]$wait = 800) {
     $c = New-Object Net.Sockets.TcpClient
     try {
-        $iar = $c.BeginConnect('127.0.0.1', $port, $null, $null)
-        if (-not $iar.AsyncWaitHandle.WaitOne(800)) { return $null }
+        $iar = $c.BeginConnect($to, $port, $null, $null)
+        if (-not $iar.AsyncWaitHandle.WaitOne($wait)) { return $null }
         $c.EndConnect($iar); $c.ReceiveTimeout = 1500; $s = $c.GetStream()
-        $hb = [Text.Encoding]::UTF8.GetBytes('127.0.0.1')
+        $hb = [Text.Encoding]::UTF8.GetBytes($to)
         $body = New-Object Collections.Generic.List[byte]
         $body.AddRange((ConvertTo-VarInt 0)); $body.AddRange((ConvertTo-VarInt 769))
         $body.AddRange((ConvertTo-VarInt $hb.Length)); $body.AddRange($hb)
@@ -383,6 +383,64 @@ function Start-Monitor {
 function Get-Address {
     try { return (Invoke-RestMethod 'https://api.ipify.org' -TimeoutSec 3).Trim() } catch {}
     [string]([Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' -and "$_" -notmatch '^(127\.|169\.254\.)' } | Select-Object -First 1)
+}
+
+# ---------- 玩家能不能连上 ----------
+# 走玩家真正走的路：外网地址写在 deploy\address.txt（一行，例如 play.example.com），和网页面板共用；没写就只查本机
+function Get-PlayAddress {
+    $f = Join-Path $Here 'address.txt'; $t = if (Test-Path -LiteralPath $f) { [IO.File]::ReadAllText($f).Trim() } else { '' }
+    if ($t -match '^[A-Za-z0-9.-]+(:\d{1,5})?$') { $t } else { '' }
+}
+# 和游戏一样：地址里没写端口就先查 SRV 记录，没有再用 25565
+function Test-JavaDoor([string]$address) {
+    $to, $port = $address -split ':'
+    if (-not $port) { $port = 25565; $srv = Resolve-DnsName "_minecraft._tcp.$to" -Type SRV -DnsOnly -ErrorAction SilentlyContinue | Where-Object Type -eq 'SRV' | Select-Object -First 1; if ($srv) { $to = $srv.NameTarget; $port = $srv.Port } }
+    [bool](Get-McStatus $port $to 3000)
+}
+# 新版 Geyser 先走 TCP（HTTP），旧版走 UDP（RakNet），有一种回应就算。后面的 UDP 连接要真的进服才知道
+function Test-BedrockDoor([string]$to, [int]$port) {
+    $c = New-Object Net.Sockets.TcpClient
+    try {
+        $iar = $c.BeginConnect($to, $port, $null, $null)
+        if ($iar.AsyncWaitHandle.WaitOne(3000)) {
+            $c.EndConnect($iar); $c.ReceiveTimeout = 3000; $s = $c.GetStream(); $b = [Text.Encoding]::ASCII.GetBytes("GET / HTTP/1.1`r`nHost: $to`r`nConnection: close`r`n`r`n"); $s.Write($b, 0, $b.Length)
+            $buf = New-Object byte[] 5; $got = 0; while ($got -lt 5) { $n = $s.Read($buf, $got, 5 - $got); if ($n -le 0) { break }; $got += $n }
+            if ([Text.Encoding]::ASCII.GetString($buf) -eq 'HTTP/') { return $true }
+        }
+    } catch {} finally { $c.Close() }
+    $u = New-Object Net.Sockets.UdpClient
+    try {
+        $u.Client.ReceiveTimeout = 1500; $u.Connect($to, $port)
+        $b = [byte[]](@(1) + @(0) * 8 + @(0, 255, 255, 0, 254, 254, 254, 254, 253, 253, 253, 253, 0x12, 0x34, 0x56, 0x78) + @(0) * 7 + @(2)); [void]$u.Send($b, $b.Length)
+        $from = New-Object Net.IPEndPoint ([Net.IPAddress]::Any), 0; $u.Receive([ref]$from)[0] -eq 0x1c
+    } catch { $false } finally { $u.Close() }
+}
+# up 外网能连，local 没写外网地址但本机能连，blocked 只有外网连不上，down 本机也连不上。外网偶尔丢一次不算，失败了再试一次
+function Get-DoorState([string]$address, [scriptblock]$outside, [scriptblock]$inside) {
+    if ($address -and ((& $outside) -or (& $outside))) { 'up' } elseif (-not (& $inside)) { 'down' } elseif ($address) { 'blocked' } else { 'local' }
+}
+function Get-Doors([int]$port, [int]$bedrock) {
+    $a = Get-PlayAddress; $name = ($a -split ':')[0]
+    @{ Address = $a; Java = Get-DoorState $a { Test-JavaDoor $a } { [bool](Get-McStatus $port) }; Bedrock = $(if ($bedrock) { Get-DoorState $a { Test-BedrockDoor $name $bedrock } { Test-BedrockDoor '127.0.0.1' $bedrock } } else { '' }) }
+}
+# 单独一个线程，网络慢时不影响状态刷新。每 20 秒查一次，代理刚起来时马上查
+function Start-Doors {
+    $next = Get-Date; $was = $false
+    while (-not $Sync.Exit) {
+        $snap = $Sync.Snapshot
+        if ($snap) {
+            $p = $snap.Services | Where-Object Kind -eq 'proxy' | Select-Object -First 1; $on = $p.State -eq 'up'
+            if (-not $p) { $Sync.Doors = $null }
+            elseif (-not $on) { $Sync.Doors = @{ Address = Get-PlayAddress; Java = 'down'; Bedrock = 'down' } }
+            elseif (-not $was -or (Get-Date) -ge $next) {
+                if (-not $was) { $Sync.Doors = @{ Address = Get-PlayAddress; Java = 'checking'; Bedrock = 'checking' } }
+                try { $Sync.Doors = Get-Doors $p.Port $snap.Bedrock } catch { Write-Log "检查连接出错：$($_.Exception.Message)" 'error' }
+                $next = (Get-Date).AddSeconds(20)
+            }
+            $was = $on
+        }
+        Start-Sleep -Milliseconds 500
+    }
 }
 
 # ---------- 步骤 ----------
