@@ -38,6 +38,7 @@ final class Web implements AutoCloseable {
     private final LogTail log;
     private final Consoles consoles;
     private final Power power;
+    private final Schedule schedule;
     private final Plugins plugins = new Plugins();
     private final Map<java.nio.file.Path, Game> games = new ConcurrentHashMap<>();
     private final HttpsServer http;
@@ -63,6 +64,7 @@ final class Web implements AutoCloseable {
         luckPerms = new LuckPerms(config, layout, consoles);
         log = new LogTail(config, layout);
         power = new Power(config, layout, status, consoles);
+        schedule = new Schedule(config.root(), layout);
         for (String f : FILES) try (InputStream in = Web.class.getResourceAsStream("/web/" + f)) {
             if (in == null) throw new IOException("程序包里缺少 " + f);
             files.put(f, in.readAllBytes());
@@ -187,6 +189,8 @@ final class Web implements AutoCloseable {
                 Map<String, Object> m = new HashMap<>(status.get());
                 m.put("step", power.step());
                 m.put("target", power.target());
+                m.put("schedule", schedule.list());
+                m.put("launcher", schedule.working());
                 Map<String, List<String>> waiting = new HashMap<>();
                 for (Layout.Server each : layout.servers()) waiting.put(each.id(), settings.pending(each, started(m, each.id())));
                 m.put("pending", Map.of("servers", waiting, "proxy", settings.pending(null, m.get("proxy") instanceof Map<?, ?> p ? (Long) p.get("started") : null)));
@@ -288,10 +292,17 @@ final class Web implements AutoCloseable {
         // 权限组接口里的 server 是 LuckPerms 自己的附加条件，不是这个意思
         String at = in.has("server") && !path.startsWith("/api/groups/") ? text(in, "server") : "";
         boolean many = layout.servers().size() > 1, everywhere = at.equals("*") && path.matches("/api/(bans|ops)/(add|remove)|/api/announce"), proxied = at.equals(Layout.PROXY) && path.equals("/api/command");
-        List<Layout.Server> servers = everywhere ? layout.servers() : proxied ? List.of() : List.of(layout.server(at));
+        // 公告可以勾选发给哪几个子服
+        List<Layout.Server> chosen = new ArrayList<>();
+        if (path.equals("/api/announce") && in.has("servers")) {
+            for (String each : new java.util.LinkedHashSet<>(list(in, "servers"))) chosen.add(layout.server(each));
+            if (chosen.isEmpty()) throw Fail.bad("至少选一个服务器");
+            everywhere = chosen.size() == layout.servers().size();
+        }
+        List<Layout.Server> servers = !chosen.isEmpty() ? List.copyOf(chosen) : everywhere ? layout.servers() : proxied ? List.of() : List.of(layout.server(at));
         Layout.Server server = servers.isEmpty() ? null : servers.getFirst();
         // 只有一个子服时，操作记录里不用写是哪个
-        String where = !many ? "" : everywhere ? "全部子服：" : proxied ? "" : server.name() + "：";
+        String where = !many ? "" : everywhere ? "全部子服：" : proxied ? "" : servers.stream().map(Layout.Server::name).collect(java.util.stream.Collectors.joining("、")) + "：";
         Job job = switch (path) {
             case "/api/ops/add" -> {
                 String name = text(in, "name");
@@ -335,6 +346,23 @@ final class Web implements AutoCloseable {
                 yield new Job("发公告", where + text, () -> {
                     each(servers, g -> g.announce(text, style)); // 没人在线的子服不用提
                     return null;
+                });
+            }
+            case "/api/schedule" -> {
+                boolean on = text(in, "on").equals("true");
+                String from = text(in, "from"), to = text(in, "to");
+                yield new Job("定时开放", server.name(), () -> schedule.save(server, on, from, to));
+            }
+            case "/api/schedule/extend" -> {
+                long minutes = number(in, "minutes");
+                yield new Job("延长开放", server.name(), () -> {
+                    String until = schedule.extend(server, minutes);
+                    try {
+                        consoles.rcon(server).run("say §e[公告] §f开放时间延长到 §a" + until.substring(5));
+                    } catch (Fail e) {
+                        // 没开着也没关系，设置已经改好
+                    }
+                    return server.name() + "：延长到 " + until;
                 });
             }
             case "/api/proxy/reload" -> new Job("重载代理配置", "velocity reload", () -> {

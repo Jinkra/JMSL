@@ -25,14 +25,16 @@
   const servers = [server('lobby', '大厅', 30066, { online: [...first], white: ['StarRiver', 'Maple_Leaf', 'Time_Keeper_', 'PixelFox'], whiteOn: true, memory: 16.9, cpu: .14, bans: [{ name: 'xX_Griefer_Xx', reason: '在大厅放岩浆', created: '2026-12-20 21:14:08 +0800' }] })]
   if (window.PREVIEW_MULTI) {
     servers[0].memory = 10.2
-    servers.push(server('survival', '生存服', 30067, { online: ['Alex_Wu', 'Cloudberry', 'Kirin_07', 'MoonCake', 'RedPanda22'], start: now - 5 * 3600e3, memory: 6.4, cpu: .09, max: 40 }), server('build', '建筑服', 30068, { up: false, memory: 3 }), server('creative', '创造服', 30069, { up: false, joined: false, problem: '还没写进代理的 velocity.toml，玩家进不去' }))
+    servers.push(server('survival', '生存服', 30067, { online: ['Alex_Wu', 'Cloudberry', 'Kirin_07', 'MoonCake', 'RedPanda22'], start: now - 5 * 3600e3, memory: 6.4, cpu: .09, max: 40 }), server('bingo', 'Bingo', 30068, { online: ['TeaTime'], memory: 3.1, cpu: .06, max: 40 }), server('creative', '创造服', 30069, { up: false, joined: false, problem: '还没写进代理的 velocity.toml，玩家进不去' }))
     const f = servers[1].fields, set = (key, value) => { const x = f.find(x => x.key === key); x.value = value; delete x.was }
     set('gamemode', 'survival'); set('difficulty', 'hard'); set('max-players', '40')
     Object.assign(servers[1].rules, { advance_time: 'true', advance_weather: 'true', spawn_mobs: 'true', spawn_monsters: 'true', fall_damage: 'true', keep_inventory: 'false', random_tick_speed: '3' })
     setField(f.find(x => x.key === 'simulation-distance'), '8')
   }
   setField(servers[0].fields.find(f => f.key === 'view-distance'), '10')
-  const of = id => servers.find(s => s.id === id) || servers[0], several = b => b.server === '*' ? servers : [of(b.server)], where = b => servers.length < 2 ? '' : b.server === '*' ? '全部子服：' : of(b.server).name + '：'
+  const cn = m => new Date(Date.now() + 8 * 3600e3 + m * MIN).toISOString().slice(0, 16).replace('T', ' ')
+  const schedule = window.PREVIEW_MULTI ? { survival: { on: true, from: cn(-90), to: cn(150) }, creative: { on: true, from: cn(1500), to: cn(4000) } } : {}
+  const of = id => servers.find(s => s.id === id) || servers[0], several = b => b.server === '*' ? servers : [of(b.server)], where = b => servers.length < 2 ? '' : b.server === '*' || b.servers?.length === servers.length ? '全部子服：' : b.servers ? b.servers.map(id => of(id).name).join('、') + '：' : of(b.server).name + '：'
   const audits = [['重载代理配置', 'velocity reload', 12], ['修改配置', '视距（区块）：8 → 10', 18], ['控制台命令', '大厅：jfw schedule list', 25], ['踢出玩家', 'xX_Griefer_Xx：在大厅放岩浆', 63, false], ['白名单', '添加 Time_Keeper_、PixelFox', 1100], ['修改 gamerule', 'minecraft:overworld pvp：true → false', 1190], ['加入权限组', 'Maple_Leaf → builder', 1310], ['登录', '', 1330]].map(([action, detail, m, ok = true]) => ({ time: now - m * MIN, user: 'Jinkra', ip: '192.0.2.10', action, detail, ok }))
   const plug = (name, version, description, file, mb, more = {}) => ({ name, version, description, file, size: mb * 2 ** 20, modified: now - 9e7, pending: false, broken: false, ...more })
   const plugins = { lobby: [plug('AuthMe', '5.7.0', '登录和注册', 'AuthMe-5.7.0.jar', .9), plug('AxiomPaper', '6.0.1+1.21.11', '', 'AxiomPaperPlugin-6.0.1-for-MC1.21.11.jar', 7.1), plug('Citizens', '2.0.43', '', 'Citizens-2.0.43-b4220.jar', 4.2), plug('', '', '', 'core.jar', .1, { broken: true }), plug('JinkraFireworks', '1.6.2', '可热重载的烟花秀', 'JinkraFireworks.jar', .1, { pending: true }), plug('LuckPerms', '5.5.61', 'A permissions plugin', 'LuckPerms-Bukkit-5.5.61.jar', 1.4), plug('JinkraLittleSkin', '1.1.0', 'LittleSkin 和正版皮肤', 'JinkraLittleSkin.jar', .01), plug('ViaVersion', '5.13.2', 'Allow newer clients to join older server versions', 'ViaVersion-5.13.2.jar', 6.3)], proxy: [plug('Geyser', '2.9.0', '', 'Geyser-Velocity.jar', 17), plug('LuckPerms', '5.5.61', 'A permissions plugin', 'LuckPerms-Velocity-5.5.61.jar', 1.4), plug('MiniMOTD', '2.2.4', '', 'minimotd-velocity-2.2.4.jar', .8), plug('JinkraConsole', '1.0.0', '网页控制台的命令通道', 'JinkraConsole.jar', .01), plug('TAB', '6.1.0', '', 'TAB.v6.1.0.jar', 8)] }
@@ -52,7 +54,7 @@
         if (t - last.time > 4500) history.push({ time: t, cpu: .2 + Math.random() * .06, memory: (2.6 + live.reduce((n, s) => n + s.memory, 0)) * 2 ** 30, tps: 19.97, mspt: 10 + Math.random() * 4 })
         const view = h => ({ time: h.time, cpu: h.cpu, memory: h.memory, players: count, servers: Object.fromEntries(servers.map((s, i) => [s.id, s.up ? { tps: h.tps, mspt: h.mspt * (i ? .6 : 1), players: s.online.length } : { players: 0 }])) })
         const p = history.at(-1), at = view(p)
-        return { time: t, step, target, pending: { servers: Object.fromEntries(servers.map(s => [s.id, s.up ? changed(s.fields) : []])), proxy: changed(proxyFields) }, missing: window.PREVIEW_MULTI ? ['event'] : [],
+        return { time: t, step, target, schedule, launcher: true, pending: { servers: Object.fromEntries(servers.map(s => [s.id, s.up ? changed(s.fields) : []])), proxy: changed(proxyFields) }, missing: window.PREVIEW_MULTI ? ['event'] : [],
           servers: servers.map(s => ({ id: s.id, name: s.name, port: s.port, joined: s.joined, problem: s.problem, up: s.up, players: s.up ? s.online.map(name => ({ name, uuid: uuid(name) })) : [], ...(s.up && { memory: s.memory * 2 ** 30, cpu: s.cpu, started: s.start, maxPlayers: s.max, ...at.servers[s.id], players: s.online.map(name => ({ name, uuid: uuid(name) })) }) })),
           proxy: { up: true, memory: 1.8 * 2 ** 30, cpu: .02, started: proxyStart }, database: { up: true }, cpu: p.cpu, memory: { used: p.memory, total: 24 * 2 ** 30 }, disk: { used: 4.9 * 2 ** 30, total: 160 * 2 ** 30 }, history: history.filter(h => t - h.time < 15 * MIN).map(view) }
       }
@@ -91,6 +93,8 @@
           later([S.name + verb + '倒计时 5 秒', ...(move ? ['把玩家送到' + servers[0].name] : []), '正在保存并关闭' + S.name, ...(re ? [`等待${S.name}重新启动`] : [])], () => { S.up = re; S.start = Date.now(); settle(S.fields) })
         }
         return add('开关服', { start: '启动' + S.name, stop: '关闭' + S.name, restart: '重启' + S.name, 'restart-proxy': '重启代理' }[b.action])
+      case '/api/schedule': schedule[S.id] = { on: b.on === 'true', from: b.from, to: b.to }; return add('定时开放', `${S.name}：${b.on === 'true' ? `${b.from} 到 ${b.to}` : '不再定时'}`)
+      case '/api/schedule/extend': { const p = schedule[S.id]; p.to = new Date(Date.parse(p.to.replace(' ', 'T') + 'Z') + b.minutes * MIN).toISOString().slice(0, 16).replace('T', ' '); return add('延长开放', `${S.name}：延长到 ${p.to}`) }
       case '/api/proxy/reload': settle(proxyFields); return add('重载代理配置', 'velocity reload')
       case '/api/players/kick': S.online = S.online.filter(n => n !== b.name); return add('踢出玩家', at + b.name + (b.reason && '：' + b.reason))
       case '/api/bans/add': if (all.every(s => s.bans.some(x => x.name === b.name))) no(400, b.name + ' 已经被封禁'); for (const s of all) { s.online = s.online.filter(n => n !== b.name); s.bans = [...s.bans.filter(x => x.name !== b.name), { name: b.name, reason: b.reason, created: '刚刚' }] } return add('封禁玩家', at + b.name)

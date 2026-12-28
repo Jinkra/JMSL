@@ -20,9 +20,9 @@ public static double Run() {
 function Edit-Tuning([scriptblock]$change) {
     $f = Join-Path $Here 'tuning.json'; [Threading.Monitor]::Enter($Sync.SyncRoot)
     try {
-        $t = @{ Auto = @(); Cpu = 0.0; CpuName = ''; Peaks = @{} }
+        $t = @{ Auto = @(); Elastic = @(); Cpu = 0.0; CpuName = ''; Peaks = @{} }
         if (Test-Path -LiteralPath $f) {
-            try { $j = [IO.File]::ReadAllText($f) | ConvertFrom-Json; $t.Auto = @($j.Auto | Where-Object { $_ }); $t.Cpu = [double]$j.Cpu; $t.CpuName = [string]$j.CpuName; foreach ($p in $j.Peaks.PSObject.Properties) { $t.Peaks[$p.Name] = @{ Count = [int]$p.Value.Count; Day = [string]$p.Value.Day } } } catch {}
+            try { $j = [IO.File]::ReadAllText($f) | ConvertFrom-Json; $t.Auto = @($j.Auto | Where-Object { $_ }); $t.Elastic = @($j.Elastic | Where-Object { $_ }); $t.Cpu = [double]$j.Cpu; $t.CpuName = [string]$j.CpuName; foreach ($p in $j.Peaks.PSObject.Properties) { $t.Peaks[$p.Name] = @{ Count = [int]$p.Value.Count; Day = [string]$p.Value.Day } } } catch {}
         }
         if ($change) { & $change $t; [IO.File]::WriteAllText($f, ($t | ConvertTo-Json -Depth 4), $NoBom) }
         $t
@@ -76,6 +76,8 @@ function Get-MemoryPlan {
     $total = $h.MemTotal / 1GB
     $slack = [Math]::Max(2.0, $total * 0.1) * 0.5 + 0.3; $budget = $total - 2.5 - $(if (Get-Database) { 0.8 } else { 0 }) - $slack; $free = ($h.MemTotal - $h.MemUsed + $ours) / 1GB - $slack
     $items = @(); foreach ($s in $all) {
+        # 动态内存的子服运行中自己伸缩，这里只扣掉最低值
+        if ($s.Kind -eq 'backend' -and $t.Elastic -contains $s.Id) { $x = (Get-Floor ($s.Id -eq $all[0].Id) 16) + 1; $budget -= $x; $free -= $x; continue }
         if ($t.Auto -notcontains $s.Id) { $x = (Get-RunMemory $s.Dir) * 1.12 + 0.5; $budget -= $x; $free -= $x; continue }
         if ($s.Kind -eq 'proxy') { continue }
         $plugins = @(Get-ChildItem -LiteralPath (Join-Path $s.Dir 'plugins') -Filter *.jar -File -ErrorAction SilentlyContinue).Count
@@ -156,7 +158,7 @@ function Set-Auto([string]$id, [bool]$on) {
     if (-not $on) { $w = Read-Waiting; $w.Remove($id); Save-Waiting $w; return "$($svc.Name)以后不再自动调整" }
     $gb = (Get-MemoryPlan)[$id]; $w = Read-Waiting; if ($gb -and $gb -ne (Get-RunMemory $svc.Dir)) { $w[$id] = $gb } else { $w.Remove($id) }; Save-Waiting $w
     if (-not (Test-Port $svc.Port) -and -not (Find-Window $svc)) { Update-RunMemory $svc }
-    "$($svc.Name)改为自动：$gb GB$(if ($d) { "，视距 $($d.View)，模拟距离 $($d.Simulation)" })$(if (Test-Port $svc.Port) { '，重启后生效' })"
+    "$($svc.Name)改为自动：$(if ($gb) { "$gb GB" } else { '动态内存' })$(if ($d) { "，视距 $($d.View)，模拟距离 $($d.Simulation)" })$(if (Test-Port $svc.Port) { '，重启后生效' })"
 }
 
 # ---------- 按压力调整 ----------

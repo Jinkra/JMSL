@@ -78,6 +78,7 @@
           <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" GroupName="nav" Content="总览" Tag="M3,11.5 L12,4 L21,11.5 M5.5,9.5 V20 H18.5 V9.5 M10,20 V14.5 H14 V20" IsChecked="True"/>
           <RadioButton x:Name="NavLog" Style="{StaticResource Nav}" GroupName="nav" Content="日志与命令" Tag="M4,5 H20 V19 H4 Z M7.5,9.5 L10.5,12 L7.5,14.5 M12.5,15 H16.5" />
           <RadioButton x:Name="NavMemory" Style="{StaticResource Nav}" GroupName="nav" Content="性能" Tag="M6,6 H18 V18 H6 Z M9.5,9.5 H14.5 V14.5 H9.5 Z M9,3 V6 M15,3 V6 M9,18 V21 M15,18 V21 M3,9 H6 M3,15 H6 M18,9 H21 M18,15 H21" />
+          <RadioButton x:Name="NavTime" Style="{StaticResource Nav}" GroupName="nav" Content="定时开放" Tag="M12,3.5 A8.5,8.5 0 1 1 11.9,3.5 M12,7.5 V12 L15.5,14" />
           <RadioButton x:Name="NavDb" Style="{StaticResource Nav}" GroupName="nav" Content="数据库" Tag="M5,6.5 C5,3.5 19,3.5 19,6.5 C19,9.5 5,9.5 5,6.5 V17.5 C5,20.5 19,20.5 19,17.5 V6.5 M5,12 C5,15 19,15 19,12" />
           <RadioButton x:Name="NavHistory" Style="{StaticResource Nav}" GroupName="nav" Content="运行记录" Tag="M6,3 H15 L19,7 V21 H6 Z M14.5,3 V7.5 H19 M9,12 H16 M9,16 H16" />
         </StackPanel>
@@ -127,9 +128,14 @@
       </Grid>
 
       <ScrollViewer x:Name="PageMemory" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,24,28,20">
-        <TextBlock Style="{StaticResource H1}" Text="性能"/><TextBlock Style="{StaticResource Note}" Margin="0,4,0,18" Text="设为自动的子服，内存在每次启动前按机器配置、插件数和在线高峰重新分配；运行中卡了会自动降低模拟距离和视距，空闲后升回来。手动的不动。"/>
+        <TextBlock Style="{StaticResource H1}" Text="性能"/><TextBlock Style="{StaticResource Note}" Margin="0,4,0,18" Text="动态内存：运行中按实际占用伸缩，不用重启，设的大小是上限。自动：内存在每次启动前按机器配置、插件数和在线高峰重新分配；运行中卡了会自动降低模拟距离和视距，空闲后升回来。手动的不动。"/>
         <Border Style="{StaticResource Card}"><StackPanel><DockPanel><TextBlock x:Name="PlanText" DockPanel.Dock="Right" FontFamily="{StaticResource Figure}" FontSize="22"/><TextBlock Style="{StaticResource H2}" VerticalAlignment="Center" Text="计划占用的内存"/></DockPanel><ProgressBar x:Name="PlanBar" Style="{StaticResource Meter}" Height="8" Margin="0,12,0,10"/><TextBlock x:Name="PlanNote" Style="{StaticResource Note}"/><TextBlock x:Name="CpuNote" Style="{StaticResource Note}" Margin="0,4,0,0"/></StackPanel></Border>
         <Border Style="{StaticResource Card}" Padding="22,8"><StackPanel x:Name="MemoryRows"/></Border>
+      </StackPanel></ScrollViewer>
+
+      <ScrollViewer x:Name="PageTime" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,24,28,20">
+        <TextBlock Style="{StaticResource H1}" Text="定时开放"/><TextBlock Style="{StaticResource Note}" Margin="0,4,0,18" Text="给每个子服设一段开放时间，按北京时间算。到点自动启动，并在大厅公告。关服前 10、5、1 分钟提醒玩家，到点把人送回大厅再关，内存还给大厅。中途手动开关不受影响。这个窗口要一直开着，定时才会执行。"/>
+        <Border Style="{StaticResource Card}" Padding="22,8"><StackPanel x:Name="TimeRows"/></Border>
       </StackPanel></ScrollViewer>
 
       <ScrollViewer x:Name="PageDb" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel Margin="28,24,28,20">

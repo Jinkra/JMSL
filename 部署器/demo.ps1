@@ -28,6 +28,7 @@ function Invoke-Rcon([string]$dir, [string]$command) {
 }
 function Send-ProxyCommand([string]$command) { Add-FakeLog $Root $command; if ($command -eq 'shutdown') { Set-FakeDown 'proxy' }; if ($command -match '^send (\S+) (\S+)$') { $Fake.Away = if ($Matches[2] -eq 'lobby') { 'survival' } else { $null } } }
 function Get-HostInfo { @{ Cpu = 0.18 + (Get-Random -Maximum 80) / 1000; MemTotal = 24GB; MemUsed = 2.6GB + (@(Get-Services | Where-Object { (Get-Fake $_.Id).Up } | ForEach-Object { (Get-Fake $_.Id).Memory }) | Measure-Object -Sum).Sum * 1GB + (Get-Random -Maximum 200) * 1MB; DiskTotal = 160GB; DiskUsed = 4.9GB; Drive = 'D:' } }
+function Get-FreeMemory { $h = Get-HostInfo; ($h.MemTotal - $h.MemUsed) / 1GB }
 function Get-DbService { [pscustomobject]@{ Name = 'postgresql-x64-17'; Status = $(if ($Fake.Db) { 'Running' } else { 'Stopped' }) } }
 function Start-Service { $Fake.Db = $true }
 function Stop-Service { $Fake.Db = $false }

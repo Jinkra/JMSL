@@ -145,14 +145,14 @@ const seg = (label, items, value, pick) => {
 }
 const face = name => h('span', { class: 'face', 'aria-hidden': 'true' }, name.replace(/^\./, '')[0].toUpperCase())
 
-/** 生效方式标签。now 立即生效，server 要重启子服（默认是正在管理的那个），proxy 要重载代理；pending 表示已经保存、还在等。 */
-const applies = (kind, pending, name = here().name) => h('span', { class: `when ${kind.split('-')[0]}${pending ? ' pending' : ''}` }, icon(kind === 'now' ? 'check' : 'restart'),
+/** 生效方式标签。now 立即生效，server 要重启子服（name 写明是哪个），proxy 要重载代理；pending 表示已经保存、还在等。 */
+const applies = (kind, pending, name = '') => h('span', { class: `when ${kind.split('-')[0]}${pending ? ' pending' : ''}` }, icon(kind === 'now' ? 'check' : 'restart'),
   kind === 'now' ? '立即生效' : (pending ? '等待' : '需') + { server: '重启' + name, proxy: '重载代理', 'proxy-restart': '重启代理' }[kind])
 
 // ---------- 页面框架 ----------
 
 const PAGES = [
-  ['status', '总览', statusPage, 'home', '概览'], ['console', '控制台', consolePage, 'terminal'],
+  ['status', '总览', statusPage, 'home', '概览'], ['console', '控制台', consolePage, 'terminal'], ['schedule', '定时开放', schedulePage, 'clock'],
   ['players', '玩家与封禁', playersPage, 'people', '玩家'], ['whitelist', '白名单', whitelistPage, 'list'], ['groups', '权限组', groupsPage, 'shield'], ['ops', 'OP', opsPage, 'crown'],
   ['rules', '游戏规则', rulesPage, 'sliders', '服务器'], ['settings', '服务器配置', settingsPage, 'gear'], ['plugins', '插件', pluginsPage, 'puzzle'], ['backups', '配置备份', backupsPage, 'history'],
   ['audit', '操作记录', auditPage, 'note', '记录']
@@ -179,6 +179,7 @@ async function route() {
   document.title = page[1] + ' - SLATT团队MC服务器远程控制面板'
   scrollTo(0, 0)
   try {
+    if (!now) await refreshStatus() // 各个页面都要先知道有哪些子服
     await page[2](main, { every: (ms, job) => timers.push(poll(ms, job)), live: () => live, leave: f => leave.push(f) })
   } catch (e) {
     if (live && csrf) main.replaceChildren(heading(page[1]), h('div', { class: 'card empty' }, h('p', {}, e.message), h('button', { onclick: route }, '重试')))
@@ -195,20 +196,46 @@ function poll(ms, job) {
   }, ms)
 }
 
-// 正在管理哪个子服。左上角切换，各个页面都跟着它；空的表示还没选过，用默认子服
-let current = localStorage.getItem('server') || ''
-const here = () => now?.servers.find(s => s.id === current) ?? now?.servers[0] ?? { id: '', name: '子服', players: [], up: false }
-const many = () => (now?.servers.length ?? 0) > 1
-const on = (path, id = here().id) => path + (path.includes('?') ? '&' : '?') + 'server=' + encodeURIComponent(id)
-const everyone = () => now?.servers.flatMap(s => s.players.map(p => ({ ...p, server: s }))) ?? []
+// 所有子服放在一起管理，只有控制台要选是哪一个
+const PROXY = { id: 'proxy', name: '代理' }
+const fleet = () => now?.servers ?? []
+/** 大厅，玩家都先进它。 */
+const hub = () => fleet()[0] ?? { id: '', name: '大厅', players: [], up: false }
+const many = () => fleet().length > 1
+const on = (path, id) => path + (path.includes('?') ? '&' : '?') + 'server=' + encodeURIComponent(id)
+const everyone = () => fleet().flatMap(s => s.players.map(p => ({ ...p, server: s })))
 const waiting = () => now.servers.reduce((n, s) => n + now.pending.servers[s.id].length, now.pending.proxy.length)
-async function manage(id) {
-  if (id === here().id) return
-  if (dirty() && !await ask('还有未保存的改动', '切换子服后改动会丢失。', '切换')) return drawTop()
-  current = id
-  localStorage.setItem('server', id)
-  drawTop()
-  route()
+
+/** 向每个子服各问一次。问不到的带上 error，不影响其他子服。 */
+const gather = path => Promise.all(fleet().map(async server => {
+  try { return { server, ...await call(on(path, server.id)) } } catch (e) { if (!csrf) throw e; return { server, error: e.message } }
+}))
+const unread = list => h('p', { class: 'notice', hidden: !list.some(x => x.error) }, list.filter(x => x.error).map(x => `${x.server.name}：${x.error}`).join('；'))
+/** 把各个子服的名单合成一份，servers 是哪些子服里有他。 */
+function combine(list, key) {
+  const m = new Map()
+  for (const r of list) for (const p of r[key] ?? []) { const id = p.name.toLowerCase(); m.has(id) ? m.get(id).servers.push(r.server) : m.set(id, { ...p, servers: [r.server] }) }
+  return [...m.values()]
+}
+/** 名单里标明在哪些子服。 */
+const places = servers => !many() ? [] : servers.length === fleet().length ? [h('span', { class: 'tag' }, '全部子服')] : servers.map(s => h('span', { class: 'tag' }, s.name))
+
+/** 在几个子服上做同一件事，只确认一次，有没成功的一起说明。body 可以是按子服算内容的函数。取消或全部失败返回 null。 */
+async function across(servers, path, body, done) {
+  let sure = false
+  const bad = [], replies = []
+  for (const s of servers) {
+    const b = { ...(typeof body === 'function' ? body(s) : body), server: s.id }
+    for (;;) try { replies.push([s, (await call(path, sure ? { ...b, confirm: true } : b)).reply]); break } catch (e) {
+      if (!e.confirm || sure) { bad.push([s, e.message]); break }
+      if (!await ask('请确认', e.message)) return null
+      sure = true
+    }
+  }
+  if (!replies.length) { toast(bad[0]?.[1] ?? '没有选服务器', true); return null }
+  if (bad.length) await ask('有些子服没有处理', bad.map(([s, t]) => `${s.name}：${t}`).join('\n'), '知道了')
+  else if (done) toast(done)
+  return replies
 }
 
 // 运行状态全站共用：顶栏、待生效提示和总览都从这里取
@@ -221,21 +248,26 @@ async function refreshStatus() {
 }
 const watch = (page, f) => { watchers.add(f); page.leave(() => watchers.delete(f)); if (now) f(now) }
 
+/** 定时开放现在到哪一步：before 没到、open 开放中、after 结束了；没有定时为空。时间都是北京时间。 */
+const beijing = t => new Date(t + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ')
+function phase(id) {
+  const p = now?.schedule?.[id], t = beijing(now?.time ?? Date.now())
+  return !p?.on ? '' : t < p.from ? 'before' : t < p.to ? 'open' : 'after'
+}
+function moment(text) {
+  const day = beijing(now?.time ?? Date.now()).slice(0, 10), [d, t] = text.split(' '), next = beijing(Date.parse(day + 'T00:00Z') + 16 * 3600e3).slice(0, 10), [y, m, n] = d.split('-').map(Number)
+  return `${d === day ? '今天' : d === next ? '明天' : `${d.slice(0, 4) === day.slice(0, 4) ? '' : y + ' 年 '}${m} 月 ${n} 日`} ${t}`
+}
+const resting = s => !s.up && ['before', 'after'].includes(phase(s.id))
+
 function drawTop() {
   const live = $('live'), chip = $('chip')
   if (!live || !now) return
-  const g = here(), n = waiting(), pick = $('pick')
-  $('servers').hidden = !many()
-  const shape = now.servers.map(s => s.id + s.name + s.up).join() + here().id
-  if (pick.dataset.shape !== shape) {
-    pick.dataset.shape = shape
-    pick.replaceChildren(...now.servers.map(s => h('option', { value: s.id, selected: s.id === g.id }, s.name + (s.up ? '' : '（没有运行）'))))
-  }
-  pick.value = g.id
+  const n = waiting(), down = fleet().filter(s => !s.up && !resting(s)), slow = Math.min(...fleet().map(s => s.tps ?? 99))
   live.replaceChildren(
-    h('span', { class: 'state' + (now.step ? ' wait' : g.up ? '' : ' off') }, h('span', { class: 'word' }, now.step || g.name + (g.up ? '运行中' : '已停止'))),
-    h('span', {}, h('b', { class: 'num' }, String(g.players.length)), g.maxPlayers ? ` / ${g.maxPlayers} 在线` : ' 在线', many() && `，全部 ${everyone().length}`),
-    ...(g.tps === undefined ? [] : [h('span', {}, h('b', { class: 'num' }, g.tps.toFixed(1)), ' TPS')]))
+    h('span', { class: 'state' + (now.step ? ' wait' : down.length ? ' off' : '') }, h('span', { class: 'word' }, now.step || (down.length ? `${down.map(s => s.name).join('、')}没有运行` : '运行正常'))),
+    h('span', {}, h('b', { class: 'num' }, String(everyone().length)), ' 人在线'),
+    ...(slow === 99 ? [] : [h('span', {}, many() && '最低 ', h('b', { class: 'num' }, slow.toFixed(1)), ' TPS')]))
   chip.hidden = !n || !!now.step
   chip.replaceChildren(icon('restart'), h('span', {}, '等待生效'), String(n))
   const mark = document.querySelector('nav a[href="#settings"]')
@@ -243,7 +275,7 @@ function drawTop() {
   if (n) mark.append(h('b', { title: `${n} 项改动等待生效` }, String(n)))
 }
 
-const power = async (action, server = here().id) => { if (await change('/api/power', { action, server }, '已开始处理')) refreshStatus().catch(() => {}) }
+const power = async (action, server = hub().id) => { if (await change('/api/power', { action, server }, '已开始处理')) refreshStatus().catch(() => {}) }
 const reloadProxy = async () => {
   if (!await ask('重载代理配置', '重新读取 velocity.toml，在线玩家不受影响。', '重载')) return
   if (await change('/api/proxy/reload', {}, '代理配置已重载')) { await refreshStatus().catch(() => {}); if (/settings|backups/.test(location.hash)) route() }
@@ -261,29 +293,40 @@ async function showPending() {
 
 async function announce() {
   const text = h('textarea', { rows: 3, maxLength: 200, placeholder: '例如：跨年烟花十分钟后开始，请到广场集合' }), style = h('select', {}, h('option', { value: 'chat' }, '聊天栏'), h('option', { value: 'title' }, '屏幕中央大字'), h('option', { value: 'actionbar' }, '快捷栏上方'))
-  const to = scope('发给谁')
-  if (!await ask('给在线玩家发公告', h('div', { class: 'stack' }, h('label', {}, '内容', text), h('label', {}, '显示位置', style), to), '发送', () => text.value.trim() !== '')) return
-  change('/api/announce', { text: text.value, style: style.value, server: to.pick() }, '公告已发出')
+  const to = checks('发送到哪些服务器')
+  if (!await ask('给在线玩家发公告', h('div', { class: 'stack' }, h('label', {}, '内容', text), h('label', {}, '显示位置', style), to), '发送', () => text.value.trim() !== '' && to.valid())) return
+  change('/api/announce', { text: text.value, style: style.value, servers: to.pick() }, '公告已发出')
 }
-const saveWorld = () => change('/api/command', { command: 'minecraft:save-all', server: here().id }, `已让${here().name}保存世界`)
+const saveWorld = s => change('/api/command', { command: 'minecraft:save-all', server: s.id }, `已让${s.name}保存世界`)
 
-/** “全部子服还是只有当前这个”的选择框；只有一个子服时不显示。pick() 返回要发给服务器的值。 */
-function scope(text, value = '*') {
-  const box = h('select', {}, h('option', { value: '*' }, `全部 ${now?.servers.length ?? 1} 个子服`), h('option', { value: here().id, selected: value !== '*' }, '只有' + here().name))
-  const label = h('label', { hidden: !many() }, text, box)
-  label.pick = () => many() ? box.value : here().id
+/** 勾选几个子服，按现有的子服自动列出，默认全选。没有运行的选不了。只有一个子服时不显示。 */
+function checks(title) {
+  const boxes = fleet().map(s => h('input', { type: 'checkbox', value: s.id, checked: s.up || !many(), disabled: !s.up && many() }))
+  const usable = boxes.filter(b => !b.disabled), every = h('input', { type: 'checkbox', onchange: () => { for (const b of usable) b.checked = every.checked; draw() } }), note = h('p', { class: 'small managed', role: 'alert', hidden: true }, '至少选一个服务器')
+  const draw = () => { const n = usable.filter(b => b.checked).length; every.checked = n > 0 && n === usable.length; every.indeterminate = n > 0 && n < usable.length; if (n) note.hidden = true }
+  for (const b of boxes) b.addEventListener('change', draw)
+  const box = h('fieldset', { class: 'checks', hidden: !many() }, h('legend', {}, title), h('label', { class: 'all' }, every, '全选'),
+    fleet().map((s, i) => h('label', {}, boxes[i], h('span', {}, s.name), h('span', { class: 'small soft' }, s.up ? `${s.players.length} 人在线` : '没有运行'))), note)
+  draw()
+  box.pick = () => boxes.filter(b => b.checked).map(b => b.value)
+  box.valid = () => { note.hidden = box.pick().length > 0; return note.hidden }
+  return box
+}
+
+/** 选全部还是某一个子服；可选的只有一个时不显示。pick() 返回选中的子服。 */
+function scope(text, servers = fleet(), first = '') {
+  const box = h('select', {}, h('option', { value: '' }, servers.length === fleet().length ? `全部 ${servers.length} 个子服` : servers.map(s => s.name).join('、')), servers.map(s => h('option', { value: s.id, selected: s.id === first }, '只有' + s.name)))
+  const label = h('label', { hidden: servers.length < 2 }, text, box)
+  label.pick = () => servers.length > 1 && box.value ? servers.filter(s => s.id === box.value) : servers
   return label
 }
-/** 全部子服一起改时，可能有的没成功。 */
-const partly = r => { if (r?.reply) ask('有些子服没有处理', r.reply.replaceAll('；', '\n').replace('：', '：\n'), '知道了') }
 
 /** 命令面板：Ctrl K 打开，跳转页面或直接操作。 */
 function palette() {
   const d = $('dialog')
   if (d.open) return
   const items = [...PAGES.map(([id, name, , i]) => [name, '打开页面', i, () => { location.hash = id }]),
-    ['发公告', '操作', 'horn', announce], ['保存世界', '操作', 'save', saveWorld], ...(now?.servers ?? []).map(s => s.up ? ['重启' + s.name, '操作', 'restart', () => power('restart', s.id)] : ['启动' + s.name, '操作', 'play', () => power('start', s.id)]),
-    ...(many() ? now.servers.map(s => ['管理' + s.name, '切换子服', 'swap', () => manage(s.id)]) : []),
+    ['发公告', '操作', 'horn', announce], ...[...fleet(), ...(now?.proxy ? [PROXY] : [])].map(s => [s.name + '控制台', '打开页面', 'terminal', () => openConsole(s.id)]), ...fleet().filter(s => s.up).map(s => ['保存' + s.name + '的世界', '操作', 'save', () => saveWorld(s)]), ...fleet().map(s => s.up ? ['重启' + s.name, '操作', 'restart', () => power('restart', s.id)] : ['启动' + s.name, '操作', 'play', () => power('start', s.id)]),
     ...(now?.proxy ? [['重启代理', '操作', 'restart', () => power('restart-proxy')], ['重载代理配置', '操作', 'restart', reloadProxy]] : [])]
   let hit = items, at = 0
   const list = h('ul', { role: 'listbox', id: 'palette-list' }), input = h('input', { type: 'text', placeholder: '跳到页面，或输入要做的事', 'aria-label': '搜索页面和操作', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'palette-list', autocomplete: 'off', spellcheck: false })
@@ -319,7 +362,6 @@ function shell() {
   const box = h('div', { class: 'shell' },
     h('aside', { class: 'side' },
       h('div', { class: 'brand' }, h('img', { src: 'logo.png', alt: '' }), h('div', {}, 'SLATT团队', h('small', {}, 'MC服务器远程控制面板'))),
-      h('label', { class: 'servers', id: 'servers', hidden: true }, h('span', { class: 'small soft' }, '正在管理'), h('select', { id: 'pick', onchange: e => manage(e.target.value) })),
       nav,
       h('div', { class: 'me' }, face(me), h('span', { title: me }, me), h('button', { class: 'square text', title: '退出登录', 'aria-label': '退出登录', onclick: async () => {
         await call('/api/logout', {}).catch(() => {})
@@ -441,13 +483,11 @@ function nice(v) {
   return [1, 2, 4, 6, 10].find(n => n * p >= v) * p
 }
 
+let curve = 'tps' // 总览的曲线看 TPS 还是每刻耗时
+
 async function statusPage(main, page) {
   let hovering = false, wasOpen = false
   const title = h('h1'), note = h('p'), chain = h('ol', { class: 'chain' }), body = h('div')
-  const buttons = {
-    start: h('button', { class: 'main', onclick: () => power('start') }, icon('play'), '启动'), restart: h('button', { onclick: () => power('restart') }, icon('restart'), '重启'),
-    save: h('button', { onclick: saveWorld }, icon('save'), '保存世界'), stop: h('button', { class: 'danger', onclick: () => power('stop') }, icon('power'), '关闭')
-  }
   body.addEventListener('pointerover', e => { hovering = !!e.target.closest('.plot') })
   body.addEventListener('pointerleave', () => { hovering = false })
   const node = (name, on, facts, kind = '', cut = false) => h('li', { class: cut ? 'cut' : '' }, cube(on ? kind : 'off'), h('b', {}, name), h('dl', { class: 'num' }, facts.map(f => h('dd', {}, f))))
@@ -457,45 +497,44 @@ async function statusPage(main, page) {
     bar.style.setProperty('--at', pct(at))
     return h('div', { class: 'meter' + (at > .9 ? ' hot' : '') }, h('span', {}, name), h('span', { class: 'num soft' }, `${gb(used)} / ${gb(total)} GB`), bar)
   }
+  const plan = x => ({ before: () => `，${moment(now.schedule[x.id].from)} 开放`, open: () => `，${moment(now.schedule[x.id].to)} 关服`, after: () => '，开放已结束' })[phase(x.id)]?.() ?? ''
 
-  /** 全部子服一览，点名字切换。 */
-  const fleet = (s, g) => h('section', { class: 'card fleet' }, h('div', { class: 'row' }, h('h2', {}, `全部子服 ${s.servers.filter(x => x.up).length} / ${s.servers.length} 在运行`)),
-    h('ul', { class: 'list' }, s.servers.map(x => h('li', { class: x.id === g.id ? 'now' : '' },
-      h('div', { class: 'grow' }, h('button', { class: 'text', title: '切换到' + x.name, onclick: () => manage(x.id) }, h('span', { class: 'state' + (s.target === x.id ? ' wait' : x.up ? '' : ' off') }, h('b', {}, x.name))),
-        h('div', { class: 'small ' + (x.problem ? 'managed' : 'soft') }, x.problem || `端口 ${x.port}`)),
-      ...[[x.up ? `${x.players.length} 人` : '', '在线'], [x.tps === undefined ? '' : x.tps.toFixed(1), 'TPS'], [x.memory ? gb(x.memory) + ' GB' : '', '内存']].map(([v, t]) => h('div', { class: 'fact num' }, v ? [h('div', {}, v), h('div', { class: 'small soft' }, t)] : '')),
-      h('div', { class: 'actions' }, x.up ? h('button', { disabled: !!s.step, onclick: () => power('restart', x.id) }, '重启') : h('button', { disabled: !!s.step, onclick: () => power('start', x.id) }, '启动'))))),
-    s.missing.length > 0 && h('p', { class: 'small soft' }, `代理里还写了 ${s.missing.join('、')}，但这台机器上找不到对应的文件夹，可能在别的机器上，这里管不到。`))
+  /** 所有子服和代理一行一个，直接操作。 */
+  const services = s => h('section', { class: 'card fleet' }, h('ul', { class: 'list' }, s.servers.map(x => h('li', {},
+    h('div', { class: 'grow' }, h('span', { class: 'state' + (s.step && s.target === x.id ? ' wait' : x.up ? '' : resting(x) ? ' rest' : ' off') }, h('b', {}, x.name)),
+      h('div', { class: 'small ' + (x.problem ? 'managed' : 'soft') }, x.problem || (x.up ? (x.started ? `已运行 ${span(s.time - x.started)}` : '运行中') : '没有运行') + plan(x))),
+    facts([x.up && `${x.players.length}${x.maxPlayers ? ' / ' + x.maxPlayers : ''}`, '在线'], [x.tps?.toFixed(1), 'TPS'], [x.memory && gb(x.memory) + ' GB', '内存'], [x.up && x.cpu !== undefined && pct(x.cpu), 'CPU']),
+    h('div', { class: 'actions' }, h('button', { onclick: () => openConsole(x.id) }, '控制台'), x.up ? [h('button', { disabled: !!s.step, onclick: () => power('restart', x.id) }, '重启'), h('button', { class: 'danger', disabled: !!s.step, onclick: () => power('stop', x.id) }, '关闭')] : h('button', { class: 'main', disabled: !!s.step, onclick: () => power('start', x.id) }, '启动')))),
+  s.proxy && h('li', {}, h('div', { class: 'grow' }, h('span', { class: 'state' + (s.step && s.target === 'proxy' ? ' wait' : s.proxy.up ? '' : ' off') }, h('b', {}, '代理')), h('div', { class: 'small soft' }, s.proxy.up ? (s.proxy.started ? `已运行 ${span(s.time - s.proxy.started)}` : '运行中') : '没有运行，请在部署器里启动')),
+    facts([s.proxy.up && String(everyone().length), '在线'], ['', ''], [s.proxy.memory && gb(s.proxy.memory) + ' GB', '内存'], [s.proxy.up && s.proxy.cpu !== undefined && pct(s.proxy.cpu), 'CPU']),
+    h('div', { class: 'actions' }, h('button', { onclick: () => openConsole('proxy') }, '控制台'), h('button', { disabled: !!s.step || !s.proxy.up, onclick: () => power('restart-proxy') }, '重启')))),
+  s.missing.length > 0 && h('p', { class: 'small soft' }, `代理里还写了 ${s.missing.join('、')}，但这台机器上找不到对应的文件夹，可能在别的机器上，这里管不到。`))
+  const facts = (...list) => list.map(([v, t]) => h('div', { class: 'fact num' }, v ? [h('div', {}, v), h('div', { class: 'small soft' }, t)] : ''))
 
   const draw = s => {
-    const g = here(), busy = !!s.step, slow = g.up && (g.tps < 19 || g.mspt > 45), all = everyone()
-    const history = s.history.map(p => ({ ...p, tps: undefined, mspt: undefined, ...p.servers[g.id] }))
-    title.textContent = busy ? s.step : g.name + (!g.up ? '已停止' : slow ? '有点吃力' : '运行正常')
-    note.textContent = busy ? '完成后这里会自动更新。' : g.problem ? g.problem + '。' : !g.up ? '玩家现在进不来。' : (g.started ? `已连续运行 ${span(s.time - g.started)}。` : '') + (slow ? 'TPS 偏低，可以在控制台用 spark 查原因。' : '')
-    buttons.start.hidden = g.up || busy
-    buttons.stop.hidden = buttons.restart.hidden = buttons.save.hidden = !g.up || busy
-    const facts = p => p.up ? [p.memory ? gb(p.memory) + ' GB' : '内存未知', p.cpu === undefined ? 'CPU …' : 'CPU ' + pct(p.cpu)] : ['没有运行']
-    const mine = busy && s.target === g.id
-    chain.replaceChildren(node('玩家', all.length > 0, [`${all.length} 人在线`], 'people'), ...(s.proxy ? [node('代理', s.proxy.up, facts(s.proxy), '', !s.proxy.up)] : []),
-      node(g.name, g.up || mine, facts(g), mine ? 'wait' : '', !g.up || s.proxy?.up === false), ...(s.database ? [node('数据库', s.database.up, [s.database.up ? '已连通' : '没有运行'], 'db', !s.database.up)] : []))
+    const busy = !!s.step, live = s.servers.filter(x => x.up), down = s.servers.filter(x => !x.up && !resting(x)), slow = live.filter(x => x.tps < 19 || x.mspt > 45), all = everyone(), names = l => l.map(x => x.name).join('、')
+    title.textContent = busy ? s.step : down.length ? names(down) + '没有运行' : slow.length ? names(slow) + '有点吃力' : '全部运行正常'
+    note.textContent = busy ? '完成后这里会自动更新。' : `${live.length} / ${s.servers.length} 个子服在运行，${all.length} 人在线。` + (slow.length ? 'TPS 偏低，可以在控制台用 spark 查原因。' : '')
+    const load = l => [gb(l.reduce((n, p) => n + (p.memory ?? 0), 0)) + ' GB', l.some(p => p.cpu !== undefined) ? 'CPU ' + pct(l.reduce((n, p) => n + (p.cpu ?? 0), 0)) : 'CPU …']
+    chain.replaceChildren(node('玩家', all.length > 0, [`${all.length} 人在线`], 'people'), ...(s.proxy ? [node('代理', s.proxy.up, s.proxy.up ? load([s.proxy]) : ['没有运行'], '', !s.proxy.up)] : []),
+      node(many() ? `${live.length} 个子服` : hub().name, live.length > 0, live.length ? load(live) : ['没有运行'], busy && s.target !== 'proxy' ? 'wait' : '', !live.length || s.proxy?.up === false), ...(s.database ? [node('数据库', s.database.up, [s.database.up ? '已连通' : '没有运行'], 'db', !s.database.up)] : []))
     if (hovering && body.childElementCount) return
     wasOpen = body.querySelector('details')?.open ?? wasOpen
-    const rows = history.filter((p, i, a) => i === a.length - 1 || (a.length - 1 - i) % 12 === 0).reverse()
-    body.replaceChildren(
-      ...(many() || s.missing.length ? [fleet(s, g)] : []),
-      h('div', { class: 'grid' },
-        metric('TPS，满值 20', g.tps === undefined ? '—' : g.tps.toFixed(1), '', chart(history, 'tps', (v, tick) => tick ? String(v) : v.toFixed(1), 20)),
-        metric('每刻耗时，50 以内不掉 TPS', g.mspt === undefined ? '—' : g.mspt.toFixed(1), '毫秒', chart(history, 'mspt', (v, tick) => tick ? String(+v.toFixed(1)) : v.toFixed(1) + ' 毫秒'))),
+    const rows = s.history.filter((p, i, a) => i === a.length - 1 || (a.length - 1 - i) % 12 === 0).reverse()
+    const lines = live.map(x => { const own = s.history.map(p => ({ time: p.time, ...p.servers[x.id] })); return curve === 'tps' ? metric(x.name + ' TPS', x.tps === undefined ? '—' : x.tps.toFixed(1), '', chart(own, 'tps', (v, tick) => tick ? String(v) : v.toFixed(1), 20))
+      : metric(x.name + '每刻耗时', x.mspt === undefined ? '—' : x.mspt.toFixed(1), '毫秒', chart(own, 'mspt', (v, tick) => tick ? String(+v.toFixed(1)) : v.toFixed(1) + ' 毫秒')) })
+    body.replaceChildren(services(s),
+      ...(live.length ? [h('div', { class: 'row lead' }, h('p', { class: 'soft' }, curve === 'tps' ? '最近 15 分钟的 TPS，满值 20' : '最近 15 分钟的每刻耗时，50 毫秒以内不掉 TPS'), seg('曲线', [['tps', 'TPS'], ['mspt', '每刻耗时']], curve, v => { curve = v; draw(now) })), h('div', { class: 'grid' }, lines)] : []),
       h('div', { class: 'grid wide' },
-        metric('整机 CPU', pct(s.cpu), '', chart(history, 'cpu', v => pct(v), 1)),
+        metric('整机 CPU', pct(s.cpu), '', chart(s.history, 'cpu', v => pct(v), 1)),
         h('section', { class: 'card' }, h('h2', {}, '整机资源'), h('div', { class: 'host' }, meter('内存', s.memory.used, s.memory.total), meter('磁盘', s.disk.used, s.disk.total)))),
       h('div', { class: 'grid' },
-        h('section', { class: 'card' }, h('div', { class: 'row' }, h('h2', {}, (many() ? g.name : '') + `在线玩家 ${g.players.length}` + (g.maxPlayers ? ` / ${g.maxPlayers}` : '')), h('a', { href: '#players' }, '管理')),
-          g.players.length ? h('div', { class: 'tags gap' }, g.players.map(p => h('span', { class: 'tag' }, p.name))) : h('p', { class: 'empty' }, g.up ? '现在没有人在线' : g.name + '没有运行')),
+        h('section', { class: 'card' }, h('div', { class: 'row' }, h('h2', {}, `在线玩家 ${all.length}`), h('a', { href: '#players' }, '管理')),
+          all.length ? h('div', { class: 'crowd' }, live.filter(x => x.players.length).map(x => h('div', {}, many() && h('div', { class: 'small soft' }, `${x.name} ${x.players.length}`), h('div', { class: 'tags' }, x.players.map(p => h('span', { class: 'tag' }, p.name)))))) : h('p', { class: 'empty' }, '现在没有人在线')),
         recent),
       h('details', { class: 'card', open: wasOpen }, h('summary', {}, '用表格查看最近 15 分钟'),
-        h('div', { class: 'table' }, h('table', {}, h('thead', {}, h('tr', {}, ['时间', 'TPS', '每刻耗时', 'CPU', '内存', '在线'].map(t => h('th', {}, t)))),
-          h('tbody', {}, rows.map(p => h('tr', {}, [clock(p.time), p.tps?.toFixed(1) ?? '—', p.mspt?.toFixed(1) ?? '—', pct(p.cpu), gb(p.memory) + ' GB', p.players].map(v => h('td', {}, String(v))))))))))
+        h('div', { class: 'table' }, h('table', {}, h('thead', {}, h('tr', {}, ['时间', '整机 CPU', '整机内存', '在线', ...s.servers.map(x => x.name + ' TPS / 耗时')].map(t => h('th', {}, t)))),
+          h('tbody', {}, rows.map(p => h('tr', {}, [clock(p.time), pct(p.cpu), gb(p.memory) + ' GB', p.players, ...s.servers.map(x => { const v = p.servers[x.id]; return v?.tps === undefined ? '—' : `${v.tps.toFixed(1)} / ${v.mspt?.toFixed(1) ?? '—'}` })].map(v => h('td', {}, String(v))))))))))
   }
   const recent = h('section', { class: 'card' })
   const records = async () => {
@@ -505,23 +544,63 @@ async function statusPage(main, page) {
   }
   await Promise.all([refreshStatus(), records()])
   if (!page.live()) return
-  main.replaceChildren(h('section', { class: 'hero' }, h('div', {}, title, note, h('div', { class: 'actions' }, Object.values(buttons))), chain), body)
+  main.replaceChildren(h('section', { class: 'hero' }, h('div', {}, title, note, h('div', { class: 'actions' }, h('button', { onclick: announce }, icon('horn'), '发公告'), h('button', { onclick: () => { location.hash = 'schedule' } }, icon('clock'), '定时开放'))), chain), body)
   watch(page, draw)
   page.every(20000, records)
+}
+
+// ---------- 定时开放 ----------
+
+async function schedulePage(main, page) {
+  await refreshStatus()
+  if (!page.live()) return
+  const warn = h('p', { class: 'notice' }, '部署器窗口没有打开，到点不会自动启动和关闭。请在服务器上打开部署器，停在状态画面。'), games = fleet().slice(1), rows = []
+  const text = v => v.replace('T', ' ').slice(0, 16)
+  for (const s of games) {
+    const key = p => p ? `${p.on}|${p.from}|${p.to}` : '', day = beijing(now.time).slice(0, 10)
+    const sw = h('input', { type: 'checkbox', class: 'switch', role: 'switch', id: 'plan-' + s.id }), from = h('input', { type: 'datetime-local', max: '2099-12-31T23:59', 'aria-label': s.name + '开始时间' }), to = h('input', { type: 'datetime-local', max: '2099-12-31T23:59', 'aria-label': s.name + '结束时间' })
+    const state = h('span', { class: 'small soft' }), hint = h('p', { class: 'small', 'aria-live': 'polite' }), save = h('button', { class: 'main' }, '保存'), more = h('button', { type: 'button', onclick: async () => { if (await change('/api/schedule/extend', { server: s.id, minutes: 30 }, s.name + '延长了 30 分钟')) refreshStatus().catch(() => {}) } }, '延长 30 分钟')
+    let seen = null
+    const value = () => ({ on: sw.checked, from: text(from.value), to: text(to.value) })
+    const changed = () => { const p = now.schedule[s.id]; return p ? key(value()) !== key(p) : sw.checked }
+    const fill = p => { sw.checked = !!p?.on; from.value = (p?.from ?? day + ' 19:00').replace(' ', 'T'); to.value = (p?.to ?? day + ' 23:00').replace(' ', 'T') }
+    const draw = () => {
+      const live = fleet().find(x => x.id === s.id) ?? s, p = now.schedule[s.id], v = value(), t = beijing(now.time)
+      if (seen !== key(p)) { seen = key(p); fill(p); return draw() } // 保存、延长或别人改过，跟着变
+      state.textContent = { before: () => `${live.up ? '手动开着，' : ''}${moment(p.from)} 开放`, open: () => `${live.up ? '开放中' : '在开放时间里，但没有运行'}，${moment(p.to)} 关服`, after: () => `${live.up ? '手动开着，' : ''}开放已结束` }[phase(s.id)]?.() ?? `没有定时，${live.up ? '一直开着' : '没有运行'}`
+      const wrong = !v.from || !v.to ? '日期或时间没有填完整' : v.to <= v.from ? '结束时间要晚于开始时间' : v.on && v.to <= t ? '结束时间已经过了' : '', diff = changed()
+      hint.className = 'small ' + (wrong ? 'managed' : 'soft')
+      hint.textContent = wrong || (!diff ? '' : !v.on ? '保存后不再自动开关，现在的状态不变，谁都能进。' : v.from <= t ? (live.up ? '' : '保存后会马上启动，') + `${moment(v.to)} 自动关服。` : `${moment(v.from)} 自动启动，到时关服。` + (live.up ? '现在开着的不会被关，但普通玩家要等到开放时间才能进。' : ''))
+      save.disabled = !diff || !!wrong
+      more.hidden = phase(s.id) !== 'open' || diff
+    }
+    for (const e of [sw, from, to]) e.addEventListener('input', draw)
+    rows.push({ draw, changed, box: h('form', { class: 'card plan', onsubmit: async e => {
+      e.preventDefault()
+      const v = value()
+      if (await change('/api/schedule', { server: s.id, on: String(v.on), from: v.from, to: v.to }, s.name + '的定时已保存')) refreshStatus().catch(() => {})
+    } }, h('div', { class: 'row' }, h('div', {}, h('label', { htmlFor: sw.id }, h('b', {}, s.name)), ' ', state), sw),
+    h('div', { class: 'times' }, h('label', {}, '开始', from), h('label', {}, '结束', to), h('div', { class: 'actions' }, more, save)), hint) })
+  }
+  dirty = () => rows.some(r => r.changed())
+  main.replaceChildren(heading('定时开放', `按北京时间。到点自动启动，并在${hub().name}公告；关服前 10、5、1 分钟提醒，到点把人送回${hub().name}再关。没到时间时只有管理员能进。`), warn,
+    ...(games.length ? rows.map(r => r.box) : [h('section', { class: 'card empty' }, `除了${hub().name}还没有别的子服。${hub().name}不能定时关，玩家要先进它。`)]))
+  watch(page, s => { warn.hidden = s.launcher; for (const r of rows) r.draw() })
 }
 
 // ---------- 控制台 ----------
 
 const sentCommands = []
-let onProxy = false // 控制台和插件页：看当前子服还是代理
-const sides = () => [['', here().name], ...(now?.proxy ? [['proxy', '代理']] : [])]
+let consoleAt = localStorage.getItem('console') || '' // 控制台看的是哪个服务器
+const sides = () => [...fleet(), ...(now?.proxy ? [PROXY] : [])].map(s => [s.id, s.name])
+const openConsole = id => { consoleAt = id; localStorage.setItem('console', id); location.hash === '#console' ? route() : location.hash = 'console' }
 const QUICK = { proxy: [['在线列表', 'glist all'], ['插件', 'velocity plugins'], ['版本', 'velocity version']], other: [['在线列表', 'minecraft:list'], ['TPS', 'tps'], ['每刻耗时', 'mspt'], ['保存世界', 'minecraft:save-all'], ['插件', 'plugins']] }
 
 async function consolePage(main, page) {
   const log = h('div', { class: 'log', role: 'log', tabIndex: 0, 'aria-label': '服务器日志' }), filter = h('input', { type: 'search', placeholder: '筛选日志', 'aria-label': '筛选日志' })
   const input = h('input', { type: 'text', 'aria-label': '命令', maxLength: 900, autocomplete: 'off', spellcheck: false })
   const send = h('button', { class: 'main' }, '发送'), quick = h('div', { class: 'quick' })
-  let consoleTarget = onProxy && now?.proxy ? 'proxy' : here().id
+  let consoleTarget = sides().some(([id]) => id === consoleAt) ? consoleAt : hub().id
   let pos = -1, id = '', at = sentCommands.length, level = '', only = ''
   const match = line => (!only || line.className === 'error' || only === 'warn' && line.className === 'warn') && (!filter.value || line.textContent.toLowerCase().includes(filter.value.toLowerCase()))
   const add = lines => {
@@ -574,14 +653,13 @@ async function consolePage(main, page) {
     input.focus()
   } }, input, send)
   const label = () => {
-    input.placeholder = `向${consoleTarget === 'proxy' ? '代理' : here().name}发送命令，上下键翻历史`
+    input.placeholder = `向${sides().find(([id]) => id === consoleTarget)?.[1]}发送命令，上下键翻历史`
     quick.replaceChildren(...(QUICK[consoleTarget] || QUICK.other).map(([t, c]) => h('button', { type: 'button', title: c, onclick: () => run(c) }, t)))
   }
-  const target = seg('选择服务器', sides(), consoleTarget === 'proxy' ? 'proxy' : '', async side => {
-    const to = side || here().id
+  const target = seg('选择服务器', sides(), consoleTarget, async to => {
     if (to === consoleTarget) return
-    onProxy = !!side
-    consoleTarget = to
+    consoleAt = consoleTarget = to
+    localStorage.setItem('console', to)
     pos = -1
     id = level = ''
     log.replaceChildren()
@@ -612,24 +690,24 @@ async function playersPage(main, page) {
     const box = h('input', { type: 'text', value: name || '', maxLength: 17, placeholder: '玩家名', 'aria-label': '玩家名', autocomplete: 'off', spellcheck: false })
     const to = scope('在哪里封禁'), r = await why('封禁玩家', h('label', {}, box), '封禁', '在线的会立即断开，以后不能再进服，直到解除。', to)
     if (r === null) return
-    const done = await change('/api/bans/add', { name: box.value.trim(), reason: r, server: to.pick() }, `已封禁 ${box.value.trim()}`)
-    if (done) { partly(done); load() }
+    if (await across(to.pick(), '/api/bans/add', { name: box.value.trim(), reason: r }, `已封禁 ${box.value.trim()}`)) load()
   }
   const draw = () => {
     const q = search.value.trim().toLowerCase(), pick = l => l.filter(p => p.name.toLowerCase().includes(q))
     const rows = tab === 'online' ? pick(everyone()).map(p => h('li', {}, face(p.name), h('div', { class: 'grow' }, h('div', {}, p.name, ' ', many() && h('span', { class: 'tag' }, p.server.name)), h('div', { class: 'soft uuid' }, p.uuid)),
       h('div', { class: 'actions' }, h('button', { onclick: () => { groupSearch = p.name; location.hash = 'groups' } }, '权限组'), h('button', { onclick: () => kick(p) }, '踢出'), h('button', { class: 'danger', onclick: () => ban(p.name) }, '封禁'))))
-      : pick(bans).map(p => h('li', {}, face(p.name), h('div', { class: 'grow' }, h('div', {}, p.name), h('div', { class: 'small soft' }, [p.reason && p.reason !== 'Banned by an operator.' ? p.reason : '没有写理由', p.created?.slice(0, 16)].filter(Boolean).join('　'))),
-        h('button', { onclick: async () => { const to = scope('在哪里解除'); if (!await ask('解除封禁', h('div', { class: 'stack' }, h('p', {}, `解除后 ${p.name} 可以重新进服。`), to), '解除')) return; const done = await change('/api/bans/remove', { name: p.name, server: to.pick() }, `已解除 ${p.name} 的封禁`); if (done) { partly(done); load() } } }, '解除封禁')))
+      : pick(bans).map(p => h('li', {}, face(p.name), h('div', { class: 'grow' }, h('div', {}, p.name, ' ', places(p.servers)), h('div', { class: 'small soft' }, [p.reason && p.reason !== 'Banned by an operator.' ? p.reason : '没有写理由', p.created?.slice(0, 16)].filter(Boolean).join('　'))),
+        h('button', { onclick: async () => { const to = scope('在哪里解除', p.servers); if (!await ask('解除封禁', h('div', { class: 'stack' }, h('p', {}, `解除后 ${p.name} 可以重新进服。`), to), '解除')) return; if (await across(to.pick(), '/api/bans/remove', { name: p.name }, `已解除 ${p.name} 的封禁`)) load() } }, '解除封禁')))
     list.replaceChildren(...(rows.length ? rows : [h('li', { class: 'empty' }, q ? '没有找到这个名字。' : tab === 'online' ? '现在没有人在线。' : '没有被封禁的玩家。')]))
   }
   const tabs = h('div')
-  const drawTabs = () => tabs.replaceChildren(seg('名单', [['online', `在线 ${everyone().length}`], ['bans', (many() ? here().name : '') + `封禁 ${bans.length}`]], tab, v => { tab = v; draw() }))
-  const load = async () => { bans = (await call(on('/api/bans'))).bans; if (page.live()) { drawTabs(); draw() } }
+  const drawTabs = () => tabs.replaceChildren(seg('名单', [['online', `在线 ${everyone().length}`], ['bans', `封禁 ${bans.length}`]], tab, v => { tab = v; draw() }))
+  const failed = h('div')
+  const load = async () => { const r = await gather('/api/bans'); bans = combine(r, 'bans'); if (page.live()) { failed.replaceChildren(unread(r)); drawTabs(); draw() } }
   search.addEventListener('input', draw)
   await Promise.all([refreshStatus(), load()])
   if (!page.live()) return
-  main.replaceChildren(heading('玩家与封禁', '踢出和封禁都会立即生效。', h('button', { class: 'danger', onclick: () => ban('') }, '封禁玩家')), h('div', { class: 'bar' }, tabs, search), h('section', { class: 'card' }, list))
+  main.replaceChildren(heading('玩家与封禁', '踢出和封禁都会立即生效。', h('button', { class: 'danger', onclick: () => ban('') }, '封禁玩家')), failed, h('div', { class: 'bar' }, tabs, search), h('section', { class: 'card' }, list))
   let last = ''
   watch(page, s => { const key = everyone().map(p => p.name + p.server.id).join(); if (key !== last) { last = key; drawTabs(); draw() } })
 }
@@ -804,13 +882,18 @@ async function groupsPage(main, page) {
 
 async function whitelistPage(main, page) {
   const chosen = new Set()
-  let data, shown = []
-  const toggle = h('input', { type: 'checkbox', class: 'switch', role: 'switch', id: 'whitelist-on', onchange: async () => {
-    const yes = toggle.checked
-    toggle.checked = data.on // 等服务端确认后再变
-    if (await change('/api/whitelist/power', { on: String(yes), server: here().id }, yes ? '白名单已打开' : '白名单已关闭')) load()
-  } })
-  const state = h('div', { class: 'small soft' }), warn = h('p', { class: 'notice', hidden: true }, 'EasyWhitelist 插件的白名单也打开了，玩家要同时在它的名单里才能进服。这个页面管理的是原版白名单，不包含它。')
+  let data = [], players = [], shown = []
+  /** 每个子服一个开关。 */
+  const line = r => {
+    const id = 'whitelist-' + r.server.id, toggle = h('input', { type: 'checkbox', class: 'switch', role: 'switch', id, checked: r.on, onchange: async () => {
+      const yes = toggle.checked
+      toggle.checked = r.on // 等服务端确认后再变
+      if (await change('/api/whitelist/power', { on: String(yes), server: r.server.id }, `${r.server.name}的白名单已${yes ? '打开' : '关闭'}`)) load()
+    } })
+    return h('div', { class: 'field inline' }, h('div', {}, h('label', { htmlFor: id }, h('b', {}, many() ? r.server.name : '白名单')),
+      h('div', { class: 'small soft' }, r.error || (r.on ? `已打开，只有名单里的 ${r.players.length} 人和 OP 能进` : `已关闭，任何人都能进，名单里的 ${r.players.length} 人会保留`)), r.easy && h('div', { class: 'small managed' }, 'EasyWhitelist 插件的白名单也打开了，玩家要同时在它的名单里才能进，这里不包含它')), h('div', { class: 'control' }, !r.error && toggle))
+  }
+  const switches = h('section', { class: 'card' })
   const search = h('input', { type: 'search', placeholder: '搜索名单', 'aria-label': '搜索名单' }), list = h('ul', { class: 'list people' }), count = h('span', { class: 'grow soft' })
   const every = h('input', { type: 'checkbox', onchange: () => { for (const p of shown) every.checked ? chosen.add(p.name) : chosen.delete(p.name); mark() } })
   const bar = h('div', { class: 'save', hidden: true })
@@ -826,41 +909,41 @@ async function whitelistPage(main, page) {
   }
   const draw = () => {
     const q = search.value.trim().toLowerCase()
-    shown = data.players.filter(p => p.name.toLowerCase().includes(q))
-    count.textContent = q ? `找到 ${shown.length} 位，共 ${data.players.length} 位` : `共 ${data.players.length} 位`
+    shown = players.filter(p => p.name.toLowerCase().includes(q))
+    count.textContent = q ? `找到 ${shown.length} 位，共 ${players.length} 位` : `共 ${players.length} 位`
     list.replaceChildren(...shown.map(p => h('li', {},
       h('label', { class: 'who' }, h('input', { type: 'checkbox', value: p.name, onchange: e => { e.target.checked ? chosen.add(p.name) : chosen.delete(p.name); mark() } }), h('span', {}, p.name)),
-      h('div', { class: 'grow small soft uuid' }, p.uuid), h('button', { onclick: () => remove([p.name]) }, '移除'))))
+      h('div', { class: 'tags grow' }, places(p.servers)), h('button', { onclick: () => remove([p.name]) }, '移除'))))
     if (!shown.length) list.append(h('li', { class: 'empty' }, q ? '名单里没有这个名字。' : '名单是空的。'))
     mark()
   }
   const load = async () => {
-    const r = await call(on('/api/whitelist'))
+    const r = await gather('/api/whitelist')
     if (!page.live()) return
     data = r
-    toggle.checked = r.on
-    state.textContent = r.on ? '已打开，只有名单里的玩家和 OP 能进服' : '已关闭，任何人都能进服，名单会保留'
-    warn.hidden = !r.easy
-    for (const n of chosen) if (!r.players.some(p => p.name === n)) chosen.delete(n)
+    players = combine(r, 'players').sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1)
+    switches.replaceChildren(h('h2', {}, '开关 ', applies('now')), ...r.map(line))
+    for (const n of chosen) if (!players.some(p => p.name === n)) chosen.delete(n)
     draw()
   }
-  const report = r => { r.reply.includes('；') ? ask('白名单', r.reply.replaceAll('；', '\n'), '知道了') : toast(r.reply.split('：')[0]) }
+  const report = list => { const text = list.map(([s, r]) => (many() ? s.name + '：' : '') + r).join('\n'); text.includes('；') ? ask('白名单', text.replaceAll('；', '\n'), '知道了') : toast(list.map(([s, r]) => (many() ? s.name : '') + r.split('：')[0]).join('，')) }
   const remove = async names => {
-    if (!await ask('移出白名单', `把 ${names.slice(0, 8).join('、')}${names.length > 8 ? ` 等 ${names.length} 位` : ''} 移出白名单？` + (data.on && data.kick ? '在线的会立即被踢出。' : '已经在线的不会被踢出。'), '移除')) return
-    const r = await change('/api/whitelist/remove', { names, server: here().id })
+    const its = players.filter(p => names.includes(p.name)), to = scope('从哪里移出', fleet().filter(s => its.some(p => p.servers.includes(s))))
+    const kick = data.some(r => r.on && r.kick)
+    if (!await ask('移出白名单', h('div', { class: 'stack' }, h('p', {}, `把 ${names.slice(0, 8).join('、')}${names.length > 8 ? ` 等 ${names.length} 位` : ''} 移出白名单？` + (kick ? '在线的会立即被踢出。' : '已经在线的不会被踢出。')), to), '移除')) return
+    const r = await across(to.pick(), '/api/whitelist/remove', s => ({ names: its.filter(p => p.servers.includes(s)).map(p => p.name) }))
     if (r) { report(r); load() }
   }
   const add = async () => {
-    const box = h('textarea', { rows: 8, placeholder: '每行一个，也可以用空格或逗号隔开', spellcheck: false })
-    if (!await ask('添加到白名单', h('div', { class: 'stack' }, h('label', {}, '玩家名', box), h('p', { class: 'small soft' }, '可以一次粘贴很多人，最多 500 个。没进过服的玩家也能加，但名字的大小写要和他进服时完全一样。')), '添加', () => box.value.trim() !== '')) return
-    const r = await change('/api/whitelist/add', { names: box.value.split(/[\s,，;；、]+/).filter(Boolean), server: here().id })
+    const box = h('textarea', { rows: 8, placeholder: '每行一个，也可以用空格或逗号隔开', spellcheck: false }), to = scope('加到哪里', fleet(), hub().id)
+    if (!await ask('添加到白名单', h('div', { class: 'stack' }, h('label', {}, '玩家名', box), h('p', { class: 'small soft' }, '可以一次粘贴很多人，最多 500 个。没进过服的玩家也能加，但名字的大小写要和他进服时完全一样。'), to), '添加', () => box.value.trim() !== '')) return
+    const r = await across(to.pick(), '/api/whitelist/add', { names: box.value.split(/[\s,，;；、]+/).filter(Boolean) })
     if (r) { report(r); load() }
   }
   search.addEventListener('input', draw)
   await load()
   if (!page.live()) return
-  main.replaceChildren(heading('白名单', '控制谁能进服，改动立即生效，不用重启。OP 不受白名单限制。' + (many() ? `这里是${here().name}的名单；玩家都先进${now.servers[0].name}，一般只管${now.servers[0].name}的就够了。` : ''), h('button', { class: 'main', onclick: add }, '添加玩家')), warn,
-    h('section', { class: 'card' }, h('div', { class: 'row' }, h('div', {}, h('label', { htmlFor: 'whitelist-on' }, h('b', {}, (many() ? here().name : '') + '白名单 '), applies('now')), state), toggle)),
+  main.replaceChildren(heading('白名单', '控制谁能进服，改动立即生效，不用重启。OP 不受白名单限制。' + (many() ? `玩家都先进${hub().name}，一般只管${hub().name}的就够了。` : ''), h('button', { class: 'main', onclick: add }, '添加玩家')), switches,
     h('div', { class: 'bar after' }, search),
     h('section', { class: 'card' }, h('div', { class: 'people-head' }, h('label', { class: 'who' }, every, h('span', { class: 'soft' }, '全选')), count), list), bar)
 }
@@ -868,22 +951,26 @@ async function whitelistPage(main, page) {
 // ---------- OP ----------
 
 async function opsPage(main, page) {
-  const to = scope('添加和移除的范围', ''), list = h('ul', { class: 'list' }), name = h('input', { type: 'text', placeholder: '玩家名', 'aria-label': '玩家名', maxLength: 17, autocomplete: 'off', spellcheck: false })
+  const to = scope('加到哪里'), list = h('ul', { class: 'list' }), failed = h('div'), name = h('input', { type: 'text', placeholder: '玩家名', 'aria-label': '玩家名', maxLength: 17, autocomplete: 'off', spellcheck: false })
+  const remove = async o => {
+    const at = scope('从哪里移除', o.servers)
+    if (o.servers.length > 1 && !await ask('移除 OP', h('div', { class: 'stack' }, h('p', {}, `移除 ${o.name} 的 OP。`), at), '继续')) return
+    if (await across(at.pick(), '/api/ops/remove', { name: o.name }, `已移除 ${o.name} 的 OP`)) load()
+  }
   const load = async () => {
-    const r = await call(on('/api/ops'))
+    const r = await gather('/api/ops'), ops = combine(r, 'ops')
     if (!page.live()) return
-    list.replaceChildren(...r.ops.map(o => h('li', {}, face(o.name), h('div', { class: 'grow' }, h('div', {}, o.name), h('div', { class: 'small soft' }, `等级 ${o.level}　${o.uuid}`)),
-      h('button', { class: 'danger', onclick: async () => { const done = await change('/api/ops/remove', { name: o.name, server: to.pick() }, `已移除 ${o.name} 的 OP`); if (done) { partly(done); load() } } }, '移除'))))
-    if (!r.ops.length) list.append(h('li', { class: 'empty' }, here().name + '现在没有 OP。'))
+    failed.replaceChildren(unread(r))
+    list.replaceChildren(...ops.map(o => h('li', {}, face(o.name), h('div', { class: 'grow' }, h('div', {}, o.name, ' ', places(o.servers)), h('div', { class: 'small soft' }, `等级 ${o.level}　${o.uuid}`)), h('button', { class: 'danger', onclick: () => remove(o) }, '移除'))))
+    if (!ops.length) list.append(h('li', { class: 'empty' }, '现在没有 OP。'))
   }
   await load()
   if (!page.live()) return
-  main.replaceChildren(heading('OP', 'OP 不受权限组限制，拥有全部命令权限。日常管理建议用权限组，只给少数人 OP。改动立即生效。' + (many() ? `下面是${here().name}的 OP。` : '')),
+  main.replaceChildren(heading('OP', 'OP 不受权限组限制，拥有全部命令权限。日常管理建议用权限组，只给少数人 OP。改动立即生效。'), failed,
     h('form', { class: 'bar', onsubmit: async e => {
       e.preventDefault()
       const n = name.value.trim()
-      const done = n && await change('/api/ops/add', { name: n, server: to.pick() }, `已给 ${n} OP`)
-      if (done) { partly(done); name.value = ''; load() }
+      if (n && await across(to.pick(), '/api/ops/add', { name: n }, `已给 ${n} OP`)) { name.value = ''; load() }
     } }, name, to, h('button', { class: 'main' }, '添加 OP')),
     h('section', { class: 'card' }, list))
 }
@@ -906,24 +993,28 @@ const RULES = {
 const WORLDS = { 'minecraft:overworld': '主世界', 'minecraft:the_nether': '下界', 'minecraft:the_end': '末地' }
 
 async function rulesPage(main, page) {
-  const { worlds } = await call(on('/api/worlds'))
+  const all = await gather('/api/worlds')
   if (!page.live()) return
-  const world = h('select', { 'aria-label': '世界' }, worlds.map(w => h('option', { value: w }, WORLDS[w] ? `${WORLDS[w]}（${w.slice(10)}）` : w)))
+  // 所有子服的世界放在一个列表里
+  const spots = all.flatMap(r => (r.worlds ?? []).map(w => ({ server: r.server, world: w }))), named = w => WORLDS[w] ? `${WORLDS[w]}（${w.slice(10)}）` : w
+  const world = h('select', { 'aria-label': '世界' }, all.filter(r => r.worlds).map(r => { const list = r.worlds.map(w => h('option', { value: String(spots.findIndex(x => x.server === r.server && x.world === w)) }, (many() ? r.server.name + '：' : '') + named(w))); return many() ? h('optgroup', { label: r.server.name }, list) : list }))
   const search = h('input', { type: 'search', placeholder: '搜索规则', 'aria-label': '搜索规则' }), body = h('div')
 
   const show = async () => {
-    const at = world.value, { rules } = await call(on('/api/gamerules?world=' + encodeURIComponent(at)))
+    const at = world.value, spot = spots[at]
+    if (!spot) return body.replaceChildren(h('section', { class: 'card empty' }, '没有正在运行的子服，读不到规则。'))
+    const { rules } = await call(on('/api/gamerules?world=' + encodeURIComponent(spot.world), spot.server.id))
     if (!page.live() || at !== world.value) return
     const left = new Set(Object.keys(rules)), cards = []
     const groups = Object.entries(RULES).map(([g, names]) => [g, Object.keys(names).filter(n => left.delete(n)), names])
     groups.push(['其他', [...left], {}])
-    for (const [g, names, text] of groups) if (names.length) cards.push(h('section', { class: 'card' }, h('h2', {}, g), names.map(n => field(at, n, text[n] || n, rules[n]))))
+    for (const [g, names, text] of groups) if (names.length) cards.push(h('section', { class: 'card' }, h('h2', {}, g), names.map(n => field(spot, n, text[n] || n, rules[n]))))
     body.replaceChildren(...cards)
     filter()
   }
   const field = (at, name, text, value) => {
     const id = 'rule-' + name, info = h('div', {}, h('label', { htmlFor: id }, text), h('div', {}, h('code', {}, name)))
-    const save = v => change('/api/gamerules', { world: at, rule: name, value: v, server: here().id }, `${text}：${v === 'true' ? '开' : v === 'false' ? '关' : v}`)
+    const save = v => change('/api/gamerules', { world: at.world, rule: name, value: v, server: at.server.id }, `${text}：${v === 'true' ? '开' : v === 'false' ? '关' : v}`)
     if (value === 'true' || value === 'false') {
       const box = h('input', { type: 'checkbox', class: 'switch', role: 'switch', id, checked: value === 'true', onchange: async () => {
         box.disabled = true
@@ -953,51 +1044,68 @@ async function rulesPage(main, page) {
   world.addEventListener('change', () => show().catch(e => toast(e.message, true)))
   await show()
   if (!page.live()) return
-  main.replaceChildren(heading('游戏规则', `只影响${many() ? here().name + '里' : ''}选中的世界。`, applies('now')), h('div', { class: 'bar' }, world, search), body)
+  main.replaceChildren(heading('游戏规则', '只影响选中的世界。', applies('now')), unread(all), h('div', { class: 'bar' }, world, search), body)
 }
 
 // ---------- 服务器配置 ----------
 
 async function settingsPage(main, page) {
-  const data = await call(on('/api/settings'))
+  const list = await gather('/api/settings')
   if (!page.live()) return
+  const good = list.filter(r => r.fields), first = good[0]
+  if (!first) throw new Error(list[0]?.error ?? '没有找到子服')
+  // 同一项配置把各个子服的值放在一起；键是“子服/配置项”，代理的只有一份
   const edits = new Map(), cards = h('div'), count = h('span'), search = h('input', { type: 'search', placeholder: '搜索配置项', 'aria-label': '搜索配置项' })
   const saveBar = h('div', { class: 'save', hidden: true }, count, h('div', { class: 'actions' }, h('button', { onclick: route }, '放弃'), h('button', { class: 'main', onclick: save }, '保存')))
   let group = ''
   dirty = () => edits.size > 0
 
   async function save() {
-    const changed = [...edits].map(([k, v]) => [data.fields.find(x => x.key === k), v]), kinds = new Set(changed.map(([f]) => f.applies))
-    if (!await ask('保存配置', h('div', {}, h('ul', { class: 'diff' }, changed.map(([f, v]) => h('li', {}, f.label, ' ', applies(f.applies), h('br'), h('s', {}, show(f, f.value)), '　', h('b', {}, show(f, v))))), h('p', { class: 'small soft' }, '保存前会自动备份原文件。')), '保存')) return
-    if (!await change('/api/settings', { rev: data.rev, changes: Object.fromEntries(edits), server: here().id }, '已保存')) return
+    const changed = [...edits.values()], who = e => e.f.applies === 'proxy' ? '代理' : e.r.server.name
+    if (!await ask('保存配置', h('div', {}, h('ul', { class: 'diff' }, changed.map(e => h('li', {}, (many() ? who(e) + '：' : '') + e.f.label, ' ', applies(e.f.applies), h('br'), h('s', {}, show(e.f, e.f.value)), '　', h('b', {}, show(e.f, e.v))))), h('p', { class: 'small soft' }, '保存前会自动备份原文件。')), '保存')) return
+    // 代理的改动跟着第一个子服一起存，放在最后：它一变，其他子服读到的版本就旧了
+    const jobs = good.filter(r => changed.some(e => e.r === r)).sort((a, b) => (a === first) - (b === first)), bad = []
+    for (const r of jobs) try { await call('/api/settings', { rev: r.rev, changes: Object.fromEntries(changed.filter(e => e.r === r).map(e => [e.f.key, e.v])), server: r.server.id }) } catch (e) { bad.push(`${r.server.name}：${e.message}`) }
+    if (bad.length) { await ask('有些改动没有保存', bad.join('\n'), '知道了'); if (bad.length === jobs.length) return }
+    else toast('已保存')
     edits.clear()
     saveBar.hidden = true
     await refreshStatus().catch(() => {})
-    if (now && waiting() > 0 && kinds.size) await showPending()
+    if (now && waiting() > 0) await showPending()
     route()
   }
   const show = (f, v) => f.type === 'toggle' ? (v === 'true' ? '开' : '关') : f.type === 'choice' ? options(f).find(o => o[0] === v)?.[1] || v : v || '（空）'
   const options = f => f.options.map(o => o.split('='))
-  const groups = [...new Set(data.fields.map(f => f.group))]
+  const groups = [...new Set(first.fields.map(f => f.group))]
+
+  /** 一个子服（或代理）的一个输入框。 */
+  const cell = (r, f, row, named) => {
+    const key = f.applies === 'proxy' ? f.key : r.server.id + '/' + f.key, id = 'set-' + key.replace(/[^\w-]/g, '-')
+    const input = f.type === 'toggle' ? h('input', { type: 'checkbox', class: 'switch', role: 'switch', id, checked: f.value === 'true' })
+      : f.type === 'choice' ? h('select', { id }, options(f).map(([v, t]) => h('option', { value: v, selected: v === f.value }, t)))
+        : h('input', { type: f.type === 'number' ? 'number' : 'text', id, value: f.value, min: f.type === 'number' ? f.min : undefined, max: f.type === 'number' ? f.max : undefined, maxLength: f.type === 'text' ? f.max : undefined })
+    input.disabled = !!f.managed
+    input.setAttribute('aria-label', (named ? r.server.name + '，' : '') + f.label)
+    const box = h('div', { class: 'cell' }, named && h('label', { htmlFor: id, class: 'small' }, r.server.name, f.pending && h('span', { class: 'managed', title: '已保存，等待重启' + r.server.name }, ' 待重启')), input)
+    input.addEventListener('input', () => {
+      const v = f.type === 'toggle' ? String(input.checked) : input.value
+      if (v === f.value) edits.delete(key)
+      else edits.set(key, { r, f, v })
+      box.classList.toggle('changed', edits.has(key))
+      row.classList.toggle('changed', !!row.querySelector('.cell.changed'))
+      saveBar.hidden = !edits.size
+      count.textContent = `${edits.size} 项未保存`
+    })
+    return box
+  }
 
   for (const name of groups) {
-    const card = h('section', { class: 'card' }, h('h2', {}, name), data.fields.filter(f => f.group === name).map(f => {
-      const id = 'set-' + f.key.replace(/\W/g, '-')
-      const input = f.type === 'toggle' ? h('input', { type: 'checkbox', class: 'switch', role: 'switch', id, checked: f.value === 'true' })
-        : f.type === 'choice' ? h('select', { id }, options(f).map(([v, t]) => h('option', { value: v, selected: v === f.value }, t)))
-          : h('input', { type: f.type === 'number' ? 'number' : 'text', id, value: f.value, min: f.type === 'number' ? f.min : undefined, max: f.type === 'number' ? f.max : undefined, maxLength: f.type === 'text' ? f.max : undefined })
-      const row = h('div', { class: 'field' + (f.type === 'toggle' ? ' inline' : '') },
-        h('div', {}, h('label', { htmlFor: id }, f.label), !f.managed && applies(f.applies, f.pending),
-          f.managed ? h('div', { class: 'managed small' }, '已由 MiniMOTD 插件接管，这里只显示它的实际内容') : f.help && h('div', { class: 'small soft' }, f.help), h('code', {}, f.key.replace('velocity:', ''))), h('div', { class: 'control' }, input))
-      input.disabled = !!f.managed
-      input.addEventListener('input', () => {
-        const v = f.type === 'toggle' ? String(input.checked) : input.value
-        if (v === f.value) edits.delete(f.key)
-        else edits.set(f.key, v)
-        row.classList.toggle('changed', edits.has(f.key))
-        saveBar.hidden = !edits.size
-        count.textContent = `${edits.size} 项未保存`
-      })
+    const card = h('section', { class: 'card' }, h('h2', {}, name), first.fields.filter(f => f.group === name).map(f => {
+      // 被 MiniMOTD 接管的各服都一样，只显示一份
+      const spread = many() && f.applies !== 'proxy' && !f.managed, own = r => r.fields.find(x => x.key === f.key), row = h('div', { class: 'field' + (spread ? ' spread' + (f.type === 'text' ? ' long' : '') : f.type === 'toggle' ? ' inline' : '') })
+      row.append(h('div', {}, h('b', { class: 'label' }, f.label), ' ', !f.managed && applies(f.applies, !spread && f.pending),
+        f.managed ? h('div', { class: 'managed small' }, '已由 MiniMOTD 插件接管，这里只显示它的实际内容') : f.help && h('div', { class: 'small soft' }, f.help), h('code', {}, f.key.replace('velocity:', ''))),
+      h('div', { class: 'control' }, (spread ? good : [first]).map(r => cell(r, own(r), row, spread))))
       return row
     }))
     card.dataset.group = name
@@ -1006,15 +1114,15 @@ async function settingsPage(main, page) {
   const filter = () => {
     const q = search.value.trim().toLowerCase()
     for (const c of cards.children) {
-      for (const f of c.querySelectorAll('.field')) f.hidden = !f.textContent.toLowerCase().includes(q)
+      for (const f of c.querySelectorAll('.field')) f.hidden = !f.firstElementChild.textContent.toLowerCase().includes(q)
       c.hidden = !!group && c.dataset.group !== group || !c.querySelector('.field:not([hidden])')
     }
-    const first = [...cards.children].find(c => !c.hidden)
-    for (const c of cards.children) c.style.marginTop = c === first ? '0' : ''
+    const top = [...cards.children].find(c => !c.hidden)
+    for (const c of cards.children) c.style.marginTop = c === top ? '0' : ''
   }
   search.addEventListener('input', filter)
-  main.replaceChildren(heading((many() ? here().name : '服务器') + '配置', '端口、数据库、RCON 和转发密钥由部署器管理，这里不显示也不能改。', h('a', { href: '#backups' }, '查看备份')),
-    h('div', { class: 'legend' }, h('span', {}, applies('server'), many() && here().id !== now.servers[0].id && now.proxy ? `重启时玩家会先被送到${now.servers[0].name}，好了再送回来` : '重启时在线玩家会断开'), now?.proxy && h('span', {}, applies('proxy'), '保存后点一下重载，玩家不受影响')),
+  main.replaceChildren(heading('服务器配置', (many() ? '每一项都列出所有子服的值，可以一起改完再保存。' : '') + '端口、数据库、RCON 和转发密钥由部署器管理，这里不显示也不能改。', h('a', { href: '#backups' }, '查看备份')), unread(list),
+    h('div', { class: 'legend' }, h('span', {}, applies('server'), many() && now.proxy ? `重启${hub().name}会断开玩家；重启别的子服时玩家先去${hub().name}，好了再送回来` : '重启时在线玩家会断开'), now?.proxy && h('span', {}, applies('proxy'), '保存后点一下重载，玩家不受影响')),
     h('div', { class: 'bar' }, seg('分类', [['', '全部'], ...groups.map(g => [g, g])], '', v => { group = v; filter() }), search), cards, saveBar)
   filter()
 }
@@ -1022,28 +1130,43 @@ async function settingsPage(main, page) {
 // ---------- 插件 ----------
 
 async function pluginsPage(main, page) {
-  let target = onProxy && now?.proxy ? 'proxy' : here().id, all = []
+  let only = ''
   const list = h('ul', { class: 'list' }), search = h('input', { type: 'search', placeholder: '搜索插件', 'aria-label': '搜索插件' }), count = h('p', { class: 'soft small' })
+  const all = await gather('/api/plugins')
+  if (now.proxy) all.push({ server: PROXY, ...await call(on('/api/plugins', PROXY.id)) })
+  if (!page.live()) return
+  // 同一个插件只列一行，后面写明哪些服务器装了、各是什么版本
+  const rows = new Map()
+  for (const r of all) for (const p of r.plugins ?? []) {
+    const key = (p.name || p.file).toLowerCase()
+    if (!rows.has(key)) rows.set(key, [])
+    rows.get(key).push({ ...p, server: r.server })
+  }
+  const sorted = [...rows].sort(([a], [b]) => a < b ? -1 : 1).map(([, v]) => v), size = n => n < 2 ** 20 ? Math.ceil(n / 1024) + ' KB' : (n / 2 ** 20).toFixed(1) + ' MB'
   const draw = () => {
-    const q = search.value.trim().toLowerCase(), hit = all.filter(p => `${p.name} ${p.file} ${p.description}`.toLowerCase().includes(q)), wait = all.filter(p => p.pending).length
-    count.textContent = `共 ${all.length} 个` + (wait ? `，其中 ${wait} 个是启动之后放进来的，重启后才会加载` : '')
-    list.replaceChildren(...hit.map(p => h('li', {}, h('div', { class: 'grow' }, h('div', {}, h('b', {}, p.name || p.file), ' ', h('span', { class: 'soft num' }, p.version), ' ', p.pending && applies(target === 'proxy' ? 'proxy-restart' : 'server', true)),
-      p.broken ? h('div', { class: 'small managed' }, '认不出这个文件，它可能不是插件，或放错了位置') : p.description && h('div', { class: 'small soft' }, p.description)), h('div', { class: 'small soft num' }, `${p.file}　${p.size < 2 ** 20 ? Math.ceil(p.size / 1024) + ' KB' : (p.size / 2 ** 20).toFixed(1) + ' MB'}`))))
+    const q = search.value.trim().toLowerCase(), mine = sorted.map(l => l.filter(p => !only || p.server.id === only)).filter(l => l.length), hit = mine.filter(l => l.some(p => `${p.name} ${p.file} ${p.description}`.toLowerCase().includes(q))), wait = mine.flat().filter(p => p.pending).length
+    count.textContent = `共 ${mine.length} 个插件` + (wait ? `，其中 ${wait} 处是启动之后放进来的，重启后才会加载` : '')
+    list.replaceChildren(...hit.map(l => {
+      const p = l[0], same = new Set(l.map(x => x.version)).size === 1
+      return h('li', {}, h('div', { class: 'grow' }, h('div', {}, h('b', {}, p.name || p.file), ' ', same && h('span', { class: 'soft num' }, p.version)),
+        p.broken ? h('div', { class: 'small managed' }, '认不出这个文件，它可能不是插件，或放错了位置') : h('div', { class: 'small soft' }, [p.description, size(p.size)].filter(Boolean).join('　'))),
+      h('div', { class: 'tags' }, l.map(x => h('span', { class: 'tag', title: x.file }, x.server.name, !same && h('span', { class: 'soft num' }, x.version), x.pending && h('span', { class: 'managed small' }, '等待重启')))))
+    }))
     if (!hit.length) list.append(h('li', { class: 'empty' }, '没有找到插件。'))
   }
-  const load = async () => { const at = target, r = await call('/api/plugins?server=' + encodeURIComponent(at)); if (page.live() && at === target) { all = r.plugins; draw() } }
   search.addEventListener('input', draw)
-  await load()
-  if (!page.live()) return
-  main.replaceChildren(heading('插件', '这里只能查看。增删或更新插件要在服务器上换文件，然后重启。', seg('选择服务器', sides(), target === 'proxy' ? 'proxy' : '', v => { onProxy = !!v; target = v || here().id; load().catch(e => toast(e.message, true)) })),
-    h('div', { class: 'bar' }, search), h('section', { class: 'card' }, count, list))
+  draw()
+  main.replaceChildren(heading('插件', '这里只能查看。增删或更新插件要在服务器上换文件，然后重启。'), unread(all),
+    h('div', { class: 'bar' }, seg('只看哪个服务器的', [['', '全部'], ...sides()], '', v => { only = v; draw() }), search), h('section', { class: 'card' }, count, list))
 }
 
 // ---------- 配置备份 ----------
 
 async function backupsPage(main, page) {
-  const { backups } = await call(on('/api/backups'))
+  const all = await gather('/api/backups')
   if (!page.live()) return
+  // 代理的备份每个子服都会带上，只取一份
+  const backups = [...all.flatMap(r => (r.backups ?? []).filter(b => !b.proxy).map(b => ({ ...b, server: r.server }))), ...(all.find(r => r.backups)?.backups ?? []).filter(b => b.proxy).map(b => ({ ...b, server: PROXY }))].sort((a, b) => b.time - a.time)
   let only = ''
   const list = h('ul', { class: 'list' })
   const open = async b => {
@@ -1051,19 +1174,19 @@ async function backupsPage(main, page) {
     try { r = await call('/api/backups?name=' + encodeURIComponent(b.name)) } catch (e) { return toast(e.message, true) }
     if (!r.changes.length) return ask('没有差别', '这份备份和现在的配置相同，不用还原。', '知道了')
     const kind = b.proxy ? 'proxy' : 'server'
-    if (!await ask('还原到 ' + when(b.time), h('div', {}, h('p', {}, applies(kind)), h('ul', { class: 'diff' }, r.changes.map(c => h('li', {}, c.label, h('br'), h('s', {}, c.now || '（空）'), '　', h('b', {}, c.was || '（空）')))), h('p', { class: 'small soft' }, '只还原上面这些项。现在的配置会先备份一份，端口和密码不受影响。')), '还原')) return
-    if (!await change('/api/settings', { rev: r.rev, changes: Object.fromEntries(r.changes.map(c => [c.key, c.was])), server: here().id }, '已还原')) return
+    if (!await ask('还原到 ' + when(b.time), h('div', {}, h('p', {}, applies(kind, false, b.proxy ? '' : b.server.name)), h('ul', { class: 'diff' }, r.changes.map(c => h('li', {}, c.label, h('br'), h('s', {}, c.now || '（空）'), '　', h('b', {}, c.was || '（空）')))), h('p', { class: 'small soft' }, '只还原上面这些项。现在的配置会先备份一份，端口和密码不受影响。')), '还原')) return
+    if (!await change('/api/settings', { rev: r.rev, changes: Object.fromEntries(r.changes.map(c => [c.key, c.was])), server: b.proxy ? hub().id : b.server.id }, '已还原')) return
     await refreshStatus().catch(() => {})
     if (now && waiting() > 0) await showPending()
     route()
   }
   const draw = () => {
-    const hit = backups.filter(b => !only || b.proxy === (only === 'proxy'))
-    list.replaceChildren(...hit.map(b => h('li', {}, h('div', { class: 'grow' }, h('div', { class: 'num' }, when(b.time)), h('div', { class: 'small soft' }, b.proxy ? '代理 velocity.toml' : here().name + ' server.properties')), applies(b.proxy ? 'proxy' : 'server'), h('button', { onclick: () => open(b) }, '对比并还原'))))
+    const hit = backups.filter(b => !only || b.server.id === only)
+    list.replaceChildren(...hit.map(b => h('li', {}, h('div', { class: 'grow' }, h('div', { class: 'num' }, when(b.time)), h('div', { class: 'small soft' }, b.server.name + (b.proxy ? ' velocity.toml' : ' server.properties'))), applies(b.proxy ? 'proxy' : 'server', false, b.proxy ? '' : b.server.name), h('button', { onclick: () => open(b) }, '对比并还原'))))
     if (!hit.length) list.append(h('li', { class: 'empty' }, '还没有备份。在“服务器配置”保存改动时会自动生成。'))
   }
   draw()
-  main.replaceChildren(heading('配置备份', '每次保存配置前自动备份，每个文件保留最近 40 份。还原前会先列出差别。', seg('文件', [['', '全部'], ['server', here().name], ['proxy', '代理']], '', v => { only = v; draw() })), h('section', { class: 'card' }, list))
+  main.replaceChildren(heading('配置备份', '每次保存配置前自动备份，每个文件保留最近 40 份。还原前会先列出差别。', seg('只看哪个服务器的', [['', '全部'], ...sides()], '', v => { only = v; draw() })), unread(all), h('section', { class: 'card' }, list))
 }
 
 // ---------- 操作记录 ----------

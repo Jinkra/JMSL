@@ -12,7 +12,7 @@ $NoBom = New-Object Text.UTF8Encoding $false
 # 规则和网页控制台的 Layout.java 一致：
 # 代理是开服目录或下一级里有 velocity.toml 的文件夹。子服是代理里登记的本机地址，先按同名文件夹、再按端口找目录；
 # 加上 servers 里还没登记的文件夹。没有代理时，开服目录本身或下一级里有 server.properties 的都算。名叫 lobby 的是大厅，排第一。
-$Names = @{ lobby = '大厅'; hub = '大厅'; survival = '生存服'; creative = '创造服'; build = '建筑服'; resource = '资源服'; skyblock = '空岛服'; minigames = '小游戏服'; games = '小游戏服'; pvp = 'PVP 服'; test = '测试服' }
+$Names = @{ lobby = '大厅'; hub = '大厅'; survival = '生存服'; creative = '创造服'; build = '建筑服'; resource = '资源服'; skyblock = '空岛服'; minigames = '小游戏服'; bingo = 'Bingo'; iwmc = 'IWMC'; games = '小游戏服'; pvp = 'PVP 服'; test = '测试服' }
 function Get-ProxyDir {
     if (Test-Path -LiteralPath (Join-Path $Root 'velocity.toml')) { return $Root }
     Get-ChildItem -LiteralPath $Root -Directory | Sort-Object Name | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'velocity.toml') } | Select-Object -First 1 -ExpandProperty FullName
@@ -303,6 +303,7 @@ function Get-HostInfo {
     $os = New-Object Microsoft.VisualBasic.Devices.ComputerInfo; $d = New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($Root))
     @{ Cpu = [Slatt.Native]::Cpu(); MemTotal = [double]$os.TotalPhysicalMemory; MemUsed = [double]($os.TotalPhysicalMemory - $os.AvailablePhysicalMemory); DiskTotal = [double]$d.TotalSize; DiskUsed = [double]($d.TotalSize - $d.TotalFreeSpace); Drive = $d.Name.TrimEnd('\') }
 }
+function Get-FreeMemory { (New-Object Microsoft.VisualBasic.Devices.ComputerInfo).AvailablePhysicalMemory / 1GB }
 function Get-DbService { Get-Service 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1 }
 function Get-Backups {
     Get-ChildItem (Join-Path $Here 'backups') -Filter *.sql -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 30 | ForEach-Object { [pscustomobject]@{ Name = $_.Name; Time = $_.LastWriteTime; Size = $_.Length } }
@@ -316,9 +317,9 @@ function Get-BedrockPort {
 
 $script:CpuLast = @{}
 function Get-Snapshot {
-    $ports = Get-Listeners; $wait = Read-Waiting; $now = [DateTime]::UtcNow; $base = Get-Database; $tuning = Edit-Tuning
+    $ports = Get-Listeners; $wait = Read-Waiting; $now = [DateTime]::UtcNow; $base = Get-Database; $tuning = Edit-Tuning; $plans = Edit-Schedule; $clock = Get-Beijing
     $list = foreach ($s in Get-Services) {
-        $o = [pscustomobject]@{ Id = $s.Id; Name = $s.Name; Kind = $s.Kind; Port = $s.Port; Dir = $s.Dir; State = 'down'; Online = 0; Max = 0; Memory = 0; Cpu = $null; Started = $null; Limit = 0; LimitWait = $null; ConfigWait = 0; Proc = $null; Joined = $s.Joined; Problem = $s.Problem; Blocked = $s.Blocked; Auto = $tuning.Auto -contains $s.Id; Tune = $null; Priority = '' }
+        $o = [pscustomobject]@{ Id = $s.Id; Name = $s.Name; Kind = $s.Kind; Port = $s.Port; Dir = $s.Dir; State = 'down'; Online = 0; Max = 0; Memory = 0; Cpu = $null; Started = $null; Limit = 0; LimitWait = $null; ConfigWait = 0; Proc = $null; Joined = $s.Joined; Problem = $s.Problem; Blocked = $s.Blocked; Auto = $tuning.Auto -contains $s.Id; Elastic = $tuning.Elastic -contains $s.Id; ElasticNow = $false; Goal = 0; Plan = Get-TimePlan $s.Id $plans $clock; Tune = $null; Priority = '' }
         if ($s.Kind -ne 'console') { $o.Limit = Get-RunMemory $s.Dir; if ($wait.ContainsKey($s.Id)) { $o.LimitWait = $wait[$s.Id] } }
         $p = if (-not $s.Blocked -and $ports.ContainsKey($s.Port)) { Get-Proc $ports[$s.Port] }
         if ($p) {
@@ -331,6 +332,7 @@ function Get-Snapshot {
             if ($s.Kind -ne 'console') { $m = Get-McStatus $s.Port; if ($m) { $o.Online = [int]$m.Online; $o.Max = [int]$m.Max }; $o.ConfigWait = Get-ConfigWaiting $s.Id $o.Started }
             if ($s.Kind -eq 'backend') { $o.Tune = Get-Tune $s.Dir }
         } elseif (Find-Window $s) { $o.State = 'starting' }
+        if ($s.Kind -eq 'backend') { $o.ElasticNow = Test-Elastic $s.Dir; if ($script:Elastic[$s.Id]) { $o.Goal = $script:Elastic[$s.Id] } }
         $o
     }
     $db = if ($base) { Get-DbService }
@@ -340,11 +342,14 @@ function Get-Snapshot {
 
 # 状态线程：每两秒取一次状态，处理网页控制台的启动请求；命令和内存设置也在这里做，不用排在开关服后面
 function Start-Monitor {
-    $address = $null
+    $address = $null; $turn = 0; $asked = ''
     while (-not $Sync.Exit) {
         try {
             $snap = Get-Snapshot
             Update-Priority $snap.Services $snap.Host.Cpu
+            # 平时 10 秒分一次内存，有子服等着启动时马上分
+            if ($turn++ % 5 -eq 0 -or $asked -ne $Sync.Opening) { $asked = $Sync.Opening; Update-Balance $snap }
+            Update-Schedule $snap
             $Sync.Snapshot = $snap; $Sync.MonitorError = ''
             try { [IO.File]::WriteAllText((Join-Path $Here '.launcher-alive'), '') } catch {}
             foreach ($s in $snap.Services | Where-Object Kind -eq 'backend') {
@@ -360,6 +365,9 @@ function Start-Monitor {
                 try {
                     if ($c.Kind -eq 'memory') { Send-Toast (Set-Memory $c.Id $c.Value) }
                     elseif ($c.Kind -eq 'auto') { Send-Toast (Set-Auto $c.Id $c.Value) }
+                    elseif ($c.Kind -eq 'elastic') { Send-Toast (Set-Elastic $c.Id $c.Value) }
+                    elseif ($c.Kind -eq 'schedule') { Send-Toast (Set-Schedule $c.Id $c.Value) }
+                    elseif ($c.Kind -eq 'extend') { Send-Toast (Add-OpenTime $c.Id $c.Value) }
                     else {
                         $r = [string](Send-Command $c.Id $c.Text)
                         $Sync.Replies.Enqueue([pscustomobject]@{ Id = $c.Id; Command = $c.Text; Text = ($r -replace '§.', '').Trim() })
@@ -402,10 +410,10 @@ function Start-Server($svc) {
     $window = Find-Window $svc
     if (-not $window) {
         if ($svc.Kind -eq 'backend') { Enable-Rcon $svc.Dir $svc.Port; Remove-Item (Join-Path $svc.Dir '.panel-stop'), (Join-Path $svc.Dir '.panel-restart') -ErrorAction SilentlyContinue }
-        if ($svc.Kind -ne 'console') { Update-RunMemory $svc }
+        if ($svc.Kind -ne 'console') { Update-RunMemory $svc; Update-Elastic $svc; Wait-Memory $svc }
     }
     $p = if ($svc.Kind -eq 'backend') { Get-Props $svc.Dir }
-    if (-not $window) { Open-Window $svc }
+    if (-not $window) { Open-Window $svc; $Sync.Opening = '' }
     Set-Detail "等待端口 $($svc.Port) 打开"
     # 第一次启动要下载原版文件、生成世界，多等一会儿
     $limit = switch ($svc.Kind) { 'backend' { if (Test-Path -LiteralPath (Join-Path $svc.Dir 'logs\latest.log')) { 300 } else { 1200 } } 'proxy' { 120 } default { 40 } }
@@ -567,6 +575,8 @@ function Invoke-Job($job) {
             $a = Add-Step '检查环境'; $b = Add-Step '检查 Java'; $c = Add-Step '数据库'
             # 没部署到代理的子服玩家进不去，也可能和别的端口冲突，不自动启动
             $all = @($all | Where-Object { $_.Kind -ne 'backend' -or (-not $_.Blocked -and ($_.Joined -or -not (Get-ProxyDir))) })
+            # 定时开放的子服，不到时间不启动
+            $plans = Edit-Schedule; $clock = Get-Beijing; $all = @($all | Where-Object { -not (Get-TimePlan $_.Id $plans $clock).Rest })
             $rest = @(foreach ($s in $all) { @{ Step = Add-Step $s.Name; Svc = $s } })
             Invoke-Step $a { Test-Setup }
             Invoke-Step $b { Test-Java }
@@ -581,7 +591,7 @@ function Invoke-Job($job) {
             Invoke-Step $a { Send-Countdown $backends '关闭' }
             foreach ($r in $rest) { Invoke-Step $r.Step { Stop-Server $r.Svc } }
         }
-        'start' { $a = Add-Step "启动$($svc.Name)"; Invoke-Step $a { Update-AutoMemory @($svc); Start-Server $svc } }
+        'start' { $a = Add-Step "启动$($svc.Name)"; Invoke-Step $a { Update-AutoMemory @($svc); Start-Server $svc; if ($job.Tell) { Send-Opened $svc $job.Tell } } }
         { $_ -in 'stop', 'restart' } {
             $verb = if ($job.Kind -eq 'stop') { '关闭' } else { '重启' }
             $main = Get-Refuge $svc; $script:Moved = @()
@@ -613,9 +623,11 @@ function Start-Worker {
         $Sync.Job = $title; $Sync.JobFailed = $false
         try { Invoke-Job $job; Send-Toast ($title -replace '^正在', '已完成：') }
         catch { $Sync.JobFailed = $true; Send-Toast $_.Exception.Message $true }
-        finally { $Sync.Job = '' }
+        finally { $Sync.Job = ''; $Sync.Opening = '' }
     }
 }
 
 . (Join-Path $Source 'deploy.ps1')
 . (Join-Path $Source 'tune.ps1')
+. (Join-Path $Source 'elastic.ps1')
+. (Join-Path $Source 'schedule.ps1')

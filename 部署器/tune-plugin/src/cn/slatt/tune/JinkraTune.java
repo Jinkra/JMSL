@@ -1,5 +1,6 @@
 package cn.slatt.tune;
 
+import com.sun.management.HotSpotDiagnosticMXBean;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryPoolMXBean;
@@ -20,6 +21,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  * 每 10 秒看一次每刻耗时。连续两次超过 45 毫秒就降一档：先降模拟距离（最费性能，玩家不容易察觉），到底了再降视距。
  * 低于 30 毫秒保持一段时间后按相反顺序升回来，最高到配置文件里写的值。刚升上去又卡，下次就等更久，免得来回跳。
  * 只改运行中的值，不写配置文件。插件目录里有 off 文件时恢复原值，只上报不调整。
+ *
+ * 动态内存：部署器把这个子服现在该用多少内存（字节）写进 heap 文件，这里改 ZGC 的 SoftMaxHeapSize。
+ * 目标调低后，用不到的内存会还给系统；真不够用时仍可以超过目标，直到启动参数里的 -Xmx。
  */
 public final class JinkraTune extends JavaPlugin {
     private static final double HOT = 45, CALM = 30;
@@ -29,11 +33,15 @@ public final class JinkraTune extends JavaPlugin {
 
     private final Map<UUID, Range> normal = new HashMap<>();
     private int hot, calm, wait = WAIT, sinceRaise = LONGEST;
+    private final HotSpotDiagnosticMXBean vm = ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class);
+    private final boolean elastic = ManagementFactory.getGarbageCollectorMXBeans().stream().anyMatch(g -> g.getName().startsWith("ZGC"));
+    private long target;
+    private int age;
 
     @Override
     public void onEnable() {
-        // 刚启动时本来就慢，等一分钟再开始看
-        Bukkit.getScheduler().runTaskTimer(this, this::check, 1200, 200);
+        Bukkit.getScheduler().runTaskTimer(this, this::check, 200, 200);
+        if (elastic) Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::resize, 1, 60);
     }
 
     @Override
@@ -45,9 +53,30 @@ public final class JinkraTune extends JavaPlugin {
         }
     }
 
+    private void resize() {
+        try {
+            Path f = getDataFolder().toPath().resolve("heap");
+            if (!Files.exists(f)) return;
+            long want = Math.min(Long.parseLong(Files.readString(f).trim()), Runtime.getRuntime().maxMemory());
+            if (want == target || want < 512L << 20) return;
+            vm.setVMOption("SoftMaxHeapSize", Long.toString(want));
+            boolean less = want < target || target == 0;
+            target = want;
+            // 几乎没有分配时 ZGC 不会主动回收，内存就还不回去。ZGC 的回收不会让游戏停下来
+            if (less && Runtime.getRuntime().totalMemory() > want) System.gc();
+        } catch (IOException | IllegalArgumentException e) {
+            // 部署器正在写，下次再读
+        }
+    }
+
     private void check() {
         for (World w : Bukkit.getWorlds()) normal.putIfAbsent(w.getUID(), new Range(w.getViewDistance(), w.getSimulationDistance()));
         double mspt = Bukkit.getAverageTickTime();
+        // 刚启动时本来就慢，第一分钟只上报，不调整
+        if (++age < 6) {
+            report(mspt);
+            return;
+        }
         sinceRaise++;
         if (Files.exists(getDataFolder().toPath().resolve("off"))) {
             for (World w : Bukkit.getWorlds()) set(w, normal.get(w.getUID()));
@@ -108,8 +137,8 @@ public final class JinkraTune extends JavaPlugin {
         }
         World main = Bukkit.getWorlds().get(0);
         Range full = normal.get(main.getUID());
-        String json = String.format(Locale.ROOT, "{\"mspt\":%.1f,\"tps\":%.1f,\"players\":%d,\"view\":%d,\"simulation\":%d,\"fullView\":%d,\"fullSimulation\":%d,\"live\":%d,\"max\":%d}",
-            mspt, Math.min(20, Bukkit.getTPS()[0]), Bukkit.getOnlinePlayers().size(), main.getViewDistance(), main.getSimulationDistance(), full.view, full.simulation, live, Runtime.getRuntime().maxMemory());
+        String json = String.format(Locale.ROOT, "{\"mspt\":%.1f,\"tps\":%.1f,\"players\":%d,\"view\":%d,\"simulation\":%d,\"fullView\":%d,\"fullSimulation\":%d,\"live\":%d,\"max\":%d,\"committed\":%d,\"soft\":%d}",
+            mspt, Math.min(20, Bukkit.getTPS()[0]), Bukkit.getOnlinePlayers().size(), main.getViewDistance(), main.getSimulationDistance(), full.view, full.simulation, live, Runtime.getRuntime().maxMemory(), Runtime.getRuntime().totalMemory(), elastic ? Long.parseLong(vm.getVMOption("SoftMaxHeapSize").getValue()) : 0);
         Path dir = getDataFolder().toPath();
         Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
             try {

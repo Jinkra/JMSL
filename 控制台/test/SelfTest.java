@@ -87,6 +87,7 @@ public final class SelfTest {
             }
             else {
                 layouts();
+                schedules();
                 try (Web w = new Web(config, Main.tls(home.resolve("data"), config.origins()), Sessions.Limits.NORMAL)) {
                     login();
                     gate(signIn());
@@ -158,6 +159,56 @@ public final class SelfTest {
         return l.servers().stream().map(Layout.Server::id).toList();
     }
 
+    // ---------- 定时开放 ----------
+
+    private static void schedules() throws Exception {
+        Path root = Files.createTempDirectory("slatt-schedule"), file = root.resolve("deploy/schedule.json");
+        try {
+            game(root.resolve("servers/lobby"), "server-port=25570");
+            game(root.resolve("servers/creative"), "server-port=25571");
+            Files.createDirectories(file.getParent());
+            Layout l = new Layout(root, "");
+            Schedule s = new Schedule(root, l);
+            Layout.Server creative = l.server("creative");
+            java.time.LocalDateTime now = java.time.LocalDateTime.now(java.time.ZoneOffset.ofHours(8));
+            java.util.function.LongFunction<String> at = m -> now.plusMinutes(m).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+            check("没有设置文件时是空的，部署器没开", s.list().isEmpty() && !s.working());
+            // 部署器写的样子，另一个子服的设置不能丢
+            Files.writeString(file, "{\r\n    \"bingo\":  {\"On\":  true, \"Last\":  \"open\", \"From\":  \"2026-01-01 08:00\", \"To\":  \"2026-01-02 08:00\"}\r\n}");
+            check("大厅不能定时", refused(() -> s.save(l.main(), true, at.apply(10), at.apply(20))));
+            check("结束早于开始被拒", refused(() -> s.save(creative, true, at.apply(20), at.apply(10))));
+            check("已经过去的时间被拒", refused(() -> s.save(creative, true, at.apply(-20), at.apply(-10))));
+            for (String bad : List.of("", "2026-02-30 08:00", "2026-1-1 8:00", "2026-01-01 25:00", "2026-01-01T08:00", "\"}")) check("时间写错被拒：" + bad, refused(() -> s.save(creative, true, bad, at.apply(10))));
+            s.save(creative, true, at.apply(30), at.apply(90));
+            JsonObject all = JsonParser.parseString(Files.readString(file)).getAsJsonObject(), e = all.getAsJsonObject("creative");
+            check("还没到时间：记成已关过，不会去关正开着的", e.get("On").getAsBoolean() && e.get("Last").getAsString().equals("closed"));
+            check("别的子服原样保留", all.getAsJsonObject("bingo").get("Last").getAsString().equals("open") && all.getAsJsonObject("bingo").get("To").getAsString().equals("2026-01-02 08:00"));
+            check("没在开放时不能延长", refused(() -> s.extend(creative, 30)));
+            s.save(creative, true, at.apply(-5), at.apply(60));
+            check("正在开放时间里：部署器会马上启动", JsonParser.parseString(Files.readString(file)).getAsJsonObject().getAsJsonObject("creative").get("Last").getAsString().isEmpty());
+            check("延长 30 分钟", s.extend(creative, 30).equals(at.apply(90)) && ((java.util.Map<?, ?>) s.list().get("creative")).get("to").equals(at.apply(90)));
+            s.save(creative, false, at.apply(-5), at.apply(60));
+            check("关闭定时", ((java.util.Map<?, ?>) s.list().get("creative")).get("on").equals(false));
+            Files.writeString(root.resolve("deploy/.launcher-alive"), "");
+            check("认得出部署器开着", s.working());
+            Files.writeString(file, "{ 坏的");
+            check("文件坏了不会覆盖它", refused(() -> s.save(creative, true, at.apply(30), at.apply(90))) && Files.readString(file).equals("{ 坏的"));
+        } finally {
+            try (var all = Files.walk(root)) {
+                for (Path p : all.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(p);
+            }
+        }
+    }
+
+    private static boolean refused(java.util.concurrent.Callable<?> job) throws Exception {
+        try {
+            job.call();
+            return false;
+        } catch (Fail e) {
+            return true;
+        }
+    }
+
     private static void game(Path dir, String text) throws Exception {
         Files.writeString(Files.createDirectories(dir).resolve("server.properties"), text + "\n");
     }
@@ -167,7 +218,7 @@ public final class SelfTest {
     private static void login() throws Exception {
         for (String p : List.of("/api/me", "/api/status", "/api/ops", "/api/groups", "/api/users", "/api/settings", "/api/worlds", "/api/gamerules?world=minecraft:overworld", "/api/log", "/api/consoles", "/api/log?server=proxy", "/api/users/resolve?names=a", "/api/whitelist", "/api/groups/batch", "/api/audit", "/api/bans", "/api/backups", "/api/plugins"))
             check("未登录不能读 " + p, get(p, null).status == 401);
-        for (String p : List.of("/api/ops/add", "/api/groups/add", "/api/groups/batch", "/api/whitelist/power", "/api/whitelist/add", "/api/whitelist/remove", "/api/settings", "/api/gamerules", "/api/command", "/api/power", "/api/logout", "/api/players/kick", "/api/bans/add", "/api/bans/remove", "/api/announce", "/api/proxy/reload"))
+        for (String p : List.of("/api/ops/add", "/api/schedule", "/api/schedule/extend", "/api/groups/add", "/api/groups/batch", "/api/whitelist/power", "/api/whitelist/add", "/api/whitelist/remove", "/api/settings", "/api/gamerules", "/api/command", "/api/power", "/api/logout", "/api/players/kick", "/api/bans/add", "/api/bans/remove", "/api/announce", "/api/proxy/reload"))
             check("未登录不能写 " + p, post(p, "{}", null).status == 401);
         check("资源状态默认不发给网站", report == null);
         check("静态页面可打开", get("/", null).status == 200);
@@ -397,6 +448,32 @@ public final class SelfTest {
         check("踢出不在线的人有提示", post("/api/players/kick", "{\"name\":\"Griefer_1\",\"reason\":\"\"}", u).error().contains("不在线"));
         // 没有玩家在线时服务端先检查格式再找人，所以能确认三种公告的格式都对
         for (String style : List.of("chat", "title", "actionbar")) check("公告格式正确：" + style, post("/api/announce", "{\"text\":\"十分钟后 \\\"烟花\\\" } $1 \\\\\",\"style\":\"" + style + "\"}", u).error().contains("没有人在线"));
+        String to = "{\"text\":\"烟花\",\"style\":\"chat\",\"servers\":";
+        check("公告可以勾选服务器", post("/api/announce", to + "[\"lobby\"]}", u).error().contains("没有人在线") && post("/api/announce", to + "[\"lobby\",\"lobby\"]}", u).error().contains("没有人在线"));
+        check("公告一个服务器都没勾、或勾了不存在的被拒", post("/api/announce", to + "[]}", u).error().contains("至少选一个") && post("/api/announce", to + "[\"nope\"]}", u).status == 400 && post("/api/announce", to + "[\"proxy\"]}", u).status == 400);
+        check("状态里带定时开放和部署器状态", get("/api/status", u).json().has("schedule") && get("/api/status", u).json().has("launcher"));
+        check("大厅不能设定时", post("/api/schedule", "{\"server\":\"lobby\",\"on\":\"true\",\"from\":\"2099-01-01 08:00\",\"to\":\"2099-01-01 09:00\"}", u).error().contains("不能定时"));
+        // 临时放一个没有启动的第二个子服，看多个子服时的勾选和定时
+        Path second = root.resolve("servers/selftest"), plan = root.resolve("deploy/schedule.json");
+        try {
+            game(second, "server-port=25999");
+            check("勾两个时，没启动的不影响另一个", post("/api/announce", to + "[\"lobby\",\"selftest\"]}", u).error().contains("没有人在线"));
+            check("只勾没启动的有提示", post("/api/announce", to + "[\"selftest\"]}", u).status >= 400);
+            String log = get("/api/audit", u).text;
+            check("操作记录写明发给了哪几个", log.contains("全部子服：烟花") && log.contains("selftest：烟花"));
+            String time = java.time.LocalDateTime.now(java.time.ZoneOffset.ofHours(8)).plusMinutes(90).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+            check("保存定时", post("/api/schedule", "{\"server\":\"selftest\",\"on\":\"true\",\"from\":\"2026-01-01 08:00\",\"to\":\"" + time + "\"}", u).status == 200
+                && get("/api/status", u).json().getAsJsonObject("schedule").getAsJsonObject("selftest").get("to").getAsString().equals(time) && Files.exists(plan));
+            check("延长开放，子服没启动也能改", post("/api/schedule/extend", "{\"server\":\"selftest\",\"minutes\":30}", u).status == 200
+                && !get("/api/status", u).json().getAsJsonObject("schedule").getAsJsonObject("selftest").get("to").getAsString().equals(time));
+            check("操作记录里有定时", get("/api/audit", u).text.contains("延长开放") && get("/api/audit", u).text.contains("定时开放"));
+        } finally {
+            Files.deleteIfExists(plan);
+            try (var all = Files.walk(second)) {
+                for (Path p : all.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(p);
+            }
+        }
+        check("不在开放时间不能延长", post("/api/schedule/extend", "{\"server\":\"lobby\",\"minutes\":30}", u).status == 400);
         check("公告不能换行、不能为空、位置要对", post("/api/announce", "{\"text\":\"a\\nb\",\"style\":\"chat\"}", u).status == 400 && post("/api/announce", "{\"text\":\" \",\"style\":\"chat\"}", u).status == 400 && post("/api/announce", "{\"text\":\"a\",\"style\":\"x\"}", u).error().contains("没有这种公告"));
     }
 
