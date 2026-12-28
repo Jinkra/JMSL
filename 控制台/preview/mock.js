@@ -2,17 +2,17 @@
 // 预览用的假后端：数据全在内存里，刷新就复原，不连接任何服务器。
 {
   const now = Date.now(), MIN = 60000, uuid = n => { let x = 7; for (const c of n) x = (x * 31 + c.charCodeAt(0)) >>> 0; const s = x.toString(16).padStart(8, '0'); return `${s}-4bb9-3517-8202-${(s + s).slice(0, 12)}` }
-  let signed = !/login/.test(location.search), step = null, target = null, proxyStart = now - 21 * 3600e3, rev = 1
+  let signed = !/login|setup/.test(location.search), step = null, target = null, proxyStart = now - 21 * 3600e3, rev = 1
   const first = ['Jinkra', 'StarRiver', 'Maple_Leaf', 'Time_Keeper_', 'PixelFox', '.Bedrock_Fox', 'SnowLantern']
   const history = Array.from({ length: 170 }, (_, i) => ({ time: now - (170 - i) * 5000, tps: Math.min(20, 19.96 + Math.sin(i / 9) * .05 - (i > 96 && i < 108 ? 1.9 : 0)), mspt: 11 + Math.sin(i / 7) * 2.4 + (i > 96 && i < 108 ? 24 : 0) + (i % 5) * .5, cpu: .21 + Math.sin(i / 11) * .05 + (i > 96 && i < 108 ? .25 : 0) + (i % 3) * .008, memory: (19.4 + Math.sin(i / 30) * .3) * 2 ** 30, players: 7 }))
   const F = (key, group, label, help, type, value, extra = {}) => ({ key, group, label, help, type, value, options: [], min: 0, max: 300, managed: false, applies: key.startsWith('velocity:') ? 'proxy' : 'server', ...extra })
   const fields = [
-    F('motd', '基本', '服务器介绍', '', 'text', 'SLATT 2027 跨年大厅 / 一起看烟花', { managed: true }), F('max-players', '基本', '子服人数上限', '满了以后代理也送不进来', 'number', '66', { min: 1, max: 1000 }),
+    F('motd', '基本', '服务器介绍', '', 'text', '星河生存服 / 欢迎回来', { managed: true }), F('max-players', '基本', '子服人数上限', '满了以后代理也送不进来', 'number', '66', { min: 1, max: 1000 }),
     F('gamemode', '基本', '默认游戏模式', '新玩家第一次进来时的模式', 'choice', 'adventure', { options: ['survival=生存', 'creative=创造', 'adventure=冒险', 'spectator=旁观'] }), F('difficulty', '基本', '难度', '', 'choice', 'peaceful', { options: ['peaceful=和平', 'easy=简单', 'normal=普通', 'hard=困难'] }), F('hardcore', '基本', '极限模式', '死亡后变成旁观者', 'toggle', 'false'),
     F('enforce-whitelist', '准入', '立即踢出名单外的玩家', '移出白名单时立即踢出', 'toggle', 'false'), F('player-idle-timeout', '准入', '挂机多久踢出（分钟）', '0 表示不踢', 'number', '0', { max: 1440 }), F('spawn-protection', '准入', '出生点保护半径', '半径内只有 OP 能改方块，0 为关闭', 'number', '16', { max: 1000 }), F('allow-flight', '准入', '允许飞行', '关闭后，被判定飞行的非创造玩家会被踢出', 'toggle', 'true'),
     F('view-distance', '性能', '视距（区块）', '越大越吃 CPU、内存和带宽', 'number', '8', { min: 2, max: 32 }), F('simulation-distance', '性能', '模拟距离（区块）', '生物和红石的运算范围', 'number', '6', { min: 2, max: 32 }), F('entity-broadcast-range-percentage', '性能', '实体可见距离（%）', '影响能从多远看到生物、烟花等', 'number', '100', { min: 10, max: 1000 }), F('sync-chunk-writes', '性能', '同步写入区块', '关闭更流畅，断电时可能丢最近的改动', 'toggle', 'false'),
     F('resource-pack', '资源包', '资源包地址', 'http 或 https 开头，留空为不使用', 'text', ''), F('require-resource-pack', '资源包', '必须使用资源包', '拒绝的玩家会被断开', 'toggle', 'false'),
-    F('velocity:motd', '代理', '代理介绍', '', 'text', 'SLATT 2027 跨年大厅 / 一起看烟花', { managed: true }), F('velocity:show-max-players', '代理', '显示的人数上限', '只是显示，不限制人数', 'number', '100', { min: 1, max: 100000 })]
+    F('velocity:motd', '代理', '代理介绍', '', 'text', '星河生存服 / 欢迎回来', { managed: true }), F('velocity:show-max-players', '代理', '显示的人数上限', '只是显示，不限制人数', 'number', '100', { min: 1, max: 100000 })]
   // 每个子服一份自己的数据；PREVIEW_MULTI 时演示三个子服
   const server = (id, name, port, more) => ({ id, name, port, joined: true, problem: '', up: true, start: now - 21.5 * 3600e3, online: [], white: [], whiteOn: false, ops: ['Jinkra'], bans: [], memory: 4.1, cpu: .05, max: 66,
     fields: fields.filter(f => f.applies === 'server').map(f => ({ ...f })), rules: { ...rules }, ...more })
@@ -38,7 +38,7 @@
   const audits = [['重载代理配置', 'velocity reload', 12], ['修改配置', '视距（区块）：8 → 10', 18], ['控制台命令', '大厅：jfw schedule list', 25], ['踢出玩家', 'xX_Griefer_Xx：在大厅放岩浆', 63, false], ['白名单', '添加 Time_Keeper_、PixelFox', 1100], ['修改 gamerule', 'minecraft:overworld pvp：true → false', 1190], ['加入权限组', 'Maple_Leaf → builder', 1310], ['登录', '', 1330]].map(([action, detail, m, ok = true]) => ({ time: now - m * MIN, user: 'Jinkra', ip: '192.0.2.10', action, detail, ok }))
   const plug = (name, version, description, file, mb, more = {}) => ({ name, version, description, file, size: mb * 2 ** 20, modified: now - 9e7, pending: false, broken: false, ...more })
   const plugins = { lobby: [plug('AuthMe', '5.7.0', '登录和注册', 'AuthMe-5.7.0.jar', .9), plug('AxiomPaper', '6.0.1+1.21.11', '', 'AxiomPaperPlugin-6.0.1-for-MC1.21.11.jar', 7.1), plug('Citizens', '2.0.43', '', 'Citizens-2.0.43-b4220.jar', 4.2), plug('', '', '', 'core.jar', .1, { broken: true }), plug('JinkraFireworks', '1.6.2', '可热重载的烟花秀', 'JinkraFireworks.jar', .1, { pending: true }), plug('LuckPerms', '5.5.61', 'A permissions plugin', 'LuckPerms-Bukkit-5.5.61.jar', 1.4), plug('JinkraLittleSkin', '1.1.0', 'LittleSkin 和正版皮肤', 'JinkraLittleSkin.jar', .01), plug('ViaVersion', '5.13.2', 'Allow newer clients to join older server versions', 'ViaVersion-5.13.2.jar', 6.3)], proxy: [plug('Geyser', '2.9.0', '', 'Geyser-Velocity.jar', 17), plug('LuckPerms', '5.5.61', 'A permissions plugin', 'LuckPerms-Velocity-5.5.61.jar', 1.4), plug('MiniMOTD', '2.2.4', '', 'minimotd-velocity-2.2.4.jar', .8), plug('JinkraConsole', '1.0.0', '网页控制台的命令通道', 'JinkraConsole.jar', .01), plug('TAB', '6.1.0', '', 'TAB.v6.1.0.jar', 8)] }
-  const log = { lobby: ['[18:52:45] [Server thread/INFO]: [JinkraFireworks] 核心已启动，演出 2 场', '[18:52:51] [Server thread/INFO]: Jinkra issued server command: /jfw play newyear2027', '[18:52:51] [Server thread/INFO]: [JinkraFireworks] 播报：烟花燃放开始：SLATT 2027 跨年大秀', '[18:53:20] [Server thread/WARN]: Can\'t keep up! Is the server overloaded? Running 2104ms or 42 ticks behind', '[18:56:03] [Server thread/INFO]: [JinkraFireworks] 播报：烟花燃放结束：SLATT 2027 跨年大秀', '[19:02:11] [Async Chat Thread - #12/INFO]: [大厅][主管] StarRiver: 新年快乐！', '[19:03:40] [ForkJoinPool.commonPool-worker-1/ERROR]: [SkinsRestorer] Error while clearing skin', 'net.skinsrestorer.shared.exception.DataRequestExceptionShared: Failed to get profile', '\tat net.skinsrestorer.shared.connections.MojangAPIImpl.getProfile(MojangAPIImpl.java:240)', '[19:05:02] [Server thread/INFO]: SnowLantern joined the game'], proxy: ['[18:05:20 INFO]: Listening on /[0:0:0:0:0:0:0:0]:25565', '[18:05:21 INFO] [geyser]: Started Geyser on UDP port 19132', '[19:05:01 INFO]: [connected player] SnowLantern (/192.0.2.44:51022) has connected'] }
+  const log = { lobby: ['[18:52:45] [Server thread/INFO]: [JinkraFireworks] 核心已启动，演出 2 场', '[18:52:51] [Server thread/INFO]: Jinkra issued server command: /jfw play newyear2027', '[18:52:51] [Server thread/INFO]: [JinkraFireworks] 播报：烟花燃放开始：新年烟花', '[18:53:20] [Server thread/WARN]: Can\'t keep up! Is the server overloaded? Running 2104ms or 42 ticks behind', '[18:56:03] [Server thread/INFO]: [JinkraFireworks] 播报：烟花燃放结束：新年烟花', '[19:02:11] [Async Chat Thread - #12/INFO]: [大厅][主管] StarRiver: 新年快乐！', '[19:03:40] [ForkJoinPool.commonPool-worker-1/ERROR]: [SkinsRestorer] Error while clearing skin', 'net.skinsrestorer.shared.exception.DataRequestExceptionShared: Failed to get profile', '\tat net.skinsrestorer.shared.connections.MojangAPIImpl.getProfile(MojangAPIImpl.java:240)', '[19:05:02] [Server thread/INFO]: SnowLantern joined the game'], proxy: ['[18:05:20 INFO]: Listening on /[0:0:0:0:0:0:0:0]:25565', '[18:05:21 INFO] [geyser]: Started Geyser on UDP port 19132', '[19:05:01 INFO]: [connected player] SnowLantern (/192.0.2.44:51022) has connected'] }
   for (const s of servers.slice(1)) { plugins[s.id] = plugins.lobby.filter(p => /LuckPerms|ViaVersion/.test(p.name)); log[s.id] = [`[13:58:02] [Server thread/INFO]: Starting minecraft server version 1.21.11`, `[13:58:09] [Server thread/INFO]: Done (6.812s)! For help, type "help"`, ...s.online.map((n, i) => `[1${4 + i % 5}:2${i}:11] [Server thread/INFO]: ${n} joined the game`)] }
   const add = (action, detail, ok = true) => audits.unshift({ time: Date.now(), user: 'Jinkra', ip: '192.0.2.10', action, detail, ok })
   const no = (status, error, confirm = false) => { throw { status, error, confirm } }
@@ -48,6 +48,7 @@
   const read = (path, q) => {
     const S = of(q.get('server'))
     switch (path) {
+      case '/api/login': return { setup: /setup/.test(location.search) }
       case '/api/me': return signed ? { name: 'Jinkra', csrf: 'preview' } : no(401, '')
       case '/api/status': {
         const t = Date.now(), last = history.at(-1), live = servers.filter(s => s.up), count = live.reduce((n, s) => n + s.online.length, 0)
@@ -120,6 +121,8 @@
     await new Promise(r => setTimeout(r, 60))
     try { const body = opt.method === 'POST' ? write(u.pathname, JSON.parse(opt.body)) : read(u.pathname, u.searchParams); return new Response(JSON.stringify(body || {})) } catch (e) { if (!e.status) throw e; return new Response(JSON.stringify(e), { status: e.status }) }
   }
-  // 登录按钮原本会跳去 slatt.cn，预览里直接当作登录成功
-  addEventListener('click', e => { if (e.target.closest?.('.login button')) { e.stopImmediatePropagation(); signed = true; app.replaceChildren(); call('/api/me').then(r => { csrf = r.csrf; me = r.name; shell() }) } }, true)
+  // 预览里任何登录都直接当作成功。网址加 ?login 看登录页，?setup 看第一次设置
+  const pass = e => { if (e.target.closest?.('.login')) { e.preventDefault(); e.stopImmediatePropagation(); signed = true; app.replaceChildren(); enter() } }
+  addEventListener('submit', pass, true)
+  if (BRAND.site) addEventListener('click', e => { if (e.target.closest?.('.login button')) pass(e) }, true)
 }

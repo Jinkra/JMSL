@@ -133,7 +133,7 @@ const ICONS = {
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', gear: 'M12 15.200a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800',
   puzzle: 'M4 8h4.500a2.300 2.300 0 1 1 4.500 0H17v4a2.300 2.300 0 1 1 0 4.500V20H4z', history: 'M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 2', note: 'M6 3h9l4 4v14H6zM14.500 3v4.500H19M9 12h7M9 16h7',
   search: 'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13M15.500 15.500 20.500 20.500', restart: 'M20 12a8 8 0 1 1-2.500-5.800L20 8.500M20 4v4.500h-4.500', power: 'M12 3v8M7 6.200a8 8 0 1 0 10 0', play: 'M7 4.500v15l12-7.500z', horn: 'M4 10v4h3.500L17 19V5L7.500 10zM20 9.500v5', save: 'M5 4h11l3 3v13H5zM8.500 4v5h6V4M8.500 20v-6h7v6',
-  swap: 'M4 8h14M14.5 4.5 18 8l-3.500 3.500M20 16H6M9.500 12.500 6 16l3.500 3.500', menu: 'M4 7h16M4 12h16M4 17h16', exit: 'M14 4h5v16h-5M4 12h10M10.500 8.500 14 12l-3.500 3.500', check: 'M5 12.500l4.500 4.500L19 7.500', clock: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 8v4.500l3 1.500'
+  swap: 'M4 8h14M14.5 4.5 18 8l-3.500 3.500M20 16H6M9.500 12.500 6 16l3.500 3.500', menu: 'M4 7h16M4 12h16M4 17h16', exit: 'M14 4h5v16h-5M4 12h10M10.500 8.500 14 12l-3.500 3.500', check: 'M5 12.500l4.500 4.500L19 7.500', key: 'M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8M11 12.200 19 4.500M15.500 8l2.500 2.500M18 5.500l2 2', clock: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 8v4.500l3 1.500'
 }
 const icon = name => svg('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: ICONS[name] }))
 const seg = (label, items, value, pick) => {
@@ -176,7 +176,7 @@ async function route() {
   document.querySelector('main').replaceWith(main)
   document.querySelector('.shell').classList.remove('open')
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + page[0] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
-  document.title = page[1] + ' - SLATT团队MC服务器远程控制面板'
+  document.title = page[1] + ' - ' + BRAND.name + BRAND.product
   scrollTo(0, 0)
   try {
     if (!now) await refreshStatus() // 各个页面都要先知道有哪些子服
@@ -296,7 +296,7 @@ async function showPending() {
 }
 
 async function announce() {
-  const text = h('textarea', { rows: 3, maxLength: 200, placeholder: '例如：跨年烟花十分钟后开始，请到广场集合' }), style = h('select', {}, h('option', { value: 'chat' }, '聊天栏'), h('option', { value: 'title' }, '屏幕中央大字'), h('option', { value: 'actionbar' }, '快捷栏上方'))
+  const text = h('textarea', { rows: 3, maxLength: 200, placeholder: '例如：烟花十分钟后开始，请到广场集合' }), style = h('select', {}, h('option', { value: 'chat' }, '聊天栏'), h('option', { value: 'title' }, '屏幕中央大字'), h('option', { value: 'actionbar' }, '快捷栏上方'))
   const to = checks('发送到哪些服务器')
   if (!await ask('给在线玩家发公告', h('div', { class: 'stack' }, h('label', {}, '内容', text), h('label', {}, '显示位置', style), to), '发送', () => text.value.trim() !== '' && to.valid())) return
   change('/api/announce', { text: text.value, style: style.value, servers: to.pick() }, '公告已发出')
@@ -365,9 +365,10 @@ function shell() {
   const nav = h('nav', { 'aria-label': '功能' }, PAGES.map(([id, name, , i, group]) => [group && h('h2', {}, group), h('a', { href: '#' + id }, icon(i), name)]))
   const box = h('div', { class: 'shell' },
     h('aside', { class: 'side' },
-      h('div', { class: 'brand' }, h('img', { src: 'logo.png', alt: '' }), h('div', {}, 'SLATT团队', h('small', {}, 'MC服务器远程控制面板'))),
+      BRAND.wordmark ? h('div', { class: 'brand word' }, h('img', { src: BRAND.wordmark, alt: BRAND.name }), h('small', {}, BRAND.product))
+        : h('div', { class: 'brand' }, h('img', { src: 'logo.png', alt: '' }), h('div', {}, BRAND.name, h('small', {}, BRAND.product))),
       nav,
-      h('div', { class: 'me' }, face(me), h('span', { title: me }, me), h('button', { class: 'square text', title: '退出登录', 'aria-label': '退出登录', onclick: async () => {
+      h('div', { class: 'me' }, face(me), h('span', { title: me }, me), !BRAND.site && h('button', { class: 'square text', title: '修改密码', 'aria-label': '修改密码', onclick: newPassword }, icon('key')), h('button', { class: 'square text', title: '退出登录', 'aria-label': '退出登录', onclick: async () => {
         await call('/api/logout', {}).catch(() => {})
         signedOut()
       } }, icon('exit')))),
@@ -387,11 +388,43 @@ function shell() {
   refreshStatus().catch(() => {}).then(route)
 }
 
-const ERRORS = {
-  not_staff: '只有站务可以登录。如果你是站务，请让超级管理员在网站的用户管理里确认站务标记。',
-  site_down: '暂时连不上 slatt.cn，无法确认身份，请稍后再试。',
-  login_failed: '登录没有完成，请重新登录。',
-  busy: '登录请求太多，请一分钟后再试。'
+/** 账号密码的输入框。浏览器和密码管理器靠 autocomplete 认出它们。 */
+const secret = (label, auto, note) => {
+  const input = h('input', { type: 'password', autocomplete: auto, required: true, maxLength: 128, minLength: auto === 'new-password' ? 8 : undefined })
+  return { input, label: h('label', {}, label, input, note && h('span', { class: 'small soft' }, note)) }
+}
+
+async function newPassword() {
+  const old = secret('现在的密码', 'current-password'), fresh = secret('新密码', 'new-password', '至少 8 位'), again = secret('再输一次新密码', 'new-password')
+  const bad = h('p', { class: 'small managed', role: 'alert', hidden: true }, '两次输入的新密码不一样')
+  if (!await ask('修改密码', h('div', { class: 'stack' }, h('p', { class: 'soft' }, '改完后所有设备都要重新登录。'), old.label, fresh.label, again.label, bad), '修改', () => (bad.hidden = fresh.input.value === again.input.value))) return
+  if (await change('/api/password', { old: old.input.value, password: fresh.input.value })) signedOut('密码已修改，请用新密码登录。', true)
+}
+
+/** 登录或第一次设置账号。设置码由部署器打开网页时带在 # 后面，这部分不会发给服务器。 */
+function passwordForm(setup) {
+  const code = h('input', { type: 'text', autocomplete: 'off', required: true, maxLength: 20, spellcheck: false, value: decodeURIComponent(location.hash.match(/^#setup=([\w-]+)$/)?.[1] ?? '') })
+  if (location.hash.startsWith('#setup=')) history.replaceState(null, '', '/')
+  const name = h('input', { type: 'text', autocomplete: 'username', required: true, maxLength: 20, autocapitalize: 'none', spellcheck: false })
+  const word = secret('密码', setup ? 'new-password' : 'current-password', setup && '至少 8 位'), again = secret('再输一次密码', 'new-password')
+  const bad = h('p', { class: 'notice bad', role: 'alert', hidden: true }), go = h('button', { class: 'main' }, setup ? '保存并登录' : '登录')
+  const fail = text => { bad.textContent = text; bad.hidden = false }
+  const form = h('form', { onsubmit: async e => {
+    e.preventDefault()
+    if (setup && word.input.value !== again.input.value) return fail('两次输入的密码不一样')
+    go.disabled = true
+    try {
+      await call('/api/login/' + (setup ? 'setup' : 'password'), { name: name.value, password: word.input.value, ...(setup && { code: code.value }) })
+      await enter()
+    } catch (e) {
+      fail(e.message)
+      if (!setup) { word.input.value = ''; word.input.focus() }
+    }
+    go.disabled = false
+  } }, setup && h('label', {}, '设置码', code, h('span', { class: 'small soft' }, '在服务器的 console\\data\\setup-code.txt 里')),
+  h('label', {}, '账号', name), word.label, setup && again.label, bad, go)
+  setTimeout(() => (setup && !code.value ? code : name).focus())
+  return form
 }
 
 /** 等距方块，三个面分别受光。登录页和总览的链路都用它。 */
@@ -413,21 +446,32 @@ function skyline() {
   return svg('svg', { viewBox: '60 40 600 640', preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true' }, ...out)
 }
 
-function signedOut(message) {
+async function enter() {
+  const r = await call('/api/me')
+  csrf = r.csrf
+  me = r.name
+  shell()
+}
+
+function signedOut(message, good) {
   csrf = ''
   now = null
   clearInterval(pulse)
   watchers.clear()
   stop()
   if ($('dialog').open) $('dialog').close()
-  document.title = 'SLATT团队MC服务器远程控制面板'
-  app.replaceChildren(h('main', { class: 'login' },
-    h('div', { class: 'form' },
-      h('img', { src: 'logo.png', alt: 'SLATT' }),
-      h('h1', {}, 'SLATT团队', h('br'), 'MC服务器远程控制面板'),
-      h('p', { class: 'soft' }, '仅限站务。登录在 slatt.cn 上完成，这里不会要你的密码。'),
-      message && h('p', { class: 'notice bad', role: 'alert' }, message),
-      h('button', { class: 'main', onclick: () => location.assign('/login') }, '使用 SLATT 账号登录')),
+  document.title = BRAND.name + BRAND.product
+  const box = h('div', { class: 'form' },
+    BRAND.wordmark ? h('img', { class: 'word', src: BRAND.wordmark, alt: BRAND.name }) : h('img', { src: 'logo.png', alt: '' }),
+    BRAND.wordmark ? h('h1', { class: 'word' }, BRAND.product) : h('h1', {}, BRAND.name, h('br'), BRAND.product),
+    BRAND.site && h('p', { class: 'soft' }, BRAND.site.note),
+    message && h('p', { class: good ? 'notice' : 'notice bad', role: 'alert' }, message),
+    BRAND.site && h('button', { class: 'main', onclick: () => location.assign('/login') }, BRAND.site.button))
+  if (!BRAND.site) call('/api/login').then(r => {
+    if (r.setup) box.append(h('p', { class: 'soft' }, '第一次使用，先设置管理员的账号和密码。'))
+    box.append(passwordForm(r.setup))
+  }, e => box.append(h('p', { class: 'notice bad', role: 'alert' }, e.message), h('button', { class: 'main', onclick: () => location.reload() }, '重试')))
+  app.replaceChildren(h('main', { class: 'login' }, box,
     h('div', { class: 'art' }, skyline())))
 }
 
@@ -1248,14 +1292,11 @@ addEventListener('hashchange', async e => {
 })
 
 ;(async () => {
-  const error = new URLSearchParams(location.search).get('error')
+  const error = new URLSearchParams(location.search).get('error'), errors = BRAND.site?.errors
   if (error) history.replaceState(null, '', '/')
   try {
-    const r = await call('/api/me')
-    csrf = r.csrf
-    me = r.name
-    shell()
+    await enter()
   } catch (e) {
-    signedOut(error ? ERRORS[error] || ERRORS.login_failed : e.status === 401 ? '' : e.message)
+    signedOut(error && errors ? errors[error] || errors.login_failed : e.status === 401 ? '' : e.message)
   }
 })()

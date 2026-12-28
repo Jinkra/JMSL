@@ -1,4 +1,4 @@
-﻿SLATT团队服务器部署器
+﻿JMSL 服务器部署器
 
 一、准备子服
   在 servers 里给每个子服建一个文件夹，里面放服务端核心（Paper、Purpur、Leaf 等，1.13 以上）。

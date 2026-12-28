@@ -1,8 +1,8 @@
 ﻿# 自动优化：按 CPU 单核速度、内存和实际压力，决定每个子服的内存、视距和进程优先级。由 core.ps1 加载。
 # 哪些子服由部署器自动管，记在 deploy\tuning.json。一键部署的新子服默认自动；以前就有的保持原样，直到用户点“改为自动”。
 
-if (-not ('Slatt.Bench' -as [type])) {
-    Add-Type -Namespace Slatt -Name Bench -MemberDefinition @'
+if (-not ('Jmsl.Bench' -as [type])) {
+    Add-Type -Namespace Jmsl -Name Bench -MemberDefinition @'
 // 单核速度：整数运算加随机读 8 MB 内存，和游戏主线程的负载类似。返回每秒多少百万步，取几次里最好的
 public static double Run() {
     int[] t = new int[1 << 21]; for (int i = 0; i < t.Length; i++) t[i] = i * 1103515245 + 12345;
@@ -35,14 +35,14 @@ $Strong = 140; $Medium = 85
 # 换了 CPU（搬到别的机器）会重新测
 function Get-Machine {
     $t = Edit-Tuning; $name = Get-CpuName
-    if (-not $t.Cpu -or $t.CpuName -ne $name) { $speed = [Slatt.Bench]::Run(); $t = Edit-Tuning { param($t) $t.Cpu = [Math]::Round($speed, 2); $t.CpuName = $name } }
+    if (-not $t.Cpu -or $t.CpuName -ne $name) { $speed = [Jmsl.Bench]::Run(); $t = Edit-Tuning { param($t) $t.Cpu = [Math]::Round($speed, 2); $t.CpuName = $name } }
     [pscustomobject]@{ Name = $name; Speed = $t.Cpu; Cores = [Environment]::ProcessorCount; Grade = $(if ($t.Cpu -ge $Strong) { 3 } elseif ($t.Cpu -ge $Medium) { 2 } else { 1 }) }
 }
 
-# 插件 JinkraTune 的文件夹。以前装的旧版叫 SlattTune，没换掉之前接着用
+# 插件 JinkraTune 的文件夹
 function Get-TuneDir([string]$dir) {
     $p = Join-Path $dir 'plugins'
-    Join-Path $p $(if ((Test-Path -LiteralPath "$p\SlattTune.jar") -and -not (Test-Path -LiteralPath "$p\JinkraTune.jar")) { 'SlattTune' } else { 'JinkraTune' })
+    Join-Path $p 'JinkraTune'
 }
 # 它每 10 秒写一次的运行情况，太旧的不算
 function Get-Tune([string]$dir) {

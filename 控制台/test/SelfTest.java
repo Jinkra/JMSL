@@ -1,10 +1,8 @@
-package cn.slatt.console;
+package jinkra.console;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.sun.net.httpserver.HttpServer;
-import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -23,17 +21,14 @@ import javax.net.ssl.SSLEngine;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509ExtendedTrustManager;
 
-/** 面板测试。网站用假的，子服用 testserver 里真实运行的 Leaf。用法见 test.ps1。 */
+/** 面板测试。登录部分在 LoginTest，子服用 testserver 里真实运行的 Leaf。用法见 test.ps1。 */
 public final class SelfTest {
     private static final String STEVE = "11111111-1111-3111-8111-111111111111", GHOST = "99999999-9999-3999-8999-999999999999";
     private static final AtomicInteger passed = new AtomicInteger(), failed = new AtomicInteger();
-    /** 假网站的状态：staff、revoked、down、not_staff、lying（返回 200 但不是站务）。 */
-    private static volatile String site = "staff";
-    private static volatile String challenge = "", redirect = "", code = "";
-    private static String ORIGIN;
-    private static HttpClient http;
+    static String ORIGIN;
+    static HttpClient http;
 
-    private record Reply(int status, String text, HttpResponse<String> raw) {
+    record Reply(int status, String text, HttpResponse<String> raw) {
         JsonObject json() {
             return JsonParser.parseString(text).getAsJsonObject();
         }
@@ -43,10 +38,7 @@ public final class SelfTest {
         }
     }
 
-    /** 假网站最近收到的资源状态。 */
-    private static volatile JsonObject report;
-
-    private static final class User {
+    static final class User {
         String session, csrf;
     }
 
@@ -62,10 +54,9 @@ public final class SelfTest {
         boolean restart = args[1].equals("restart");
         int port = features ? 18768 : restart ? 18767 : 18769;
         ORIGIN = "https://localhost:" + port;
-        HttpServer fake = fakeSite();
         String db = "jdbc:sqlite:" + root.resolve("servers/lobby/plugins/LuckPerms/luckperms-sqlite.db") + "?busy_timeout=4000";
         if (features) seed(db);
-        Config config = new Config(home, "127.0.0.1", port, List.of(ORIGIN), "http://127.0.0.1:" + fake.getAddress().getPort(), "", db, "", features);
+        Config config = new Config(home, "127.0.0.1", port, List.of(ORIGIN), "", db, "", LoginTest.prepare(home, features));
         SSLContext trust = SSLContext.getInstance("TLS");
         trust.init(null, new TrustManager[] {new TrustAll()}, null);
         http = HttpClient.newBuilder().sslContext(trust).build();
@@ -73,8 +64,9 @@ public final class SelfTest {
         byte[] savedProps = Files.readAllBytes(props), savedToml = Files.readAllBytes(toml);
         try {
             if (features) try (Web w = new Web(config, Main.tls(home.resolve("data"), config.origins()), Sessions.Limits.NORMAL)) {
-                w.report(Main.keys(home.resolve("data")));
+                w.started(Main.keys(home.resolve("data")));
                 User u = signIn();
+                LoginTest.features(u);
                 operations(u, root, props);
                 logout(u);
             }
@@ -91,9 +83,11 @@ public final class SelfTest {
                 entrances();
                 try (Web w = new Web(config, Main.tls(home.resolve("data"), config.origins()), Sessions.Limits.NORMAL)) {
                     login();
+                    LoginTest.login();
                     gate(signIn());
                 }
                 try (Web w = new Web(config, Main.tls(home.resolve("data"), config.origins()), new Sessions.Limits(4000, 9000, 600, 2500))) {
+                    LoginTest.expiry();
                     expiry();
                 }
             }
@@ -110,7 +104,7 @@ public final class SelfTest {
     // ---------- 自动识别目录 ----------
 
     private static void layouts() throws Exception {
-        Path root = Files.createTempDirectory("slatt-layout");
+        Path root = Files.createTempDirectory("jmsl-layout");
         try {
             Layout l = new Layout(root, "");
             check("空目录：没有子服也没有代理", l.servers().isEmpty() && l.proxy() == null && l.missing().isEmpty() && l.database() == null);
@@ -163,7 +157,7 @@ public final class SelfTest {
     // ---------- 定时开放 ----------
 
     private static void schedules() throws Exception {
-        Path root = Files.createTempDirectory("slatt-schedule"), file = root.resolve("deploy/schedule.json");
+        Path root = Files.createTempDirectory("jmsl-schedule"), file = root.resolve("deploy/schedule.json");
         try {
             game(root.resolve("servers/lobby"), "server-port=25570");
             game(root.resolve("servers/creative"), "server-port=25571");
@@ -220,7 +214,7 @@ public final class SelfTest {
             check("都没有运行", door("localhost:" + closed, closed, closed).equals("down,down"));
             check("没装基岩版就不显示", Entrance.check("", up, 0).keySet().equals(java.util.Set.of("java")));
         }
-        Path root = Files.createTempDirectory("slatt-door"), geyser = root.resolve("plugins/Geyser-Velocity");
+        Path root = Files.createTempDirectory("jmsl-door"), geyser = root.resolve("plugins/Geyser-Velocity");
         try {
             Files.createDirectories(root.resolve("deploy"));
             Files.writeString(root.resolve("velocity.toml"), "bind = \"0.0.0.0:25565\"");
@@ -263,58 +257,20 @@ public final class SelfTest {
     private static void login() throws Exception {
         for (String p : List.of("/api/me", "/api/status", "/api/ops", "/api/groups", "/api/users", "/api/settings", "/api/worlds", "/api/gamerules?world=minecraft:overworld", "/api/log", "/api/consoles", "/api/log?server=proxy", "/api/users/resolve?names=a", "/api/whitelist", "/api/groups/batch", "/api/audit", "/api/bans", "/api/backups", "/api/plugins"))
             check("未登录不能读 " + p, get(p, null).status == 401);
-        for (String p : List.of("/api/ops/add", "/api/schedule", "/api/schedule/extend", "/api/groups/add", "/api/groups/batch", "/api/whitelist/power", "/api/whitelist/add", "/api/whitelist/remove", "/api/settings", "/api/gamerules", "/api/command", "/api/power", "/api/logout", "/api/players/kick", "/api/bans/add", "/api/bans/remove", "/api/announce", "/api/proxy/reload"))
+        for (String p : List.of("/api/ops/add", "/api/schedule", "/api/schedule/extend", "/api/groups/add", "/api/groups/batch", "/api/whitelist/power", "/api/whitelist/add", "/api/whitelist/remove", "/api/settings", "/api/gamerules", "/api/command", "/api/power", "/api/password", "/api/logout", "/api/players/kick", "/api/bans/add", "/api/bans/remove", "/api/announce", "/api/proxy/reload"))
             check("未登录不能写 " + p, post(p, "{}", null).status == 401);
-        check("资源状态默认不发给网站", report == null);
         check("静态页面可打开", get("/", null).status == 200);
-        check("不能取程序包里的其他文件", get("/../cn/slatt/console/Main.class", null).status == 404 && get("/%2e%2e/config.properties", null).status == 404);
+        check("不能取程序包里的其他文件", get("/../jinkra/console/Main.class", null).status == 404 && get("/%2e%2e/config.properties", null).status == 404);
         check("安全响应头齐全", get("/", null).raw.headers().firstValue("content-security-policy").orElse("").contains("frame-ancestors 'none'"));
-
-        String[] a = begin();
-        check("state 不对时拒绝", callback(a[0], "x".repeat(43)).raw.headers().firstValue("location").orElse("").equals("/?error=login_failed"));
-        check("登录请求只能用一次", !signedIn(callback(a[0], a[1])));
-        a = begin();
-        check("没有登录 cookie 时拒绝（登录 CSRF）", !signedIn(callback("", a[1])));
-        for (String s : List.of("not_staff", "lying", "down", "garbage")) {
-            site = s;
-            a = begin();
-            check("网站返回 " + s + " 时不放行", !signedIn(callback(a[0], a[1])));
-        }
-        site = "staff";
-        String cookie = begin(true).firstValue("set-cookie").orElse("");
-        check("登录 cookie 属性", cookie.contains("HttpOnly") && cookie.contains("Secure") && cookie.contains("SameSite=Lax"));
     }
 
-    private static String[] begin() throws Exception {
-        var h = begin(true);
-        String cookie = h.firstValue("set-cookie").orElseThrow().split(";")[0], to = h.firstValue("location").orElseThrow();
-        challenge = param(to, "code_challenge");
-        redirect = java.net.URLDecoder.decode(param(to, "redirect_uri"), StandardCharsets.UTF_8);
-        code = Sessions.random();
-        return new String[] {cookie, param(to, "state")};
-    }
-
-    private static java.net.http.HttpHeaders begin(boolean ignored) throws Exception {
-        return get("/login", null).raw.headers();
-    }
-
-    private static Reply callback(String cookie, String state) throws Exception {
-        return send(HttpRequest.newBuilder(URI.create(ORIGIN + "/callback?code=" + code + "&state=" + state)).header("Cookie", cookie.isEmpty() ? "x=1" : cookie));
-    }
-
-    private static boolean signedIn(Reply r) {
-        return r.raw.headers().allValues("set-cookie").stream().anyMatch(c -> c.startsWith("__Host-slatt-session=") && !c.startsWith("__Host-slatt-session=;"));
-    }
-
-    private static User signIn() throws Exception {
-        String[] a = begin();
-        Reply r = callback(a[0], a[1]);
-        String cookie = r.raw.headers().allValues("set-cookie").stream().filter(c -> c.startsWith("__Host-slatt-session=")).findFirst().orElse("");
-        check("站务可以登录，会话 cookie 属性正确", cookie.contains("HttpOnly") && cookie.contains("Secure") && cookie.contains("SameSite=Strict"));
+    static User signIn() throws Exception {
+        String cookie = LoginTest.signIn().raw.headers().allValues("set-cookie").stream().filter(c -> c.startsWith("__Host-jmsl-session=")).findFirst().orElse("");
+        check("可以登录，会话 cookie 属性正确", cookie.contains("HttpOnly") && cookie.contains("Secure") && cookie.contains("SameSite=Strict"));
         User u = new User();
         u.session = cookie.split(";")[0];
         Reply me = get("/api/me", u);
-        check("登录后显示身份", me.status == 200 && me.json().get("name").getAsString().equals("测试站务"));
+        check("登录后显示身份", me.status == 200 && me.json().get("name").getAsString().equals(LoginTest.NAME));
         u.csrf = me.json().get("csrf").getAsString();
         return u;
     }
@@ -347,15 +303,6 @@ public final class SelfTest {
     // ---------- 功能 ----------
 
     private static void operations(User u, Path root, Path props) throws Exception {
-        for (int i = 0; i < 80 && report == null; i++) Thread.sleep(100);
-        JsonObject sent = JsonParser.parseString(report.get("data").getAsString()).getAsJsonObject();
-        check("资源状态会发给网站，只有七个数字", sent.keySet().equals(java.util.Set.of("at", "cpu", "memoryUsedGb", "memoryTotalGb", "uploadMbps", "tps", "mspt")));
-        java.security.cert.Certificate cert = java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(
-            new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(report.get("certificate").getAsString())));
-        java.security.Signature sign = java.security.Signature.getInstance("SHA256withECDSA");
-        sign.initVerify(cert);
-        sign.update((Reporter.PREFIX + report.get("data").getAsString()).getBytes(StandardCharsets.UTF_8));
-        check("资源状态的签名能用面板证书验证", sign.verify(java.util.Base64.getDecoder().decode(report.get("signature").getAsString())));
         get("/api/status", u);
         Thread.sleep(6000);
         Reply st = get("/api/status", u);
@@ -465,7 +412,7 @@ public final class SelfTest {
         check("未知操作被拒", post("/api/power", "{\"action\":\"format\",\"confirm\":true}", u).status == 400);
 
         String audit = get("/api/audit", u).text;
-        check("操作记录有人、有内容、有失败项", audit.contains("测试站务") && audit.contains("random_tick_speed：3 → 7") && audit.contains("\"ok\":false"));
+        check("操作记录有人、有内容、有失败项", audit.contains(LoginTest.NAME) && audit.contains("random_tick_speed：3 → 7") && audit.contains("\"ok\":false"));
         check("操作记录不含命令里的密码", audit.contains("authme register ***") && !audit.contains("hunter2"));
         int busy = 0;
         for (int i = 0; i < 60; i++) if (post("/api/command", "{\"command\":\"minecraft:list\"}", u).status == 429) busy++;
@@ -598,21 +545,6 @@ public final class SelfTest {
 
     private static void expiry() throws Exception {
         User u = signIn();
-        site = "revoked";
-        Thread.sleep(1200);
-        check("撤销站务后会话失效", get("/api/me", u).status == 401);
-        site = "staff";
-        u = signIn();
-        site = "down";
-        Thread.sleep(1200);
-        check("网站连不上：还能看", get("/api/me", u).status == 200);
-        check("网站连不上：不能改", post("/api/command", "{\"command\":\"minecraft:list\"}", u).status == 503);
-        Thread.sleep(2000);
-        check("网站一直连不上：退出登录", get("/api/me", u).status == 401);
-        String[] a = begin();
-        check("网站连不上：不能新登录", !signedIn(callback(a[0], a[1])));
-        site = "staff";
-        u = signIn();
         Thread.sleep(3000);
         check("一直在操作不会过期", post("/api/alive", "{}", u).status == 200);
         Thread.sleep(2500);
@@ -628,44 +560,6 @@ public final class SelfTest {
     }
 
     // ---------- 工具 ----------
-
-    private static HttpServer fakeSite() throws Exception {
-        HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        s.createContext("/", x -> {
-            try (x) {
-                JsonObject in = JsonParser.parseString(new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
-                if (x.getRequestURI().getPath().endsWith("/report")) {
-                    report = in;
-                    byte[] ok = "{\"watching\":false}".getBytes(StandardCharsets.UTF_8);
-                    x.sendResponseHeaders(200, ok.length);
-                    x.getResponseBody().write(ok);
-                    return;
-                }
-                boolean token = x.getRequestURI().getPath().endsWith("/token");
-                int status = 200;
-                String user = "{\"id\":\"u1\",\"username\":\"测试站务\",\"is_site_staff\":" + !site.equals("lying") + "}", body;
-                boolean proof = !token || in.get("code").getAsString().equals(code) && in.get("redirect_uri").getAsString().equals(redirect)
-                    && Sso.challenge(in.get("code_verifier").getAsString()).equals(challenge);
-                if (site.equals("down")) {
-                    status = 502;
-                    body = "<html>bad gateway</html>";
-                } else if (site.equals("garbage")) body = "[]";
-                else if (!proof) {
-                    status = 400;
-                    body = "{\"success\":false}";
-                } else if (site.equals("not_staff")) {
-                    status = 403;
-                    body = "{\"success\":false,\"reason\":\"not_staff\"}";
-                } else body = token ? "{\"success\":true,\"grant\":\"g\",\"user\":" + user + "}"
-                    : site.equals("revoked") ? "{\"success\":true,\"valid\":false,\"reason\":\"not_staff\"}" : "{\"success\":true,\"valid\":true,\"user\":" + user + "}";
-                byte[] b = body.getBytes(StandardCharsets.UTF_8);
-                x.sendResponseHeaders(status, b.length);
-                x.getResponseBody().write(b);
-            }
-        });
-        s.start();
-        return s;
-    }
 
     private static void seed(String db) throws Exception {
         try (Connection c = DriverManager.getConnection(db); var s = c.createStatement()) {
@@ -811,18 +705,18 @@ public final class SelfTest {
         return get("/api/gamerules?world=" + world, u).json().getAsJsonObject("rules").get(rule).getAsString();
     }
 
-    private static String param(String url, String name) {
+    static String param(String url, String name) {
         for (String p : URI.create(url).getRawQuery().split("&")) if (p.startsWith(name + "=")) return p.substring(name.length() + 1);
         return "";
     }
 
-    private static Reply get(String path, User u) throws Exception {
+    static Reply get(String path, User u) throws Exception {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(ORIGIN + path));
         if (u != null) b.header("Cookie", u.session);
         return send(b);
     }
 
-    private static Reply post(String path, String body, User u) throws Exception {
+    static Reply post(String path, String body, User u) throws Exception {
         return send(write(path, body, u));
     }
 
@@ -833,14 +727,14 @@ public final class SelfTest {
         return b;
     }
 
-    private static Reply send(HttpRequest.Builder b, String... without) throws Exception {
+    static Reply send(HttpRequest.Builder b, String... without) throws Exception {
         HttpRequest r = b.build();
         if (without.length > 0) r = HttpRequest.newBuilder(r, (k, v) -> !k.equalsIgnoreCase(without[0])).build();
         HttpResponse<String> x = http.send(r, HttpResponse.BodyHandlers.ofString());
         return new Reply(x.statusCode(), x.body(), x);
     }
 
-    private static void check(String name, boolean ok) {
+    static void check(String name, boolean ok) {
         (ok ? passed : failed).incrementAndGet();
         System.out.println((ok ? "  通过  " : "  失败  ") + name);
     }

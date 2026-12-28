@@ -42,7 +42,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。把几个子服的文件�
 2. 在 `servers` 里给每个子服建一个文件夹，放入服务端核心。大厅的文件夹叫 `lobby`，其他名字随意。
 
    ```text
-   SLATT团队服务器部署器/
+   JMSL/
    ├─ start-all.bat                ← 双击这个
    ├─ deploy/
    ├─ console/
@@ -195,8 +195,16 @@ flowchart LR
 
 ![控制面板总览](images/panel-status.png)
 
-> [!WARNING]
-> 面板目前只接 slatt.cn 的登录，**只有该站的站务账号能进**。用在别处要改 [`Sso.java`](控制台/src/cn/slatt/console/Sso.java) 换成自己的登录。部署器本身不需要登录，不用面板也能完整使用。
+第一次打开时设置自己的账号和密码：
+
+1. 在部署器的总览里点“控制面板”。证书是自动生成的，浏览器提示不安全时选“继续访问”。
+2. 填账号和密码。设置码会自动填好；没有自动填的话，它在服务器的 `console/data/setup-code.txt` 里。
+
+![登录页](images/panel-login.png)
+
+> [!TIP]
+> 忘记密码时，在服务器上删掉 `console/data/account.json`，刷新页面就能重新设置。修改密码在面板左下角的钥匙图标。
+
 
 除了控制台，每一页都把所有子服放在一起，不用来回切换。
 
@@ -230,9 +238,10 @@ flowchart LR
 <summary><b>安全设计</b></summary>
 
 - **默认不对外**：只监听 `127.0.0.1:8768`，全程 HTTPS。要从外面访问需要自己改设置。
-- **不接触密码**：登录用一次性授权码加 PKCE，面板拿不到网站密码。
-- **持续核对身份**：约每分钟复查一次站务身份，撤销后很快失效。30 分钟没操作或登录满 8 小时要重新登录。
-- **连不上网站时只读**：无法确认身份就不执行任何操作，10 分钟后退出登录。
+- **第一次设置要设置码**：它只写在服务器的文件里，外人先打开网页也抢不走账号。
+- **不存密码原文**：只保存加盐的 PBKDF2-SHA256 结果（60 万轮）。
+- **防止猜密码**：连续输错 5 次要等 30 秒，再错等得更久，最长 5 分钟。
+- **自动退出**：30 分钟没操作或登录满 8 小时要重新登录。改密码后所有设备都要重新登录。
 - **防跨站和重绑定**：只接受设置里列出的访问地址，校验请求来源，限制请求频率。
 - **密钥不外露**：端口、RCON、数据库密码和转发密钥不显示，也不能在面板里改。
 - **危险操作先确认**：关服、重启、给 OP 等操作要再确认一次；有人在线时先倒计时 10 秒。
@@ -258,6 +267,7 @@ flowchart LR
 | `deploy/backups/` | “停服并导出数据库”导出的文件 |
 | `deploy/launcher.log` | 部署器的操作记录 |
 | `console/config.properties` | 面板设置 |
+| `console/data/account.json` | 面板的账号，密码是加密过的 |
 | `console/backups/` | 面板自动保存的配置备份 |
 
 > [!CAUTION]
@@ -345,9 +355,9 @@ flowchart LR
 
 | 放到 | 从哪里来 |
 | --- | --- |
-| `slatt/servers/lobby/libraries/` | 启动过一次的 Leaf 或 Paper 1.21.11 生成的 `libraries` 文件夹 |
-| `slatt/servers/lobby/libraries/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar` | [Maven Central](https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.5/)，服务端核心不自带 |
-| `slatt/velocity-4.4.1-1.jar` | [Velocity](https://papermc.io/downloads/velocity) 4.4.1 |
+| `server/servers/lobby/libraries/` | 启动过一次的 Leaf 或 Paper 1.21.11 生成的 `libraries` 文件夹 |
+| `server/servers/lobby/libraries/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar` | [Maven Central](https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.5/)，服务端核心不自带 |
+| `server/velocity-4.4.1-1.jar` | [Velocity](https://papermc.io/downloads/velocity) 4.4.1 |
 
 然后依次运行：
 
@@ -356,9 +366,19 @@ powershell -ExecutionPolicy Bypass -File 控制台\build.ps1
 powershell -ExecutionPolicy Bypass -File 部署器\build.ps1
 ```
 
-成品在 `部署器\dist\SLATT团队服务器部署器`，整个文件夹复制到服务器就能用。
+成品在 `部署器\dist\JMSL`，整个文件夹复制到服务器就能用。
 
 **只想看界面**：双击 `部署器/` 里的三个“部署器预览”，或运行 `python3 控制台/preview/build.py` 生成面板的预览页。全部是示例数据，不会碰到任何服务器。
+
+### 改成自己的版本
+
+名字、标志和登录方式都集中在几个文件里，其他代码不用动。把要换的文件按同样的路径放进一个文件夹，编译时加 `-Overlay 文件夹` 就会盖上去。
+
+| 文件 | 内容 |
+| --- | --- |
+| `部署器/brand.ps1`、`logo.png` | 窗口的名字、标志、更新地址 |
+| `控制台/resources/web/brand.js`、`logo.png` | 网页的名字、标志 |
+| `控制台/resources/brand.properties` | 用哪个登录方式。要接自己的网站就写一个新的 [`Login`](控制台/src/jinkra/console/Login.java) |
 
 ### 目录
 
@@ -374,4 +394,4 @@ powershell -ExecutionPolicy Bypass -File 部署器\build.ps1
 
 遇到问题请提 [Issue](https://github.com/Jinkra/JMSL/issues)，附上 Windows 版本、核心和版本，以及 `deploy/launcher.log` 里相关的几行。发之前先删掉密码、密钥和玩家的 IP。
 
-<p align="center">© Made by <a href="https://jinkra.slatt.cn">Jinkra</a></p>
+<p align="center">© Made by <a href="https://github.com/Jinkra">Jinkra</a></p>

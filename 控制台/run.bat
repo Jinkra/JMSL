@@ -1,5 +1,5 @@
 @echo off
-title SLATT团队MC服务器远程控制面板
+title JMSL 远程控制面板
 cd /d "%~dp0"
 call "%~dp0..\deploy\find-java.bat" || (pause & exit /b 1)
 

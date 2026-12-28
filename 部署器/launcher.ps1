@@ -1,4 +1,4 @@
-﻿# SLATT团队服务器部署器。由 start-all.bat 调用：打开窗口，自动启动还没运行的服务。
+﻿# JMSL 服务器部署器。由 start-all.bat 调用：打开窗口，自动启动还没运行的服务。
 #   -Root  开服包目录，默认是本文件所在 deploy 的上一级
 #   -Demo  演示模式：全部用假数据，不碰任何服务器。-Scene multi 是多个子服，new 是还没部署的新项目
 #   -Test  测试用：不显示窗口，改为执行这个脚本
@@ -6,7 +6,7 @@
 param([string]$Root, [switch]$Demo, [string]$Scene, [string]$Test, [switch]$Updated)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Microsoft.VisualBasic
-Add-Type -Namespace Slatt -Name Native -MemberDefinition @'
+Add-Type -Namespace Jmsl -Name Native -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
@@ -14,14 +14,14 @@ Add-Type -Namespace Slatt -Name Native -MemberDefinition @'
 static long lastIdle, lastAll;
 public static double Cpu() { long i, k, u; GetSystemTimes(out i, out k, out u); long all = k + u, da = all - lastAll, di = i - lastIdle; bool first = lastAll == 0; lastAll = all; lastIdle = i; return first || da <= 0 ? 0 : 1.0 - (double)di / da; }
 '@
-$Source = $PSScriptRoot; $Console = [Slatt.Native]::GetConsoleWindow()
+$Source = $PSScriptRoot; . (Join-Path $Source 'brand.ps1'); $Console = [Jmsl.Native]::GetConsoleWindow()
 if (-not $Root) { $Root = Split-Path -Parent $Source }
 if ($Demo) { . (Join-Path $Source 'demo-files.ps1'); $Root = New-DemoRoot $Scene }
 $Root = (Resolve-Path $Root).ProviderPath
 $Here = Join-Path $Root 'deploy'
 trap {
     # 出错时把黑色窗口放出来，不然什么都看不到
-    [void][Slatt.Native]::ShowWindow($Console, 5)
+    [void][Jmsl.Native]::ShowWindow($Console, 5)
     Write-Host "部署器出错：$_" -ForegroundColor Red; Write-Host $_.ScriptStackTrace
     if (-not $Test) { Read-Host '按回车键退出' | Out-Null }
     exit 1
@@ -29,12 +29,12 @@ trap {
 
 # ---------- 防重复启动：同一个开服包只允许一个部署器。锁随进程存在，异常退出也会释放 ----------
 if (-not $Demo -and -not $Test) {
-    $name = 'Global\SLATT-Launcher-' + [BitConverter]::ToString([Security.Cryptography.MD5]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Root.ToLower()))).Replace('-', '').Substring(0, 16)
+    $name = 'Global\JMSL-Launcher-' + [BitConverter]::ToString([Security.Cryptography.MD5]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Root.ToLower()))).Replace('-', '').Substring(0, 16)
     $Lock = New-Object Threading.Mutex($false, $name)
     $mine = try { $Lock.WaitOne($(if ($Updated) { 20000 } else { 0 })) } catch [Threading.AbandonedMutexException] { $true }
-    if (-not $mine) { [void][Windows.MessageBox]::Show('部署器已经打开了，请切换到那个窗口。', 'SLATT团队服务器部署器'); exit 0 }
+    if (-not $mine) { [void][Windows.MessageBox]::Show('部署器已经打开了，请切换到那个窗口。', $Brand.Title); exit 0 }
 }
-if (-not $Test) { [void][Slatt.Native]::SetProcessDPIAware(); [void][Slatt.Native]::ShowWindow($Console, 0) }
+if (-not $Test) { [void][Jmsl.Native]::SetProcessDPIAware(); [void][Jmsl.Native]::ShowWindow($Console, 0) }
 
 # ---------- 后台线程 ----------
 $Sync = [hashtable]::Synchronized(@{
@@ -48,7 +48,7 @@ $Threads = foreach ($entry in 'Start-Monitor', 'Start-Worker', 'Start-Updater', 
     $ps = [PowerShell]::Create()
     [void]$ps.AddScript({ param($Sync, $Root, $Here, $Source, $Extra, $Entry)
         try { . (Join-Path $Source 'core.ps1'); if ($Extra) { . $Extra }; & $Entry } catch { $Sync.MonitorError = "$_ $($_.ScriptStackTrace)" } })
-    foreach ($a in $Sync, $Root, $Here, $Source, $(if ($Demo) { Join-Path $Source 'demo.ps1' } else { $env:SLATT_LAUNCHER_EXTRA }), $entry) { [void]$ps.AddArgument($a) }
+    foreach ($a in $Sync, $Root, $Here, $Source, $(if ($Demo) { Join-Path $Source 'demo.ps1' } else { $env:JMSL_LAUNCHER_EXTRA }), $entry) { [void]$ps.AddArgument($a) }
     [void]$ps.BeginInvoke(); $ps
 }
 
@@ -58,7 +58,8 @@ $ui = @{}
 foreach ($m in [regex]::Matches([IO.File]::ReadAllText((Join-Path $Source 'window.xaml')), 'x:Name="([A-Z]\w+)"')) { $n = $m.Groups[1].Value; if ($n.Length -gt 1 -and $Window.FindName($n)) { $ui[$n] = $Window.FindName($n) } }
 $logo = New-Object Windows.Media.Imaging.BitmapImage
 $logo.BeginInit(); $logo.CacheOption = 'OnLoad'; $logo.UriSource = New-Object Uri (Join-Path $Source 'logo.png'); $logo.EndInit()
-$ui.Logo.Source = $logo; $Window.Icon = $logo
+$ui.Logo.Source = $logo; $Window.Icon = $logo; $Window.Title = $Brand.Title; $ui.BrandName.Text = $Brand.Name; $ui.Author.ToolTip = $Brand.Author -replace '^https://'
+if ($Brand.Wordmark) { foreach ($k in 'Line', 'Fill', 'Gold') { $ui["Word$k"].Data = [Windows.Media.Geometry]::Parse($Brand.Wordmark[$k]) }; $ui.LogoRow.Visibility = 'Collapsed'; $ui.Wordmark.Visibility = 'Visible' }
 
 # 界面只用里面的时间函数和版本号
 . (Join-Path $Source 'schedule.ps1'); . (Join-Path $Source 'update.ps1')
@@ -75,7 +76,7 @@ function Show-Dialog([string]$title, [string]$text, [string]$yes, [scriptblock]$
     Set-Show $ui.DialogLink $false; Set-Show $ui.Dialog $true; [void]$ui.DialogNo.Focus()
 }
 function Open-Page([string]$url) { if ($Demo -and $Test) { $script:Opened = $url } else { try { Start-Process $url } catch { Show-Toast "打不开浏览器，请手动访问 $url" $true } } }
-$ui.Author.Add_Click({ Open-Page 'https://jinkra.slatt.cn' }); $ui.DialogUrl.Add_Click({ Open-Page $ui.DialogUrl.Tag })
+$ui.Author.Add_Click({ Open-Page $Brand.Author }); $ui.DialogUrl.Add_Click({ Open-Page $ui.DialogUrl.Tag })
 function Set-DialogLink([string]$text, [string]$url) { $ui.DialogUrl.Inlines.Clear(); [void]$ui.DialogUrl.Inlines.Add($text); $ui.DialogUrl.Tag = $url; Set-Show $ui.DialogLink $true }
 $ui.DialogNo.Add_Click({ Set-Show $ui.Dialog $false })
 $ui.DialogYes.Add_Click({ Set-Show $ui.Dialog $false; $t = $ui.DialogYes.Tag; & $t.Then $t.Data })
@@ -344,7 +345,9 @@ function Update-Doors {
     }
 }
 $PanelUrl = & { $f = Join-Path $Root 'console\config.properties'; if (Test-Path $f) { foreach ($l in [IO.File]::ReadAllLines($f)) { if ($l -match '^\s*origins\s*=\s*(.+?)\s*$') { return $Matches[1].Split(',')[-1].Trim() } } } }
-$ui.OpenPanel.Add_Click({ if ($Demo) { Show-Toast '演示模式：这里会打开控制面板' $false } elseif ($PanelUrl -match '^https?://') { Start-Process $PanelUrl } })
+# 面板还没设置账号时，把设置码带在 # 后面，省得手动去找。# 后面的内容浏览器不会发出去
+function Get-SetupMark { $f = Join-Path $Root 'console\data\setup-code.txt'; if (Test-Path -LiteralPath $f) { $c = [IO.File]::ReadAllText($f).Trim(); if ($c -match '^\w{6,20}$') { return "/#setup=$c" } }; '' }
+$ui.OpenPanel.Add_Click({ if ($Demo) { Show-Toast '演示模式：这里会打开控制面板' $false } elseif ($PanelUrl -match '^https?://') { Start-Process "$PanelUrl$(Get-SetupMark)" } })
 $ui.StartAll.Add_Click({ Add-Job @{ Kind = 'start-all' } })
 $ui.Deploy.Add_Click({
     $snap = $Sync.Snapshot; $first = -not ($snap.Services | Where-Object Kind -eq 'proxy')

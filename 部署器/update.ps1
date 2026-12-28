@@ -2,16 +2,17 @@
 # 只换部署器和控制面板的程序，不碰子服、代理和任何设置。换之前留一份在 deploy\上一版，中途失败会换回来。
 
 # 发新版时改这里，工具\pack-release.py 会核对
-$Version = '1.3.2'
-$Repo = 'Jinkra/JMSL'
+$Version = '1.4.0'
+. (Join-Path $PSScriptRoot 'brand.ps1')
 
 # ---------- 检查和下载 ----------
 function Get-ReleaseFile([string]$url, [string]$file) { Invoke-WebRequest $url -OutFile $file -UseBasicParsing -UserAgent $Agent -TimeoutSec 60 }
 # 先读发行版附带的 latest.json，格式和接口一样。接口每个 IP 每小时只能查 60 次，共用代理的人很容易用完，只在读不到文件时才用
 function Get-Release {
     $f = Join-Path $Here 'cache\latest.json'; [void](New-Item -ItemType Directory (Split-Path $f) -Force)
-    try { Get-ReleaseFile "https://github.com/$Repo/releases/latest/download/latest.json" $f; return [IO.File]::ReadAllText($f) | ConvertFrom-Json } catch {}
-    try { Get-Json "https://api.github.com/repos/$Repo/releases/latest" }
+    try { Get-ReleaseFile $Brand.Latest $f; return [IO.File]::ReadAllText($f) | ConvertFrom-Json } catch {}
+    if (-not $Brand.Api) { throw "读不到更新信息，可能连不上 GitHub" }
+    try { Get-Json $Brand.Api }
     catch { throw $(if ("$_" -match 'rate limit') { 'GitHub 限制了这个网络的查询次数，过一会儿再试' } else { "连不上 GitHub（$($_.Exception.Message)）" }) }
 }
 # 更新说明里“改动”那一节的要点，去掉 Markdown 记号。太长就截断
@@ -26,10 +27,10 @@ function Find-Update {
     $r = Get-Release; $v = "$($r.tag_name)" -replace '^v', ''
     if ($v -notmatch '^\d+\.\d+\.\d+$') { throw 'GitHub 返回的内容不对' }
     if ([version]$v -le [version]$Version) { return @{ State = 'latest'; Version = $v } }
-    $a = @($r.assets | Where-Object { $_.name -eq "JMSL-$v.zip" })[0]
+    $a = @($r.assets | Where-Object { $_.name -eq ($Brand.Package -f $v) })[0]
     if (-not $a -or $a.digest -notmatch '^sha256:([0-9a-fA-F]{64})$') { throw "$v 还没有可以下载的安装包" }
     $hash = $Matches[1]
-    if ($a.browser_download_url -notlike "https://github.com/$Repo/releases/download/*") { throw '下载地址不是官方仓库' }
+    if ($a.browser_download_url -notlike "https://github.com/$($Brand.Repo)/releases/download/*") { throw '下载地址不是官方仓库' }
     $cache = Join-Path $Here 'cache'; [void](New-Item -ItemType Directory $cache -Force); $file = Join-Path $cache $a.name
     if (-not (Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file).Hash -ne $hash) {
         if ($Sync.Update.State -ne 'ready') { $Sync.Update = @{ State = 'loading'; Version = $v } }
@@ -38,7 +39,7 @@ function Find-Update {
         Move-Item -LiteralPath "$file.part" $file -Force
         Write-Log "已下载新版 $v"
     }
-    @{ State = 'ready'; Version = $v; File = $file; Hash = $hash; Changes = Get-Changes $r.body; Page = "https://github.com/$Repo/releases/tag/v$v" }
+    @{ State = 'ready'; Version = $v; File = $file; Hash = $hash; Changes = Get-Changes $r.body; Page = $Brand.Page -f $v }
 }
 # 更新线程：打开时查一次，之后每 6 小时一次，失败了半小时后再试。单独一个线程，网络慢时不影响定时开放和开关服
 function Start-Updater {
@@ -75,7 +76,7 @@ function Expand-Update($u) {
             if ($kind -eq 'deploy') { $got.Deploy += $name } else { $got.Console += $name }
         }
     } finally { $z.Dispose() }
-    foreach ($n in 'launcher.ps1', 'core.ps1', 'update.ps1', 'window.xaml') { if ($got.Deploy -notcontains $n) { throw "安装包里缺少 $n" } }
+    foreach ($n in 'launcher.ps1', 'core.ps1', 'brand.ps1', 'update.ps1', 'window.xaml') { if ($got.Deploy -notcontains $n) { throw "安装包里缺少 $n" } }
     foreach ($n in $got.Deploy) {
         $f = Join-Path $dir "deploy\$n"; $bad = $null
         if ($n -like '*.ps1') { [void][Management.Automation.Language.Parser]::ParseFile($f, [ref]$null, [ref]$bad); if ($bad) { throw "安装包里的 $n 有错误" } }

@@ -214,7 +214,7 @@ function Invoke-Rcon([string]$dir, [string]$command) {
 
 # 代理没有 RCON，命令交给 JinkraConsole 插件：写一个文件，插件执行后会删掉它
 function Get-ProxyInbox([string]$dir) {
-    foreach ($n in 'jinkra-console', 'slatt-console') { $in = Join-Path $dir "plugins\$n\in"; if (Test-Path -LiteralPath $in) { return $in } }   # 后一个是改名前的旧版
+    $in = Join-Path $dir 'plugins\jinkra-console\in'; if (Test-Path -LiteralPath $in) { return $in }
 }
 function Send-ProxyCommand([string]$command) {
     $in = Get-ProxyInbox (Get-ProxyDir)
@@ -301,7 +301,7 @@ function Get-ConfigWaiting([string]$id, $started) {
 }
 function Get-HostInfo {
     $os = New-Object Microsoft.VisualBasic.Devices.ComputerInfo; $d = New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($Root))
-    @{ Cpu = [Slatt.Native]::Cpu(); MemTotal = [double]$os.TotalPhysicalMemory; MemUsed = [double]($os.TotalPhysicalMemory - $os.AvailablePhysicalMemory); DiskTotal = [double]$d.TotalSize; DiskUsed = [double]($d.TotalSize - $d.TotalFreeSpace); Drive = $d.Name.TrimEnd('\') }
+    @{ Cpu = [Jmsl.Native]::Cpu(); MemTotal = [double]$os.TotalPhysicalMemory; MemUsed = [double]($os.TotalPhysicalMemory - $os.AvailablePhysicalMemory); DiskTotal = [double]$d.TotalSize; DiskUsed = [double]($d.TotalSize - $d.TotalFreeSpace); Drive = $d.Name.TrimEnd('\') }
 }
 function Get-FreeMemory { (New-Object Microsoft.VisualBasic.Devices.ComputerInfo).AvailablePhysicalMemory / 1GB }
 function Get-DbService { Get-Service 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1 }
