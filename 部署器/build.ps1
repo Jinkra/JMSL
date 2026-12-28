@@ -18,7 +18,7 @@ try {
 $panel = Resolve-Path "$PSScriptRoot\..\控制台\dist"
 foreach ($d in 'deploy', 'console\lib', 'servers') { [void](New-Item -ItemType Directory "$Out\$d" -Force) }
 Copy-Item "$PSScriptRoot\start-all.bat" $Out -Force
-foreach ($f in 'launcher.ps1', 'core.ps1', 'deploy.ps1', 'tune.ps1', 'elastic.ps1', 'schedule.ps1', 'JinkraTune.jar', 'setup-server.ps1', 'ui.ps1', 'find-java.bat', 'window.xaml', 'logo.png') { Copy-Item "$PSScriptRoot\$f" "$Out\deploy" -Force }
+foreach ($f in 'launcher.ps1', 'core.ps1', 'deploy.ps1', 'tune.ps1', 'elastic.ps1', 'schedule.ps1', 'update.ps1', 'JinkraTune.jar', 'setup-server.ps1', 'ui.ps1', 'find-java.bat', 'window.xaml', 'logo.png') { Copy-Item "$PSScriptRoot\$f" "$Out\deploy" -Force }
 Copy-Item "$panel\JinkraConsole.jar" "$Out\deploy" -Force
 Copy-Item "$panel\console\console.jar", "$panel\console\run.bat" "$Out\console" -Force
 Copy-Item "$panel\console\lib\*.jar" "$Out\console\lib" -Force

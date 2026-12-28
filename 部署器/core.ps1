@@ -349,13 +349,14 @@ function Start-Monitor {
             Update-Priority $snap.Services $snap.Host.Cpu
             # 平时 10 秒分一次内存，有子服等着启动时马上分
             if ($turn++ % 5 -eq 0 -or $asked -ne $Sync.Opening) { $asked = $Sync.Opening; Update-Balance $snap }
-            Update-Schedule $snap
+            # 更新完马上要重新打开，新任务留给新窗口做
+            if (-not $Sync.Restart) { Update-Schedule $snap }
             $Sync.Snapshot = $snap; $Sync.MonitorError = ''
             try { [IO.File]::WriteAllText((Join-Path $Here '.launcher-alive'), '') } catch {}
             foreach ($s in $snap.Services | Where-Object Kind -eq 'backend') {
                 $flag = Join-Path $s.Dir '.panel-start'
                 # 内容是 restart 或 stop 时，是网页替自带启动脚本的子服请求的，倒计时和送玩家都由这里做
-                if (Test-Path -LiteralPath $flag) { $want = [IO.File]::ReadAllText($flag).Trim(); Remove-Item -LiteralPath $flag; $Sync.Jobs.Enqueue(@{ Kind = $(if ($want -in 'restart', 'stop') { $want } else { 'start' }); Id = $s.Id }) }
+                if (-not $Sync.Restart -and (Test-Path -LiteralPath $flag)) { $want = [IO.File]::ReadAllText($flag).Trim(); Remove-Item -LiteralPath $flag; $Sync.Jobs.Enqueue(@{ Kind = $(if ($want -in 'restart', 'stop') { $want } else { 'start' }); Id = $s.Id }) }
             }
             if ($null -eq $address) { $address = Get-Address; $Sync.Address = $address }
         } catch { $Sync.MonitorError = $_.Exception.Message }
@@ -565,7 +566,7 @@ function Export-Database {
 }
 
 # ---------- 任务线程：一次只做一件 ----------
-$JobNames = @{ 'deploy' = '正在部署服务器'; 'start-all' = '正在启动全部服务'; 'stop-all' = '正在关闭全部服务'; 'start' = '正在启动{0}'; 'stop' = '正在关闭{0}'; 'restart' = '正在重启{0}'; 'export' = '正在导出数据库'; 'db-start' = '正在启动数据库'; 'db-stop' = '正在停止数据库' }
+$JobNames = @{ 'deploy' = '正在部署服务器'; 'start-all' = '正在启动全部服务'; 'stop-all' = '正在关闭全部服务'; 'start' = '正在启动{0}'; 'stop' = '正在关闭{0}'; 'restart' = '正在重启{0}'; 'export' = '正在导出数据库'; 'db-start' = '正在启动数据库'; 'db-stop' = '正在停止数据库'; 'update' = '正在更新部署器' }
 
 function Invoke-Job($job) {
     $all = @(Get-Services); $svc = if ($job.Id) { Get-One $job.Id }; $backends = @($all | Where-Object Kind -eq 'backend')
@@ -612,6 +613,7 @@ function Invoke-Job($job) {
         }
         'db-start' { $a = Add-Step '启动数据库'; Invoke-Step $a { Start-Database } }
         'db-stop' { $a = Add-Step '停止数据库'; Invoke-Step $a { Stop-Database } }
+        'update' { Install-Update }
     }
 }
 
@@ -631,3 +633,4 @@ function Start-Worker {
 . (Join-Path $Source 'tune.ps1')
 . (Join-Path $Source 'elastic.ps1')
 . (Join-Path $Source 'schedule.ps1')
+. (Join-Path $Source 'update.ps1')

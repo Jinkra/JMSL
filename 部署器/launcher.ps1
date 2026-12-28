@@ -2,7 +2,8 @@
 #   -Root  开服包目录，默认是本文件所在 deploy 的上一级
 #   -Demo  演示模式：全部用假数据，不碰任何服务器。-Scene multi 是多个子服，new 是还没部署的新项目
 #   -Test  测试用：不显示窗口，改为执行这个脚本
-param([string]$Root, [switch]$Demo, [string]$Scene, [string]$Test)
+#   -Updated  更新后自己重新打开时用：等旧窗口退出，不自动启动没运行的服务
+param([string]$Root, [switch]$Demo, [string]$Scene, [string]$Test, [switch]$Updated)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Microsoft.VisualBasic
 Add-Type -Namespace Slatt -Name Native -MemberDefinition @'
@@ -30,20 +31,20 @@ trap {
 if (-not $Demo -and -not $Test) {
     $name = 'Global\SLATT-Launcher-' + [BitConverter]::ToString([Security.Cryptography.MD5]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Root.ToLower()))).Replace('-', '').Substring(0, 16)
     $Lock = New-Object Threading.Mutex($false, $name)
-    $mine = try { $Lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $true }
+    $mine = try { $Lock.WaitOne($(if ($Updated) { 20000 } else { 0 })) } catch [Threading.AbandonedMutexException] { $true }
     if (-not $mine) { [void][Windows.MessageBox]::Show('部署器已经打开了，请切换到那个窗口。', 'SLATT团队服务器部署器'); exit 0 }
 }
 if (-not $Test) { [void][Slatt.Native]::SetProcessDPIAware(); [void][Slatt.Native]::ShowWindow($Console, 0) }
 
 # ---------- 后台线程 ----------
 $Sync = [hashtable]::Synchronized(@{
-    Snapshot = $null; MonitorError = ''; Address = ''; Job = ''; JobFailed = $false; Exit = $false; Opening = ''
+    Snapshot = $null; MonitorError = ''; Address = ''; Job = ''; JobFailed = $false; Exit = $false; Opening = ''; Update = @{ State = '' }; CheckNow = $false; Restart = $false
     Steps = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList)); Log = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList))
     Jobs = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'; Commands = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'
     Toasts = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'; Replies = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'
 })
 if ($Demo) { $Sync.Fake = New-DemoState $Scene }
-$Threads = foreach ($entry in 'Start-Monitor', 'Start-Worker') {
+$Threads = foreach ($entry in 'Start-Monitor', 'Start-Worker', 'Start-Updater') {
     $ps = [PowerShell]::Create()
     [void]$ps.AddScript({ param($Sync, $Root, $Here, $Source, $Extra, $Entry)
         try { . (Join-Path $Source 'core.ps1'); if ($Extra) { . $Extra }; & $Entry } catch { $Sync.MonitorError = "$_ $($_.ScriptStackTrace)" } })
@@ -59,8 +60,8 @@ $logo = New-Object Windows.Media.Imaging.BitmapImage
 $logo.BeginInit(); $logo.CacheOption = 'OnLoad'; $logo.UriSource = New-Object Uri (Join-Path $Source 'logo.png'); $logo.EndInit()
 $ui.Logo.Source = $logo; $Window.Icon = $logo
 
-# 界面只用里面的时间函数
-. (Join-Path $Source 'schedule.ps1')
+# 界面只用里面的时间函数和版本号
+. (Join-Path $Source 'schedule.ps1'); . (Join-Path $Source 'update.ps1')
 function Get-Brush([string]$key) { $ui.Root.FindResource($key) }
 function New-Part([string]$xaml) { [Windows.Markup.XamlReader]::Parse(($xaml -replace '^<(\w+)', '<$1 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"')) }
 function Set-Show($element, [bool]$on) { $element.Visibility = if ($on) { 'Visible' } else { 'Collapsed' } }
@@ -74,7 +75,8 @@ function Show-Dialog([string]$title, [string]$text, [string]$yes, [scriptblock]$
     Set-Show $ui.DialogLink $false; Set-Show $ui.Dialog $true; [void]$ui.DialogNo.Focus()
 }
 function Open-Page([string]$url) { if ($Demo -and $Test) { $script:Opened = $url } else { try { Start-Process $url } catch { Show-Toast "打不开浏览器，请手动访问 $url" $true } } }
-$ui.Author.Add_Click({ Open-Page 'https://jinkra.slatt.cn' }); $ui.Eula.Add_Click({ Open-Page 'https://aka.ms/MinecraftEULA' })
+$ui.Author.Add_Click({ Open-Page 'https://jinkra.slatt.cn' }); $ui.DialogUrl.Add_Click({ Open-Page $ui.DialogUrl.Tag })
+function Set-DialogLink([string]$text, [string]$url) { $ui.DialogUrl.Inlines.Clear(); [void]$ui.DialogUrl.Inlines.Add($text); $ui.DialogUrl.Tag = $url; Set-Show $ui.DialogLink $true }
 $ui.DialogNo.Add_Click({ Set-Show $ui.Dialog $false })
 $ui.DialogYes.Add_Click({ Set-Show $ui.Dialog $false; $t = $ui.DialogYes.Tag; & $t.Then $t.Data })
 $ui.Dialog.Add_KeyDown({ if ($_.Key -eq 'Escape') { Set-Show $ui.Dialog $false } })
@@ -331,7 +333,7 @@ $ui.StartAll.Add_Click({ Add-Job @{ Kind = 'start-all' } })
 $ui.Deploy.Add_Click({
     $snap = $Sync.Snapshot; $first = -not ($snap.Services | Where-Object Kind -eq 'proxy')
     Show-Dialog '一键部署' "$(if ($first) { '会从官网下载代理 Velocity，' } else { '会把新的子服接到现在的代理上，' })给每个子服分配端口，装上跨版本插件 ViaVersion 和基岩版互通 Geyser，最后全部启动。改动过的配置会留备份。`n`n点`“开始部署`”表示你已阅读并同意 Minecraft 最终用户许可协议（EULA）。" '开始部署' { Add-Job @{ Kind = 'deploy' } }
-    Set-Show $ui.DialogLink $true
+    Set-DialogLink '查看 Minecraft 最终用户许可协议' 'https://aka.ms/MinecraftEULA'
 })
 $ui.OpenServers.Add_Click({ $d = Join-Path $Root 'servers'; [void](New-Item -ItemType Directory $d -Force); if (-not ($Demo -and $Test)) { Start-Process explorer.exe "`"$d`"" } })
 $ui.StopExport.Add_Click({ $n = Get-PlayerCount; Show-Dialog '停服并导出数据库' "会保存存档，关闭所有子服和代理，再把数据库导出到 deploy\backups。$(if ($n) { "现在有 $n 人在线，会先公告倒计时 10 秒。" } else { '现在没有人在线。' })之后可以用`“一键启动`”恢复。" '停服并导出' { Add-Job @{ Kind = 'export'; Close = $true; Proxy = $true } } })
@@ -486,12 +488,39 @@ function Update-History {
     foreach ($l in $all | Select-Object -Last 200 | Sort-Object Time -Descending) { $r = New-Part '<DockPanel Margin="0,7"><TextBlock Width="92" Foreground="#AAA598"/><TextBlock TextWrapping="Wrap"/></DockPanel>'; $r.Children[0].Text = '{0:HH:mm:ss}' -f $l.Time; $r.Children[1].Text = $l.Text; if ($l.Level -eq 'error') { $r.Children[1].Foreground = Get-Brush 'Bad' }; [void]$ui.HistoryRows.Children.Add($r) }
 }
 
+# ---------- 更新 ----------
+$ui.VersionText.Text = "版本 $Version · "
+$ui.CheckUpdate.Add_Click({ if ($Sync.Update.State -eq 'ready') { Show-Update } else { $Sync.CheckNow = $true } })
+$ui.UpdateGo.Add_Click({ Show-Update })
+function Show-Update {
+    $u = $Sync.Update
+    Show-Dialog "更新到 $($u.Version)" "$(if ($u.Changes) { "$($u.Changes)`n`n" })部署器窗口会关掉再打开，控制面板有变化时会断开几秒，要重新登录。子服和代理不停，玩家不会掉线，设置都保留。" '更新' { Add-Job @{ Kind = 'update' }; $ui.NavHome.IsChecked = $true }
+    Set-DialogLink '在 GitHub 上看完整说明' $u.Page
+}
+function Update-Version {
+    $u = $Sync.Update; $ready = $u.State -eq 'ready' -and -not $Sync.Restart
+    Set-Show $ui.UpdateCard $ready; if ($ready) { $ui.UpdateText.Text = "新版 $($u.Version) 已经下载好"; $ui.UpdateGo.IsEnabled = -not $Sync.Job }
+    $say = if ($Sync.CheckNow -and $u.State -ne 'loading') { '正在检查' } elseif ($u.State -eq 'loading') { "正在下载 $($u.Version)" } else { '检查更新' }
+    if ($ui.CheckUpdate.Tag -ne $say) { $ui.CheckUpdate.Tag = $say; $ui.CheckUpdate.Inlines.Clear(); [void]$ui.CheckUpdate.Inlines.Add($say) }
+}
+# 更新装好后，等手上的任务都做完再换新窗口。连着两次都空闲才算，免得漏掉刚取出来的任务
+$script:Idle = 0
+function Open-Again {
+    $script:Idle = if ($Sync.Job -or $Sync.Jobs.Count) { 0 } else { $script:Idle + 1 }
+    if ($script:Idle -lt 2) { return }
+    $go = "-NoProfile -STA -ExecutionPolicy Bypass -File `"$(Join-Path $Source 'launcher.ps1')`" -Updated"
+    if ($Test) { $script:Reopened = $go; return }
+    try { Start-Process powershell.exe -WorkingDirectory $Root -ArgumentList $go; $Window.Close() }
+    catch { $Sync.Restart = $false; Show-Toast '新版已经装好，请自己关掉这个窗口再打开' $true }
+}
+
 # ---------- 刷新 ----------
 $script:Started = $false; $script:Shape = ''
 function Update-Window {
     $t = $null
     while ($Sync.Toasts.TryDequeue([ref]$t)) { Show-Toast $t.Text $t.Bad }
     foreach ($e in @($ui.Toasts.Children)) { if ($e.Tag -lt (Get-Date)) { $ui.Toasts.Children.Remove($e) } }
+    Update-Version; if ($Sync.Restart) { Open-Again }
     $snap = $Sync.Snapshot
     if (-not $snap) { if ($Sync.MonitorError) { $ui.LiveText.Text = $Sync.MonitorError; $ui.Subtitle.Text = $Sync.MonitorError }; return }
     # velocity.toml 增删子服后重新生成
@@ -505,7 +534,7 @@ function Update-Window {
     if ($ui.NavDb.IsChecked) { Update-Db $snap }
     if ($ui.NavHistory.IsChecked) { Update-History }
     # 打开就自动启动还没运行的服务。新项目要先由用户点“一键部署”
-    if (-not $script:Started) { $script:Started = $true; if (-not $Demo -and -not $Test -and ($snap.Services | Where-Object Kind -eq 'backend') -and (-not $snap.Fresh -or ($snap.Services | Where-Object Kind -eq 'proxy'))) { $Sync.Jobs.Enqueue(@{ Kind = 'start-all' }) } }
+    if (-not $script:Started) { $script:Started = $true; if ($Updated) { Show-Toast "已更新到 $Version" $false } elseif (-not $Demo -and -not $Test -and ($snap.Services | Where-Object Kind -eq 'backend') -and (-not $snap.Fresh -or ($snap.Services | Where-Object Kind -eq 'proxy'))) { $Sync.Jobs.Enqueue(@{ Kind = 'start-all' }) } }
 }
 $Timer = New-Object Windows.Threading.DispatcherTimer; $Timer.Interval = [TimeSpan]::FromMilliseconds(500); $Timer.Add_Tick({ Update-Window })
 
