@@ -3,12 +3,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=%E7%89%88%E6%9C%AC&color=ffda4d&labelColor=141413" alt="最新版本"></a>
+  <a href="https://github.com/Jinkra/JMSL/releases/tag/slatt"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=%E7%89%88%E6%9C%AC&color=ffda4d&labelColor=141413" alt="最新版本"></a>
   <a href="https://github.com/Jinkra/JMSL/releases"><img src="https://img.shields.io/github/downloads/Jinkra/JMSL/total?label=%E4%B8%8B%E8%BD%BD&color=63d392&labelColor=141413" alt="下载次数"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server-9cc0ff?labelColor=141413" alt="Windows 10、11、Server">
   <img src="https://img.shields.io/badge/Java-25%2B-ffa05c?labelColor=141413" alt="Java 25 以上">
   <img src="https://img.shields.io/badge/Velocity-Paper%20%7C%20Purpur%20%7C%20Leaf-aaa598?labelColor=141413" alt="Velocity 代理，Paper 系子服">
 </p>
+
+> [!NOTE]
+> 这是 SLATT 团队的定制版，用 slatt.cn 站务账号登录。其他人请用 [公共发行版](https://github.com/Jinkra/JMSL)。
 
 <p align="center">
   <a href="#快速开始"><b>快速开始</b></a> ·
@@ -38,7 +41,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。把几个子服的文件�
 
 **你需要**：64 位的 Windows 10、11 或 Windows Server；能联网；Paper 系的服务端核心（Paper、Purpur、Leaf 等），1.13 以上。
 
-1. 从 [Releases](https://github.com/Jinkra/JMSL/releases/latest) 下载 `JMSL-版本号.zip`，**完整解压**，不要直接在压缩包里运行。
+1. 从 [Releases](https://github.com/Jinkra/JMSL/releases/tag/slatt) 下载 `JMSL-SLATT-版本号.zip`，**完整解压**，不要直接在压缩包里运行。
 2. 在 `servers` 里给每个子服建一个文件夹，放入服务端核心。大厅的文件夹叫 `lobby`，其他名字随意。
 
    ```text
@@ -196,7 +199,7 @@ flowchart LR
 ![控制面板总览](images/panel-status.png)
 
 > [!WARNING]
-> 面板目前只接 slatt.cn 的登录，**只有该站的站务账号能进**。用在别处要改 [`Sso.java`](控制台/src/cn/slatt/console/Sso.java) 换成自己的登录。部署器本身不需要登录，不用面板也能完整使用。
+> 面板目前只接 slatt.cn 的登录，**只有该站的站务账号能进**。用在别处要改 [`Sso.java`](控制台/src/jinkra/console/Sso.java) 换成自己的登录。部署器本身不需要登录，不用面板也能完整使用。
 
 除了控制台，每一页都把所有子服放在一起，不用来回切换。
 
@@ -345,9 +348,9 @@ flowchart LR
 
 | 放到 | 从哪里来 |
 | --- | --- |
-| `slatt/servers/lobby/libraries/` | 启动过一次的 Leaf 或 Paper 1.21.11 生成的 `libraries` 文件夹 |
-| `slatt/servers/lobby/libraries/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar` | [Maven Central](https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.5/)，服务端核心不自带 |
-| `slatt/velocity-4.4.1-1.jar` | [Velocity](https://papermc.io/downloads/velocity) 4.4.1 |
+| `server/servers/lobby/libraries/` | 启动过一次的 Leaf 或 Paper 1.21.11 生成的 `libraries` 文件夹 |
+| `server/servers/lobby/libraries/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar` | [Maven Central](https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.5/)，服务端核心不自带 |
+| `server/velocity-4.4.1-1.jar` | [Velocity](https://papermc.io/downloads/velocity) 4.4.1 |
 
 然后依次运行：
 
@@ -356,7 +359,7 @@ powershell -ExecutionPolicy Bypass -File 控制台\build.ps1
 powershell -ExecutionPolicy Bypass -File 部署器\build.ps1
 ```
 
-成品在 `部署器\dist\SLATT团队服务器部署器`，整个文件夹复制到服务器就能用。
+成品在 `部署器\dist\JMSL`，整个文件夹复制到服务器就能用。
 
 **只想看界面**：双击 `部署器/` 里的三个“部署器预览”，或运行 `python3 控制台/preview/build.py` 生成面板的预览页。全部是示例数据，不会碰到任何服务器。
 

@@ -1,8 +1,8 @@
 ﻿# 安装运行环境（Windows / Windows Server）。一般不用直接运行，部署器需要时会自动调用它
-# 做的事：装 Java 25 -> 装 PostgreSQL 17 -> 配置数据库 -> 建库建用户 -> 导入 slatt.sql -> 改插件配置 -> 开防火墙端口
+# 做的事：装 Java 25 -> 装 PostgreSQL 17 -> 配置数据库 -> 建库建用户 -> 导入旧数据 -> 改插件配置 -> 开防火墙端口
 # 可重复运行：已完成的步骤会跳过。
 # 参数：-ConfigOnly   只用 deploy\.db-password 里的密码重写插件配置
-#       -SkipImport   不导入 slatt.sql
+#       -SkipImport   不导入旧数据
 #       -NoDatabase   没有插件用到数据库，不装 PostgreSQL
 #       -JavaPort / -BedrockPort   要在防火墙放行的端口，填 0 不放行
 #       -Launched     由 start-all.bat 调起（成功后自动关闭窗口）
@@ -24,13 +24,12 @@ $PgVersion   = '17.9-1'
 $PgMajor     = '17'
 $PgPrefix    = "C:\PostgreSQL\$PgMajor"
 $PgService   = "postgresql-$PgMajor"
-$DbName      = 'slatt'
-$DbUser      = 'slatt'
 
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $Root) { $Root = Split-Path -Parent $Here }
 . (Join-Path $Here 'ui.ps1')
-$Dump       = Join-Path $Here 'slatt.sql'
+$DbName     = $DbUser = $Brand.Database
+$Dump       = Join-Path $Here $Brand.Dump
 $PwFile     = Join-Path $Here '.db-password'
 $SuPwFile   = Join-Path $Here '.pg-superpassword'
 $Stamp      = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -145,7 +144,7 @@ Initialize-UI '首次部署：安装运行环境'
 $id = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $id.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Die '需要管理员权限：请双击 start-all.bat 并在弹窗里点“是”' }
 
-$Tmp = Join-Path $env:TEMP 'slatt-setup'
+$Tmp = Join-Path $env:TEMP 'jmsl-setup'
 New-Item -ItemType Directory -Force $Tmp | Out-Null
 $Total = [Diagnostics.Stopwatch]::StartNew()
 Start-Steps $(if ($NoDatabase) { 2 } else { 7 })
@@ -244,8 +243,13 @@ Step-Ok "PostgreSQL $(Invoke-Psql 'postgres' $su 'postgres' @('-c', 'show server
 Step '创建数据库和账号'
 if (Test-Path $PwFile) {
     # 部署过：用插件配置里记着的名字
-    $cfg = Get-ChildItem (Join-Path $Root 'servers\*\plugins\LuckPerms\config.yml') -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($cfg -and [IO.File]::ReadAllText($cfg.FullName) -match '(?m)^  database:\s*["'']?([\w-]+)') { $DbName = $DbUser = $Matches[1] }
+    $old = [IO.File]::ReadAllText($PwFile).Trim()
+    foreach ($f in 'LuckPerms', 'AuthMe', 'HuskHomes') {
+        # 里面有我们存的密码，才是部署时写的
+        $name = Get-ChildItem (Join-Path $Root "servers\*\plugins\$f\config.yml"), (Join-Path $Root "plugins\$f\config.yml"), (Join-Path $Root "*\plugins\$f\config.yml") -ErrorAction SilentlyContinue | ForEach-Object {
+            $t = [IO.File]::ReadAllText($_.FullName); if ($old -and $t.Contains($old) -and $t -match '(?m)^[ \t]*(?:mySQLDatabase|database):[ \t]*["'']?([\w-]+)') { $Matches[1] } } | Select-Object -First 1
+        if ($name) { $DbName = $DbUser = $name; break }
+    }
 } else {
     # 同一台机器上别的项目可能已经用了这个名字，不能动它的密码
     $n = 1; $want = $DbName
@@ -276,12 +280,12 @@ $tables = Invoke-Psql $DbUser $pass $DbName @('-c', "select count(*) from inform
 if ($SkipImport) {
     Step-Skip '按参数要求不导入'
 } elseif (-not (Test-Path $Dump)) {
-    Step-Skip '没有 deploy\slatt.sql，使用空数据库（插件首次启动会自动建表）'
+    Step-Skip "没有 deploy\$($Brand.Dump)，使用空数据库（插件首次启动会自动建表）"
 } elseif ($tables -ne '0') {
     Step-Skip "数据库里已有 $tables 张表，为避免覆盖不再导入"
 } else {
-    Detail "读取 slatt.sql（$(Format-Size (Get-Item $Dump).Length)）"
-    $clean = Join-Path $Tmp 'slatt-clean.sql'
+    Detail "读取 $($Brand.Dump)（$(Format-Size (Get-Item $Dump).Length)）"
+    $clean = Join-Path $Tmp 'import-clean.sql'
     $lines = [IO.File]::ReadAllLines($Dump) | Where-Object { $_ -notmatch '^(SET transaction_timeout|\\restrict|\\unrestrict)' }
     [IO.File]::WriteAllLines($clean, [string[]]$lines, $Utf8NoBom)
     $env:PGPASSWORD = $pass
@@ -304,10 +308,10 @@ Step-Ok '代理和子服的 LuckPerms、AuthMe、HuskHomes 已连上数据库'
 # ---------- 7. 防火墙 ----------
 Step '系统设置（防火墙、电源计划）'
 $rules = @(
-    @{ Name = "SLATT Java $JavaPort";       Proto = 'TCP'; Port = $JavaPort; Desc = 'Java 版' },
-    @{ Name = "SLATT Bedrock $BedrockPort"; Proto = 'UDP'; Port = $BedrockPort; Desc = '基岩版' }
+    @{ Name = "$($Brand.Name) Java $JavaPort";       Proto = 'TCP'; Port = $JavaPort; Desc = 'Java 版' },
+    @{ Name = "$($Brand.Name) Bedrock $BedrockPort"; Proto = 'UDP'; Port = $BedrockPort; Desc = '基岩版' }
     # 新版 Geyser 用 NetherNet，玩家先经 TCP 找到服务器
-    @{ Name = "SLATT Bedrock TCP $BedrockPort"; Proto = 'TCP'; Port = $BedrockPort; Desc = '基岩版' }
+    @{ Name = "$($Brand.Name) Bedrock TCP $BedrockPort"; Proto = 'TCP'; Port = $BedrockPort; Desc = '基岩版' }
 ) | Where-Object { $_.Port -gt 0 }
 foreach ($r in $rules) {
     if (Get-NetFirewallRule -DisplayName $r.Name -ErrorAction SilentlyContinue) {

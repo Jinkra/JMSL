@@ -41,7 +41,7 @@ function Test-Java { Start-Sleep -Milliseconds 400; Set-Detail 'openjdk version 
 function Export-Database {
     $dir = Join-Path $Here 'backups'; New-Item -ItemType Directory $dir -Force | Out-Null
     foreach ($n in 1..5) { Set-Detail ('已写出 {0:0.0} MB' -f ($n * 0.5)); Start-Sleep -Milliseconds 400 }
-    $name = 'slatt-{0:yyyyMMdd-HHmmss}.sql' -f (Get-Date)
+    $name = 'jmsl-{0:yyyyMMdd-HHmmss}.sql' -f (Get-Date)
     [IO.File]::WriteAllBytes((Join-Path $dir $name), (New-Object byte[] 2621440)); Set-Detail "$name，2.5 MB"; Write-Log "数据库已导出到 $name"
 }
 

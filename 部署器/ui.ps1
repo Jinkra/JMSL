@@ -1,7 +1,8 @@
-﻿# SLATT 部署器公共界面模块（被 launcher.ps1 / setup-server.ps1 引用）
+﻿# 部署器公共界面模块（被 launcher.ps1 / setup-server.ps1 引用）
 # 只用 ASCII 画框和进度条，避免中文控制台里符号宽度不一致导致错位
 
-$script:UiTitle = 'SLATT团队服务器部署器'
+. (Join-Path $PSScriptRoot 'brand.ps1')
+$script:UiTitle = $Brand.Title
 $script:UiWidth = 72
 $script:StepTotal = 0
 $script:StepIndex = 0
@@ -130,14 +131,14 @@ function Get-FileWithProgress([string]$url, [string]$out) {
     if (Test-Path $curl) {
         $total = 0
         try {
-            $h = & $curl -sIL --ssl-no-revoke -A SLATT-Deployer --connect-timeout 15 $url 2>$null
+            $h = & $curl -sIL --ssl-no-revoke -A JMSL-Deployer --connect-timeout 15 $url 2>$null
             $cl = $h | Where-Object { $_ -match '^content-length:\s*(\d+)' } | Select-Object -Last 1
             if ($cl -match '(\d+)\s*$') { $total = [long]$Matches[1] }
         } catch {}
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $start = if (Test-Path $part) { (Get-Item $part).Length } else { 0 }
         for ($try = 1; $try -le 8; $try++) {
-            $p = Start-Process $curl -PassThru -WindowStyle Hidden -ArgumentList @('-sL', '--ssl-no-revoke', '-A', 'SLATT-Deployer',
+            $p = Start-Process $curl -PassThru -WindowStyle Hidden -ArgumentList @('-sL', '--ssl-no-revoke', '-A', 'JMSL-Deployer',
                 '--connect-timeout', '15', '--speed-time', '30', '--speed-limit', '10000', '-C', '-', '-o', "`"$part`"", "`"$url`"")
             while (-not $p.HasExited) {
                 Start-Sleep -Milliseconds 300
@@ -155,7 +156,7 @@ function Get-FileWithProgress([string]$url, [string]$out) {
     }
     $req = [Net.HttpWebRequest]::Create($url)
     $req.AllowAutoRedirect = $true
-    $req.UserAgent = 'SLATT-Deployer'
+    $req.UserAgent = 'JMSL-Deployer'
     $req.Timeout = 30000
     $resp = $req.GetResponse()
     $total = $resp.ContentLength

@@ -152,7 +152,7 @@ function Test-Java {
 }
 # 有插件配置成了 PostgreSQL，或带了要导入的数据，才需要装数据库
 function Test-WantsDatabase {
-    if (Test-Path -LiteralPath (Join-Path $Here 'slatt.sql')) { return $true }
+    if (Test-Path -LiteralPath (Join-Path $Here $Brand.Dump)) { return $true }
     foreach ($d in @(Get-Backends | ForEach-Object Dir) + @(Get-ProxyDir) | Where-Object { $_ }) {
         foreach ($f in 'LuckPerms', 'AuthMe', 'HuskHomes') { $c = Join-Path $d "plugins\$f\config.yml"; if ((Test-Path -LiteralPath $c) -and [IO.File]::ReadAllText($c) -match '(?mi)^\s*(storage-method|backend|type):\s*["'']?postgres') { return $true } }
     }
@@ -214,7 +214,7 @@ function Install-Proxy($list, [string]$proxy) {
 function Install-ProxyPlugins([string]$proxy, [bool]$bedrock) {
     $have = @(Get-PluginNames $proxy); $added = @()
     $own = Join-Path $Source 'JinkraConsole.jar'
-    if (-not ($have -match '^(jinkra|slatt)-?console$') -and (Test-Path -LiteralPath $own)) { Install-Plugin $own $proxy; $added += 'JinkraConsole' }
+    if (-not ($have -match '^jinkra-?console$') -and (Test-Path -LiteralPath $own)) { Install-Plugin $own $proxy; $added += 'JinkraConsole' }
     if ($bedrock) {
         foreach ($p in @('geyser', 'Geyser'), @('floodgate', 'Floodgate')) { if ($have -notcontains $p[0]) { Install-Plugin (Get-Component $p[0] $p[1]) $proxy; $added += $p[1] } }
         $f = Join-Path $proxy 'plugins\Geyser-Velocity\config.yml'
