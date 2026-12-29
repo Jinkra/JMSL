@@ -72,8 +72,8 @@ if ($Brand.Wordmark) { foreach ($k in 'Line', 'Fill', 'Gold') { $ui["Word$k"].Da
 function Get-Brush([string]$key) { $ui.Root.FindResource($key) }
 # ---------- 深浅两套颜色 ----------
 $Themes = @{
-    light = @{ Bg = '#ECEEED'; Side = '#F6F7F6'; Face = '#FFFFFF'; Hover = '#E9ECEA'; Sel = '#DFE4E1'; Line = '#DFE3E1'; Edge = '#BCC4C0'; Ink = '#191C1B'; Soft = '#5C6562'; Faint = '#6D7673'; Well = '#E9ECEA'; Field = '#FFFFFF'; Track = '#DFE4E1'; Bar = '#C3CAC7'; Solid = '#1D2321'; MainHover = '#38413E'; OnMain = '#FFFFFF'; Fill = '#1D2321'; Gold = '#E0A81E'; Off = '#B4BCB8'; On = '#1F8F4E'; Good = '#1F8F4E'; Wait = '#9A5A00'; WaitBg = '#FFF0D2'; Bad = '#C23A28'; BadBg = '#FDE7E3'; Link = '#2F6FDB'; Log = '#FBFCFB'; LogText = '#2B312F'; LogHint = '#6D7673'; LogStrong = '#191C1B'; LogGlass = '#0F141A19'; LogOver = '#1C141A19'; LogPick = '#FFFFFF'; LogError = '#B5301F'; LogWarn = '#8F5400'; LogSent = '#7A5A00'; Sand = '#F7F5EF'; SandLine = '#E1DDD1'; SandInk = '#23262A'; SandNote = '#68665E'; WireOff = '#CFCABD'; Plan = '#FFFDF7'; PlanLine = '#B28A1E' }
-    dark = @{ Bg = '#121514'; Side = '#171B1A'; Face = '#1C2120'; Hover = '#272E2C'; Sel = '#2E3634'; Line = '#2B3230'; Edge = '#46504D'; Ink = '#EEF2F0'; Soft = '#A6B0AC'; Faint = '#8A9591'; Well = '#121514'; Field = '#121514'; Track = '#2E3634'; Bar = '#3C4643'; Solid = '#FFCC47'; MainHover = '#FFDA78'; OnMain = '#1C1602'; Fill = '#FFCC47'; Gold = '#FFCC47'; Off = '#46504D'; On = '#2F9E60'; Good = '#5FCB90'; Wait = '#F2AE62'; WaitBg = '#3A2C19'; Bad = '#FF8878'; BadBg = '#40231F'; Link = '#8DB8FF'; Log = '#0C0F0E'; LogText = '#D5DBD8'; LogHint = '#93A09B'; LogStrong = '#FFFFFF'; LogGlass = '#14FFFFFF'; LogOver = '#26FFFFFF'; LogPick = '#2EFFFFFF'; LogError = '#FF9A8B'; LogWarn = '#FFC27D'; LogSent = '#FFD667'; Sand = '#11110F'; SandLine = '#34322D'; SandInk = '#F5F2EA'; SandNote = '#B4AFA3'; WireOff = '#3B3934'; Plan = '#141413'; PlanLine = '#8A7427' }
+    light = @{ Bg = '#ECEEED'; Side = '#F6F7F6'; Face = '#FFFFFF'; Hover = '#E9ECEA'; Sel = '#DFE4E1'; Line = '#DFE3E1'; Edge = '#BCC4C0'; Ink = '#191C1B'; Soft = '#5C6562'; Faint = '#6D7673'; Well = '#E9ECEA'; Field = '#FFFFFF'; Track = '#DFE4E1'; Bar = '#C3CAC7'; Solid = '#1D2321'; MainHover = '#38413E'; OnMain = '#FFFFFF'; Fill = '#1D2321'; Gold = '#E0A81E'; Off = '#B4BCB8'; On = '#1F8F4E'; Good = '#1F8F4E'; GoodBg = '#E2F4E8'; Wait = '#9A5A00'; WaitBg = '#FFF0D2'; Bad = '#C23A28'; BadBg = '#FDE7E3'; Link = '#2F6FDB'; Log = '#FBFCFB'; LogText = '#2B312F'; LogHint = '#6D7673'; LogStrong = '#191C1B'; LogGlass = '#0F141A19'; LogOver = '#1C141A19'; LogPick = '#FFFFFF'; LogError = '#B5301F'; LogWarn = '#8F5400'; LogSent = '#7A5A00'; Sand = '#F7F5EF'; SandLine = '#E1DDD1'; SandInk = '#23262A'; SandNote = '#68665E'; WireOff = '#CFCABD'; Plan = '#FFFDF7'; PlanLine = '#B28A1E' }
+    dark = @{ Bg = '#121514'; Side = '#171B1A'; Face = '#1C2120'; Hover = '#272E2C'; Sel = '#2E3634'; Line = '#2B3230'; Edge = '#46504D'; Ink = '#EEF2F0'; Soft = '#A6B0AC'; Faint = '#8A9591'; Well = '#121514'; Field = '#121514'; Track = '#2E3634'; Bar = '#3C4643'; Solid = '#FFCC47'; MainHover = '#FFDA78'; OnMain = '#1C1602'; Fill = '#FFCC47'; Gold = '#FFCC47'; Off = '#46504D'; On = '#2F9E60'; Good = '#5FCB90'; GoodBg = '#1B3326'; Wait = '#F2AE62'; WaitBg = '#3A2C19'; Bad = '#FF8878'; BadBg = '#40231F'; Link = '#8DB8FF'; Log = '#0C0F0E'; LogText = '#D5DBD8'; LogHint = '#93A09B'; LogStrong = '#FFFFFF'; LogGlass = '#14FFFFFF'; LogOver = '#26FFFFFF'; LogPick = '#2EFFFFFF'; LogError = '#FF9A8B'; LogWarn = '#FFC27D'; LogSent = '#FFD667'; Sand = '#11110F'; SandLine = '#34322D'; SandInk = '#F5F2EA'; SandNote = '#B4AFA3'; WireOff = '#3B3934'; Plan = '#141413'; PlanLine = '#8A7427' }
 }
 $ThemeFile = Join-Path $Here 'theme.txt'; $script:Theme = ''
 # 换掉资源里的画刷，写着 DynamicResource 的地方会自己跟着变；用代码上色的由下一次刷新补上
@@ -92,7 +92,8 @@ function Get-FirstTheme {
 Set-Theme (Get-FirstTheme)
 # 换之前先拍一张旧画面盖在上面，再从按钮的位置把新画面圈出来
 function Switch-Theme {
-    $new = if ($Theme -eq 'dark') { 'light' } else { 'dark' }; $w = $ui.Root.ActualWidth; $h = $ui.Root.ActualHeight
+    # 变量不分大小写，这里不能用和“新建服务器”状态同名的变量
+    $next = if ($Theme -eq 'dark') { 'light' } else { 'dark' }; $w = $ui.Root.ActualWidth; $h = $ui.Root.ActualHeight
     $film = $Slide -and $w -gt 0 -and $Window.IsVisible
     if ($film) {
         $m = [Windows.PresentationSource]::FromVisual($Window).CompositionTarget.TransformToDevice; $k = $m.M11 * [Math]::Max(0.1, $Fit)
@@ -102,7 +103,7 @@ function Switch-Theme {
         $at = $ui.ThemeToggle.TranslatePoint((New-Object Windows.Point 21, 17), $ui.Root); $hole = New-Object Windows.Media.EllipseGeometry $at, 0, 0
         $ui.Shade.Source = $r; $ui.Shade.Clip = New-Object Windows.Media.CombinedGeometry 'Exclude', (New-Object Windows.Media.RectangleGeometry $box), $hole; $ui.Shade.Visibility = 'Visible'
     }
-    Set-Theme $new; try { [IO.File]::WriteAllText($ThemeFile, $new) } catch {}
+    Set-Theme $next; try { [IO.File]::WriteAllText($ThemeFile, $next) } catch {}
     # 只在有变化时才重画的几处
     $ui.HistoryRows.Tag = $null; $ui.Problems.Tag = $null; if ($ui.NavNew.IsChecked) { Show-New }
     Update-Window
@@ -144,6 +145,10 @@ function New-Move([double]$from, [double]$to, [double]$long, [double]$wait = 0) 
     $a = New-Object Windows.Media.Animation.DoubleAnimationUsingKeyFrames; $a.FillBehavior = 'Stop'; $e = New-Object Windows.Media.Animation.CubicEase; $e.EasingMode = 'EaseOut'
     [void]$a.KeyFrames.Add((New-Object Windows.Media.Animation.DiscreteDoubleKeyFrame $from, ([TimeSpan]::Zero))); [void]$a.KeyFrames.Add((New-Object Windows.Media.Animation.DiscreteDoubleKeyFrame $from, ([TimeSpan]::FromSeconds($wait))))
     [void]$a.KeyFrames.Add((New-Object Windows.Media.Animation.EasingDoubleKeyFrame $to, ([TimeSpan]::FromSeconds($wait + $long)), $e)); $a
+}
+# 等 $wait 秒后闪出来，再慢慢淡掉
+function New-Fade([double]$from, [double]$long, [double]$wait) {
+    $a = New-Move $from 0 $long $wait; $a.KeyFrames[0].Value = 0; $a.KeyFrames[1].Value = $from; $a
 }
 # 淡入，同时从旁边 $x、$y 的地方滑到原位
 function Move-In($e, [double]$wait, [double]$x, [double]$y) {
@@ -286,16 +291,16 @@ function Update-Sides($snap) {
 }
 # 总览右边“需要处理”：每条写清楚是什么、怎么办，能点一下解决的就给按钮
 function Get-Problems($snap) {
-    $list = $snap.Services; $new = [bool]$snap.Fresh; $first = -not ($list | Where-Object Kind -eq 'proxy')
+    $list = $snap.Services; $fresh = [bool]$snap.Fresh; $first = -not ($list | Where-Object Kind -eq 'proxy')
     # 新项目：这里变成三步引导
-    if ($first -and ($new -or -not ($list | Where-Object Kind -eq 'backend'))) {
+    if ($first -and ($fresh -or -not ($list | Where-Object Kind -eq 'backend'))) {
         @{ Guide = $true; Title = '1. 放进子服'; Text = '新建一个，或把已有的整个文件夹放进 servers'; Button = '新建'; Do = { $New.Named = $false; $New.Page = 1; $ui.NavNew.IsChecked = $true } }
-        @{ Guide = $true; Title = '2. 一键部署'; Text = '自动接好代理、端口、跨版本和基岩版'; Button = $(if ($new) { '部署' }); Do = { Click-Deploy } }
+        @{ Guide = $true; Title = '2. 一键部署'; Text = '自动接好代理、端口、跨版本和基岩版'; Button = $(if ($fresh) { '部署' }); Do = { Click-Deploy } }
         @{ Guide = $true; Title = '3. 叫朋友进来'; Text = '部署好以后，下面会出现进服地址，点复制发给朋友' }
         return
     }
     if ($snap.Db.Used -and -not $snap.Db.Up) { @{ Bad = $true; Title = '数据库没有运行'; Text = '登录和权限组都要用它，现在新玩家进不来'; Button = '启动'; Do = { Add-Job @{ Kind = 'db-start' } } } }
-    foreach ($s in $list | Where-Object { $_.Problem }) { @{ Bad = $true; Title = "玩家进不了$($s.Name)"; Text = $s.Problem; Button = $(if ($new) { '自动处理' }); Do = { Click-Deploy } } }
+    foreach ($s in $list | Where-Object { $_.Problem }) { @{ Bad = $true; Title = "玩家进不了$($s.Name)"; Text = $s.Problem; Button = $(if ($fresh) { '自动处理' }); Do = { Click-Deploy } } }
     $down = @($list | Where-Object { $_.State -eq 'down' -and -not $_.Plan.Rest -and -not $_.Problem })
     if ($down.Count -eq 1) { @{ Bad = $true; Title = "$($down[0].Name)没有运行"; Text = "端口 $($down[0].Port)"; Button = '启动'; Do = { param($d) Add-Job @{ Kind = 'start'; Id = $d } }; Data = $down[0].Id } }
     elseif ($down) { @{ Bad = $true; Title = "$($down.Count) 个没有运行"; Text = $down.Name -join '、'; Button = '全部启动'; Do = { Add-Job @{ Kind = 'start-all' } } } }
@@ -311,11 +316,22 @@ function Get-Problems($snap) {
     if ($snap.Host.DiskTotal -and $snap.Host.DiskUsed / $snap.Host.DiskTotal -gt 0.9) { @{ Title = '磁盘快满了'; Text = "$($snap.Host.Drive) 盘还剩 $(Format-Gb ($snap.Host.DiskTotal - $snap.Host.DiskUsed))，存满后存档会写不进去" } }
 }
 function Click-Deploy { $ui.Deploy.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+# 没有待办时的大对号：先画一圈，再弹出底色、画出对号，最后荡开一圈
+function Show-Done {
+    if (-not $Slide) { return }
+    $dash = [Windows.Shapes.Shape]::StrokeDashOffsetProperty; $op = [Windows.UIElement]::OpacityProperty; $sx = [Windows.Media.ScaleTransform]::ScaleXProperty; $sy = [Windows.Media.ScaleTransform]::ScaleYProperty
+    $ui.DoneRing.BeginAnimation($dash, (New-Move 48 0 0.6))
+    $ui.DoneFill.BeginAnimation($op, (New-Move 0 1 0.25 0.4)); foreach ($p in $sx, $sy) { $ui.DoneFill.RenderTransform.BeginAnimation($p, (New-Move 0.6 1 0.4 0.4)) }
+    $ui.DoneTick.BeginAnimation($op, (New-Move 0 1 0.02 0.55)); $ui.DoneTick.BeginAnimation($dash, (New-Move 9 0 0.35 0.55))
+    $ui.DoneWave.BeginAnimation($op, (New-Fade 0.7 0.6 0.85)); foreach ($p in $sx, $sy) { $ui.DoneWave.RenderTransform.BeginAnimation($p, (New-Move 1 1.4 0.6 0.85)) }
+    Move-In $ui.DoneText 0.7 0 10
+}
+$ui.TodoDone.Add_IsVisibleChanged({ if ($this.IsVisible) { Show-Done } })
 function Update-Problems($snap) {
     # 做任务时状态一直在变，等做完再说
     $all = @(if (-not $Sync.Job) { Get-Problems $snap }); $key = ($all | ForEach-Object { "$($_.Title)|$($_.Text)|$($_.Button)" }) -join "`n"
     $count = @($all | Where-Object { -not $_.Guide }).Count; $script:Todo = $count
-    Set-Show $ui.HomeBadge ($count -gt 0); $ui.HomeCount.Text = "$count"; Set-Show $ui.TodoNone (-not $all); $ui.TodoTitle.Text = if ($all -and -not $count) { '三步开服' } elseif ($count) { "需要处理 $count" } else { '需要处理' }
+    Set-Show $ui.HomeBadge ($count -gt 0); $ui.HomeCount.Text = "$count"; Set-Show $ui.TodoBusy ([bool]$Sync.Job); Set-Show $ui.TodoDone (-not $Sync.Job); Set-Show $ui.TodoNone (-not $all); $ui.TodoTitle.Text = if ($all -and -not $count) { '三步开服' } elseif ($count) { "需要处理 $count" } else { '需要处理' }
     if ($ui.Problems.Tag -eq "k$key") { return }
     $ui.Problems.Tag = "k$key"; $ui.Problems.Children.Clear()
     foreach ($p in $all) {
