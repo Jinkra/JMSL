@@ -466,14 +466,14 @@ const cubeFaces = (x, y, s) => {
   return [svg('path', { class: 't', d: top }), svg('path', { class: 'l', d: left }), svg('path', { class: 'r', d: right }), svg('path', { class: 'e', d: `M${x - w} ${y - s / 2}L${x} ${y}L${x + w} ${y - s / 2}M${x} ${y}V${y + s}` })]
 }
 
-/** 总览的沙盘：玩家、入口（代理）、子服、数据库摆在等距的地板上，和部署器里的是同一张。u 往右下，v 往右上。子服多于四个排两排，多于八个合成一个。 */
+/** 总览的沙盘：玩家、代理、子服、数据库摆在等距的地板上，和部署器里的是同一张。u 往右下，v 往右上。子服多于四个排两排，多于八个合成一个。 */
 function sandbox(list, front, base, people) {
   const Q = (u, v, z = 0) => [(u + v) * 58, (u - v) * 33.5 - z], line = (points, close) => 'M' + points.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L') + (close ? 'Z' : '')
   const block = (u, v, r, tall, z = 0, deep = r) => { const a = [u - r, v - deep], b = [u + r, v - deep], c = [u + r, v + deep], d = [u - r, v + deep], at = (p, h) => Q(...p, z + h)
     return [svg('path', { class: 'l', d: line([at(a, tall), at(a, 0), at(b, 0), at(b, tall)], true) }), svg('path', { class: 'r', d: line([at(b, tall), at(b, 0), at(c, 0), at(c, tall)], true) }), svg('path', { class: 't', d: line([at(a, tall), at(b, tall), at(c, tall), at(d, tall)], true) }), svg('path', { class: 'e', d: line([at(a, tall), at(b, tall), at(c, tall)]) + line([at(b, tall), at(b, 0)]) })] }
   // 左面上的指示灯，运行时轮流亮
   const lamps = (u, v, zs) => zs.map((z, i) => { const [x, y] = Q(u, v); return svg('path', { class: 's', style: `animation-delay:${-.45 * (zs.length - 1 - i)}s`, d: `M${(x - 17).toFixed(1)} ${(y + 2.8 - z).toFixed(1)}l7.5 4.3` }) })
-  // 入口是一座传送门：两根柱子、一根横梁，中间一片光幕，里面有光点往上飘
+  // 代理是一座传送门：两根柱子、一根横梁，中间一片光幕，里面有光点往上飘
   const gate = u => { const sheet = (v1, v2, z1, z2) => line([Q(u, v1, z1), Q(u, v2, z1), Q(u, v2, z2), Q(u, v1, z2)], true)
     return [...block(u, 0, .25, 7, 0, .57), ...block(u, .41, .125, 54, 7), svg('path', { class: 'veil', d: sheet(-.29, .29, 7, 61) }), ...[[-.2, 12], [.12, 23], [-.04, 35], [.19, 7]].map(([v, z], i) => svg('path', { class: 'spark', style: `animation-delay:${-.9 * i}s;animation-duration:${2.6 + .5 * (i % 3)}s`, d: sheet(v, v + .06, z, z + 5) })), ...block(u, -.41, .125, 54, 7), ...block(u, 0, .125, 13, 61, .535)] }
   const merged = list.length > 8, show = merged ? [{ id: '', name: list.length + ' 个子服', kind: ['bad', 'wait', 'up'].find(k => list.some(s => s.kind === k)) ?? 'off', note: list.filter(s => s.kind === 'up').length + ' 个在运行' }] : list
@@ -489,17 +489,17 @@ function sandbox(list, front, base, people) {
     nodes.push([u - v, g, svg('g', { class: 'name' }, text(47, name, ''), text(64, note, 'note'))])
   }
   if (front) wire([[0, 0], [from, 0]], front.kind)
-  // 主干跟着入口的颜色；远的先画，近的盖在上面，每一段都是离它最近的那个的颜色
+  // 主干跟着代理的颜色；远的先画，近的盖在上面，每一段都是离它最近的那个的颜色
   wire([[from, 0], [bus, 0]], front ? front.kind : show.some(s => s.kind === 'up') ? 'up' : 'off')
   show.map((s, i) => [s, spots[i]]).sort((a, b) => Math.abs(b[1][1]) - Math.abs(a[1][1])).forEach(([s, [u, v]]) => { wire([[bus, 0], [bus, v], [u, v]], s.kind); if (base) wire([[join + 1.25, 0], [join, 0], [join, v], [u, v]], s.kind === 'up' ? base.kind : 'off', true) })
   node(0, 0, people ? 'people' : 'off', [[-.27, .27], [-.27, -.27], [.27, .27], [.27, -.27]].sort((a, b) => a[0] - a[1] - b[0] + b[1]).map(([u, v], i) => svg('g', { class: i < people ? 'hop' : 'cube off', style: `animation-delay:${-.35 * i}s` }, ...block(u, v, .13, 22))), '玩家', people + ' 人在线', () => { location.hash = 'players' }, '看在线玩家')
-  if (front) node(from, 0, front.kind, gate(from), '入口', front.note)
+  if (front) node(from, 0, front.kind, gate(from), '代理', front.note)
   show.forEach((s, i) => node(...spots[i], s.kind, [...block(...spots[i], .36, 44), ...lamps(...spots[i], [14, 22, 30])], s.name, s.note, s.id && (() => showServer(s.id)), `看${s.name}`))
   if (base) node(join + 1.25, 0, base.kind, [0, 17, 34].flatMap(z => [...block(join + 1.25, 0, .36, 12, z), ...lamps(join + 1.25, 0, [z + 6])]), '数据库', base.note)
   const all = [[0, 0], [from, 0], ...spots, ...(base ? [[join + 1.25, 0], [join, spots[0]?.[1] ?? 0]] : [])].map(p => Q(...p)), xs = all.map(p => p[0]), ys = all.map(p => p[1]), left = Math.min(...xs) - 80, top = Math.min(...ys) - 94, floor = []
   for (let i = -24; i <= 30; i += 1.5) floor.push(line([Q(i, -26), Q(i, 26)]), line([Q(-24, i - 3), Q(30, i - 3)]))
   const glow = (id, color) => svg('radialGradient', { id: 'glow-' + id }, svg('stop', { offset: 0, 'stop-color': color, 'stop-opacity': .42 }), svg('stop', { offset: 1, 'stop-color': color, 'stop-opacity': 0 }))
-  return svg('svg', { viewBox: `${left} ${top} ${Math.max(...xs) + 80 - left} ${Math.max(...ys) + 76 - top}`, role: 'group', 'aria-label': '玩家、入口、服务器和数据库的连接情况' }, svg('defs', {}, glow('up', '#35b06a'), glow('wait', '#ffc93c'), glow('bad', '#ff4b35'), glow('proxy', '#9b5cff'), glow('gate', '#9b5cff'), glow('db', '#4b8bff')), svg('path', { class: 'floor', d: floor.join('') }),
+  return svg('svg', { viewBox: `${left} ${top} ${Math.max(...xs) + 80 - left} ${Math.max(...ys) + 76 - top}`, role: 'group', 'aria-label': '玩家、代理、服务器和数据库的连接情况' }, svg('defs', {}, glow('up', '#35b06a'), glow('wait', '#ffc93c'), glow('bad', '#ff4b35'), glow('proxy', '#9b5cff'), glow('gate', '#9b5cff'), glow('db', '#4b8bff')), svg('path', { class: 'floor', d: floor.join('') }),
     ...wires, ...nodes.sort((a, b) => a[0] - b[0]).map(n => n[1]), ...nodes.map(n => n[2]))
 }
 
@@ -612,10 +612,10 @@ async function statusPage(main, page) {
     if (s.step) return []
     const p = s.pending, tell = (bad, name, text, button, go) => ({ bad, name, text, button, go }), ask = '请到装服务器的那台电脑上打开部署器处理'
     return [
-      ...(s.database && !s.database.up ? [tell(true, '数据库没有运行', '玩家现在可能登录不了。' + ask)] : []), ...(s.proxy && !s.proxy.up && s.proxy.state !== 'starting' ? [tell(true, '入口没有打开', '玩家现在进不来。' + ask)] : []),
+      ...(s.database && !s.database.up ? [tell(true, '数据库没有运行', '玩家现在可能登录不了。' + ask)] : []), ...(s.proxy && !s.proxy.up && s.proxy.state !== 'starting' ? [tell(true, '代理没有运行', '玩家现在进不来。' + ask)] : []),
       ...s.servers.filter(x => x.problem).map(x => tell(true, `玩家进不了${x.name}`, '在部署器里点一次“一键部署”就能接好')), ...s.servers.filter(x => !x.up && !resting(x) && !x.problem && x.state !== 'starting').map(x => tell(true, x.name + (x.state === 'crashed' ? '意外停止了' : '没有开'), '点启动就能打开', '启动', () => power('start', x.id))),
-      ...(s.proxy?.up === false ? [] : shut().map(d => d.state === 'blocked' ? tell(true, d.name + '玩家连不上', '服务器开着，是网络不通，请检查域名和端口映射') : tell(true, d.name + '玩家连不上', '重启一次入口通常就好，在线玩家会断开', '重启入口', () => power('restart-proxy')))),
-      ...s.servers.filter(x => p.servers[x.id].length && x.up).map(x => tell(false, x.name + '改过设置', '重启以后才生效', '重启', () => power('restart', x.id))), ...(p.proxy.length ? [tell(false, '入口改过设置', '点一下就生效，不影响在线玩家', '生效', reloadProxy)] : []),
+      ...(s.proxy?.up === false ? [] : shut().map(d => d.state === 'blocked' ? tell(true, d.name + '玩家连不上', '服务器开着，是网络不通，请检查域名和端口映射') : tell(true, d.name + '玩家连不上', '重启一次代理通常就好，在线玩家会断开', '重启代理', () => power('restart-proxy')))),
+      ...s.servers.filter(x => p.servers[x.id].length && x.up).map(x => tell(false, x.name + '改过设置', '重启以后才生效', '重启', () => power('restart', x.id))), ...(p.proxy.length ? [tell(false, '代理改过设置', '点一下就生效，不影响在线玩家', '生效', reloadProxy)] : []),
       ...s.servers.filter(x => x.up && (x.tps < 19 || x.mspt > 45)).map(x => tell(false, x.name + '有点卡', '人多或机器忙的时候会这样', '看数据', () => { location.hash = 'data' })),
       ...(!s.launcher && Object.values(s.schedule).some(x => x.on) ? [tell(false, '定时不会执行', '部署器没有打开，请到那台电脑上打开它')] : []), ...(s.disk.used / s.disk.total > .9 ? [tell(false, '磁盘快满了', `只剩 ${gb(s.disk.total - s.disk.used)} GB，存满后存档会丢`)] : [])]
   }
@@ -636,11 +636,11 @@ async function statusPage(main, page) {
     const busy = !!s.step, live = s.servers.filter(x => x.up), all = everyone(), list = problems(s), bad = list.find(p => p.bad)
     title.textContent = busy ? s.step : bad ? bad.name : live.length ? '服务器都正常' : '服务器还没有开'
     note.textContent = busy ? '完成后这里会自动更新，不用刷新。' : `${all.length} 人在线，${live.length} / ${s.servers.length} 个服务器开着。`
-    // 颜色和部署器的沙盘一样：运行绿，停着灰，启动和重启黄，出问题红。入口运行时是紫色
+    // 颜色和部署器的沙盘一样：运行绿，停着灰，启动和重启黄，出问题红。代理运行时是紫色
     const doing = /重启|重新/.test(s.step) ? '正在重启' : /启动/.test(s.step) ? '正在启动' : '正在关闭', kind = x => busy && s.target === x.id || !x.up && x.state === 'starting' ? 'wait' : x.problem || !x.up && x.state === 'crashed' ? 'bad' : x.up ? 'up' : 'off'
     const front = s.proxy && kind({ ...s.proxy, id: 'proxy', problem: s.proxy.up && ['blocked', 'down'].includes(s.entrance?.java?.state) })
     const things = [s.servers.map(x => ({ id: x.id, name: x.name, kind: kind(x), note: busy && s.target === x.id ? doing : !x.up && x.state === 'starting' ? '正在启动' : x.problem ? '需要处理' : !x.up && x.state === 'crashed' ? '意外停止' : x.up ? `${x.players.length} 人` : phase(x.id) === 'before' ? moment(s.schedule[x.id].from) + ' 开' : '没有开' })),
-      s.proxy && { kind: { up: 'proxy', wait: 'gate' }[front] ?? front, note: front === 'wait' ? (busy && s.target === 'proxy' ? '正在重启' : '正在启动') : front === 'bad' ? (s.proxy.up ? '玩家连不上' : '意外停止') : s.proxy.up ? '已打开' : '没有打开' }, s.database && { kind: s.database.up ? 'db' : 'off', note: s.database.up ? '正常' : '没有运行' }, all.length]
+      s.proxy && { kind: { up: 'proxy', wait: 'gate' }[front] ?? front, note: front === 'wait' ? (busy && s.target === 'proxy' ? '正在重启' : '正在启动') : front === 'bad' ? (s.proxy.up ? '玩家连不上' : '意外停止') : s.proxy.up ? '运行中' : '没有运行' }, s.database && { kind: s.database.up ? 'db' : 'off', note: s.database.up ? '正常' : '没有运行' }, all.length]
     // 没有变化就不重画：连线的流动不会跳，键盘焦点也不会丢
     if (drawn !== JSON.stringify(things)) { drawn = JSON.stringify(things); sand.replaceChildren(sandbox(...things)) }
     if (told !== JSON.stringify(list)) { told = JSON.stringify(list); todo.replaceChildren(h('h2', {}, '需要处理'), ...list.map(p => h('div', { class: 'todo' + (p.bad ? ' bad' : '') }, h('div', { class: 'grow' }, h('b', {}, p.name), h('p', { class: 'small soft' }, p.text)), p.button && h('button', { onclick: p.go }, p.button)))) }
