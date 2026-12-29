@@ -529,7 +529,7 @@ function Update-Home($snap) {
     foreach ($b in $list | Where-Object Kind -eq 'backend') { if ($Cubes[$b.Id]) { Set-Cube $Cubes[$b.Id] $b.State ":$($b.Port)" } }
     if ($Cubes.backends) { $bs = @($list | Where-Object Kind -eq 'backend'); $n = @($bs | Where-Object State -eq 'up').Count; Set-Cube $Cubes.backends $(if ($n -eq $bs.Count) { 'up' } elseif ($n) { 'starting' } else { 'down' }) "$n 个在运行" }
     if ($Cubes.db) { Set-Cube $Cubes.db $(if ($snap.Db.Up) { 'db' } else { 'down' }) ":$($snap.Db.Port)" }
-    foreach ($k in $Wires.Keys) { Set-Wire $Wires[$k] ($Cubes[$k].Tag -replace '\d+\w*$') }
+    foreach ($k in @($Wires.Keys)) { Set-Wire $Wires[$k] ($Cubes[$k].Tag -replace '\d+\w*$') }
 
     foreach ($s in $list) {
         $r = $Rows[$s.Id]; $on = $s.State -eq 'up'; Set-Show $r (-not ($raw -and $s.Kind -eq 'backend'))
@@ -586,7 +586,7 @@ function Update-Addresses($list) {
 }
 # 地址旁边写玩家从外网能不能连上
 function Update-Doors {
-    foreach ($k in $DoorText.Keys) {
+    foreach ($k in @($DoorText.Keys)) {
         $now = switch ($Sync.Doors.$k) {
             'up' { 'Good', '已连接', '从外网测的，和玩家走同一条路' } 'local' { 'Good', '已连接', '没有写外网地址，只查了本机。把玩家用的地址写进 deploy\address.txt 就会从外网查' }
             'blocked' { 'Bad', '未连接', '服务器在运行，但从外网进不来，请检查域名和端口映射' } 'down' { 'Bad', '未连接', '代理没有运行，或这个入口没有启动。代理在运行时，重启一次代理通常能恢复' } default { 'Wait', '正在检查', '' }
@@ -932,7 +932,12 @@ function Open-Again {
 
 # ---------- 刷新 ----------
 $script:Started = $false; $script:Shape = ''
+# 换页、换主题也会触发刷新，可能插进还没画完的一次里。同一时间只画一次，漏掉的由半秒后的下一次补上
 function Update-Window {
+    if ($script:Drawing) { return }
+    $script:Drawing = $true; try { Update-All } finally { $script:Drawing = $false }
+}
+function Update-All {
     $t = $null
     while ($Sync.Toasts.TryDequeue([ref]$t)) { Show-Toast $t.Text $t.Bad; if ($Tray -and -not $Window.IsVisible) { $Tray.ShowBalloonTip(6000, $Brand.Name, $t.Text, $(if ($t.Bad) { 'Warning' } else { 'Info' })) } }
     if ($ShowMe -and $ShowMe.WaitOne(0)) { Show-Window }
@@ -955,7 +960,19 @@ function Update-Window {
     # 打开就自动启动还没运行的服务。新项目要先由用户点“一键部署”
     if (-not $script:Started) { $script:Started = $true; if ($Updated) { Show-Toast "已更新到 $Version" $false } elseif (-not $Demo -and -not $Test -and ($snap.Services | Where-Object Kind -eq 'backend') -and (-not $snap.Fresh -or ($snap.Services | Where-Object Kind -eq 'proxy'))) { $Sync.Jobs.Enqueue(@{ Kind = 'start-all' }) } }
 }
-$Timer = New-Object Windows.Threading.DispatcherTimer; $Timer.Interval = [TimeSpan]::FromMilliseconds(500); $Timer.Add_Tick({ Update-Window })
+$Timer = New-Object Windows.Threading.DispatcherTimer; $Timer.Interval = [TimeSpan]::FromMilliseconds(500);
+# 错误要在这里面接住，抛出去的话定时器就不再走了，画面会一直停着
+$Timer.Add_Tick({ try { Update-Window } catch { Save-Error $_.Exception $_.ScriptStackTrace } })
+# 界面上出一次错不该让整个窗口退出：记下准确位置，接着用。同一个错只记一次
+$Errors = @{}
+function Save-Error($e, [string]$at) {
+    if (-not $at) { $at = if ($e.ErrorRecord) { $e.ErrorRecord.ScriptStackTrace } else { $e.StackTrace } }; $text = "界面出错：$($e.Message)`r`n$at"
+    if ($Errors[$text]) { return }; $Errors[$text] = $true
+    [void]$Sync.Log.Add([pscustomobject]@{ Time = Get-Date; Text = "界面出错：$($e.Message)"; Level = 'error' })
+    try { [IO.File]::AppendAllText((Join-Path $Here 'launcher.log'), ('[{0:yyyy-MM-dd HH:mm:ss}] {1}' -f (Get-Date), $text) + "`r`n", (New-Object Text.UTF8Encoding $true)) } catch {}
+    $Sync.Toasts.Enqueue([pscustomobject]@{ Text = '界面刚才出了点错，不影响服务器。详情在 deploy\launcher.log'; Bad = $true })
+}
+if (-not $Test) { $Window.Dispatcher.Add_UnhandledException({ $_.Handled = $true; Save-Error $_.Exception }) }
 
 $ui.Min.Add_Click({ $Window.WindowState = 'Minimized' })
 $ui.Max.Add_Click({ $Window.WindowState = if ($Window.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' } })
