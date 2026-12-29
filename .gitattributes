@@ -5,3 +5,5 @@
 *.txt -text
 *.jar binary
 *.png binary
+*.ico binary
+*.cs -text

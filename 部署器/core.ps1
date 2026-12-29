@@ -144,7 +144,7 @@ function Get-McStatus([int]$port, [string]$to = '127.0.0.1', [int]$wait = 800) {
         $buf = New-Object byte[] $len; $got = 0
         while ($got -lt $len) { $n = $s.Read($buf, $got, $len - $got); if ($n -le 0) { throw 'eof' }; $got += $n }
         $j = [Text.Encoding]::UTF8.GetString($buf) | ConvertFrom-Json
-        [pscustomobject]@{ Online = $j.players.online; Max = $j.players.max }
+        [pscustomobject]@{ Online = $j.players.online; Max = $j.players.max; Names = @($j.players.sample | Where-Object { $_.name -match '^[\w.*-]{1,20}$' } | ForEach-Object name) }
     } catch { $null } finally { $c.Close() }
 }
 
@@ -319,7 +319,7 @@ $script:CpuLast = @{}
 function Get-Snapshot {
     $ports = Get-Listeners; $wait = Read-Waiting; $now = [DateTime]::UtcNow; $base = Get-Database; $tuning = Edit-Tuning; $plans = Edit-Schedule; $clock = Get-Beijing
     $list = foreach ($s in Get-Services) {
-        $o = [pscustomobject]@{ Id = $s.Id; Name = $s.Name; Kind = $s.Kind; Port = $s.Port; Dir = $s.Dir; State = 'down'; Online = 0; Max = 0; Memory = 0; Cpu = $null; Started = $null; Limit = 0; LimitWait = $null; ConfigWait = 0; Proc = $null; Joined = $s.Joined; Problem = $s.Problem; Blocked = $s.Blocked; Auto = $tuning.Auto -contains $s.Id; Elastic = $tuning.Elastic -contains $s.Id; ElasticNow = $false; Goal = 0; Plan = Get-TimePlan $s.Id $plans $clock; Tune = $null; Priority = '' }
+        $o = [pscustomobject]@{ Id = $s.Id; Name = $s.Name; Kind = $s.Kind; Port = $s.Port; Dir = $s.Dir; State = 'down'; Online = 0; Max = 0; Names = @(); Memory = 0; Cpu = $null; Started = $null; Limit = 0; LimitWait = $null; ConfigWait = 0; Proc = $null; Joined = $s.Joined; Problem = $s.Problem; Blocked = $s.Blocked; Auto = $tuning.Auto -contains $s.Id; Elastic = $tuning.Elastic -contains $s.Id; ElasticNow = $false; Goal = 0; Plan = Get-TimePlan $s.Id $plans $clock; Tune = $null; Priority = '' }
         if ($s.Kind -ne 'console') { $o.Limit = Get-RunMemory $s.Dir; if ($wait.ContainsKey($s.Id)) { $o.LimitWait = $wait[$s.Id] } }
         $p = if (-not $s.Blocked -and $ports.ContainsKey($s.Port)) { Get-Proc $ports[$s.Port] }
         if ($p) {
@@ -329,7 +329,7 @@ function Get-Snapshot {
                 if ($last -and $last.Pid -eq $p.Id) { $o.Cpu = [Math]::Max(0.0, ($t - $last.Cpu) / ($now - $last.At).TotalSeconds / [Environment]::ProcessorCount) }
                 $script:CpuLast[$s.Id] = @{ Pid = $p.Id; Cpu = $t; At = $now }
             } catch {}
-            if ($s.Kind -ne 'console') { $m = Get-McStatus $s.Port; if ($m) { $o.Online = [int]$m.Online; $o.Max = [int]$m.Max }; $o.ConfigWait = Get-ConfigWaiting $s.Id $o.Started }
+            if ($s.Kind -ne 'console') { $m = Get-McStatus $s.Port; if ($m) { $o.Online = [int]$m.Online; $o.Max = [int]$m.Max; $o.Names = @($m.Names) }; $o.ConfigWait = Get-ConfigWaiting $s.Id $o.Started }
             if ($s.Kind -eq 'backend') { $o.Tune = Get-Tune $s.Dir }
         } elseif (Find-Window $s) { $o.State = 'starting' }
         if ($s.Kind -eq 'backend') { $o.ElasticNow = Test-Elastic $s.Dir; if ($script:Elastic[$s.Id]) { $o.Goal = $script:Elastic[$s.Id] } }
@@ -473,14 +473,14 @@ function Start-Server($svc) {
     }
     $p = if ($svc.Kind -eq 'backend') { Get-Props $svc.Dir }
     if (-not $window) { Open-Window $svc; $Sync.Opening = '' }
-    Set-Detail "等待端口 $($svc.Port) 打开"
+    $began = Get-Date; Set-Detail "等待端口 $($svc.Port) 打开"
     # 第一次启动要下载原版文件、生成世界，多等一会儿
     $limit = switch ($svc.Kind) { 'backend' { if (Test-Path -LiteralPath (Join-Path $svc.Dir 'logs\latest.log')) { 300 } else { 1200 } } 'proxy' { 120 } default { 40 } }
     $script:Gone = 0
     Wait-Until {
         if (Test-Port $svc.Port) { return $true }
         # 窗口连着几次都找不到，说明启动失败已经退出，不用干等
-        if (Find-Window $svc) { $script:Gone = 0 } elseif (++$script:Gone -ge 8) { throw '启动失败，窗口已经退出。请看它的日志' }
+        if (Find-Window $svc) { $script:Gone = 0 } elseif (++$script:Gone -ge 8) { throw "启动失败，窗口已经退出$(Get-FailHint $svc.Dir $began)" }
         $false
     } $limit "超过 $limit 秒还没启动好，请看它的窗口"
     # 游戏端口在插件加载之前就打开了，RCON 要等插件和世界都加载完才打开
@@ -489,7 +489,7 @@ function Start-Server($svc) {
             Set-Detail '正在加载插件和世界'
             Wait-Until {
                 if (Test-Port ([int]$p['rcon.port'])) { return $true }
-                if (-not (Test-Port $svc.Port)) { throw '启动失败，加载时退出了。请看它的日志' }
+                if (-not (Test-Port $svc.Port)) { throw "启动失败，加载时退出了$(Get-FailHint $svc.Dir $began)" }
                 $false
             } $limit "超过 $limit 秒插件还没加载完，请看它的窗口"
         }
@@ -580,14 +580,14 @@ function Start-Database {
     if (Test-Port $base.Port) { Set-Detail '已经在运行'; return 'skip' }
     $db = Get-DbService
     if (-not $db) { throw '没找到 PostgreSQL 服务。删除 deploy\.setup-done 后重新打开部署器可以自动安装' }
-    if ($db.Status -ne 'Running') { try { Start-Service $db.Name } catch { throw '启动数据库需要管理员权限：右键 start-all.bat，以管理员身份运行一次' } }
+    if ($db.Status -ne 'Running') { try { Start-Service $db.Name } catch { throw '启动数据库需要管理员权限：右键 JMSL.exe，以管理员身份运行一次' } }
     Wait-Until { Test-Port $base.Port } 60 "数据库没有在 $($base.Port) 端口监听"
     Write-Log '数据库已启动'
 }
 function Stop-Database {
     $db = Get-DbService
     if (-not $db -or $db.Status -ne 'Running') { Set-Detail '本来就没有运行'; return 'skip' }
-    try { Stop-Service $db.Name -Force } catch { throw '停止数据库需要管理员权限：右键 start-all.bat，以管理员身份运行一次' }
+    try { Stop-Service $db.Name -Force } catch { throw '停止数据库需要管理员权限：右键 JMSL.exe，以管理员身份运行一次' }
     Write-Log '数据库已停止'
 }
 
@@ -624,7 +624,7 @@ function Export-Database {
 }
 
 # ---------- 任务线程：一次只做一件 ----------
-$JobNames = @{ 'deploy' = '正在部署服务器'; 'start-all' = '正在启动全部服务'; 'stop-all' = '正在关闭全部服务'; 'start' = '正在启动{0}'; 'stop' = '正在关闭{0}'; 'restart' = '正在重启{0}'; 'export' = '正在导出数据库'; 'db-start' = '正在启动数据库'; 'db-stop' = '正在停止数据库'; 'update' = '正在更新部署器' }
+$JobNames = @{ 'create' = '正在新建服务器'; 'deploy' = '正在部署服务器'; 'start-all' = '正在启动全部服务'; 'stop-all' = '正在关闭全部服务'; 'start' = '正在启动{0}'; 'stop' = '正在关闭{0}'; 'restart' = '正在重启{0}'; 'export' = '正在导出数据库'; 'db-start' = '正在启动数据库'; 'db-stop' = '正在停止数据库'; 'update' = '正在更新部署器' }
 
 function Invoke-Job($job) {
     $all = @(Get-Services); $svc = if ($job.Id) { Get-One $job.Id }; $backends = @($all | Where-Object Kind -eq 'backend')
@@ -644,6 +644,7 @@ function Invoke-Job($job) {
             # 远程控制面板启动失败不影响游戏服
             foreach ($r in $rest) { Invoke-Step $r.Step { Start-Server $r.Svc } -Optional:($r.Svc.Kind -eq 'console') }
         }
+        'create' { Invoke-Create $job.New }
         'deploy' { Invoke-Deploy }
         'stop-all' {
             $a = Add-Step '通知在线玩家'; $rest = @(foreach ($s in $backends + @($all | Where-Object Kind -eq 'proxy')) { @{ Step = Add-Step "关闭$($s.Name)"; Svc = $s } })
@@ -687,7 +688,9 @@ function Start-Worker {
     }
 }
 
+. (Join-Path $Source 'lines.ps1')
 . (Join-Path $Source 'deploy.ps1')
+. (Join-Path $Source 'create.ps1')
 . (Join-Path $Source 'tune.ps1')
 . (Join-Path $Source 'elastic.ps1')
 . (Join-Path $Source 'schedule.ps1')

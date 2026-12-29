@@ -5,7 +5,7 @@
 #       -SkipImport   不导入旧数据
 #       -NoDatabase   没有插件用到数据库，不装 PostgreSQL
 #       -JavaPort / -BedrockPort   要在防火墙放行的端口，填 0 不放行
-#       -Launched     由 start-all.bat 调起（成功后自动关闭窗口）
+#       -Launched     由 JMSL.exe 调起（成功后自动关闭窗口）
 #       -Root <路径>  服务端根目录（默认是本脚本的上一级）
 param(
     [switch]$ConfigOnly,
@@ -21,6 +21,10 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $PgVersion   = '17.9-1'
+# 官方安装包的 SHA-256，换版本时一起改（微软 winget 源里有登记）
+$PgHash      = '2166660AAADC7B71ED282F94C85ED047A81513807BDD4B01978ED1B02798A689'
+# 本仓库发行版里的同一个文件，能走 GitHub 加速线路
+$PgCopy      = "https://github.com/Jinkra/JMSL/releases/download/deps/postgresql-$PgVersion-windows-x64.exe"
 $PgMajor     = '17'
 $PgPrefix    = "C:\PostgreSQL\$PgMajor"
 $PgService   = "postgresql-$PgMajor"
@@ -28,6 +32,7 @@ $PgService   = "postgresql-$PgMajor"
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $Root) { $Root = Split-Path -Parent $Here }
 . (Join-Path $Here 'ui.ps1')
+. (Join-Path $Here 'lines.ps1')
 $DbName     = $DbUser = $Brand.Database
 $Dump       = Join-Path $Here $Brand.Dump
 $PwFile     = Join-Path $Here '.db-password'
@@ -37,7 +42,7 @@ $Stamp      = Get-Date -Format 'yyyyMMdd-HHmmss'
 function Die($m) {
     Step-Fail $m
     Write-Host ''
-    Write-Host '  部署没有完成。把上面的报错截图发给技术，修好后重新双击 start-all.bat 即可（已完成的步骤会跳过）。' -ForegroundColor Yellow
+    Write-Host '  部署没有完成。把上面的报错截图发给技术，修好后重新双击 JMSL.exe 即可（已完成的步骤会跳过）。' -ForegroundColor Yellow
     Read-Host '  按回车键退出' | Out-Null
     exit 1
 }
@@ -142,7 +147,7 @@ Initialize-UI '首次部署：安装运行环境'
 
 # ---------- 管理员检查 ----------
 $id = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not $id.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Die '需要管理员权限：请双击 start-all.bat 并在弹窗里点“是”' }
+if (-not $id.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Die '需要管理员权限：请双击 JMSL.exe 并在弹窗里点“是”' }
 
 $Tmp = Join-Path $env:TEMP 'jmsl-setup'
 New-Item -ItemType Directory -Force $Tmp | Out-Null
@@ -169,7 +174,9 @@ if ($javaOk) {
         $api = Invoke-RestMethod 'https://api.adoptium.net/v3/assets/latest/25/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse'
         $msi = Join-Path $Tmp 'temurin25.msi'
         Detail "下载 Java $($api[0].version.semver)"
-        Get-FileWithProgress $api[0].binary.installer.link $msi
+        $f = $api[0].binary.installer
+        if ($f.link -notmatch '^https://github\.com/adoptium/' -or $f.checksum -notmatch '^[0-9a-fA-F]{64}$') { throw '官方接口返回的内容不对' }
+        Get-FileWithProgress (Get-Lines $f.link) $msi $f.checksum
     } catch { Die "Java 下载失败：$($_.Exception.Message)" }
     $code = Invoke-Installer 'msiexec.exe' @('/i', "`"$msi`"", '/qn', 'ADDLOCAL=FeatureMain,FeatureEnvironment,FeatureJarFileRunWith,FeatureJavaHome') '正在安装 Java'
     if ($code -ne 0) { Die "Java 安装失败，退出码 $code" }
@@ -190,11 +197,11 @@ if ($svc) {
     $su = if (Test-Path $SuPwFile) { [IO.File]::ReadAllText($SuPwFile).Trim() } else { New-Password }
     Write-Utf8 $SuPwFile $su
     $exe = Join-Path $Tmp "postgresql-$PgVersion.exe"
-    if (Test-Path $exe) {
+    if ((Test-Path $exe) -and (Test-Hash $exe $PgHash)) {
         Detail '安装包已下载过，直接使用'
     } else {
         Detail "下载 PostgreSQL $PgVersion（约 370MB）"
-        try { Get-FileWithProgress "https://get.enterprisedb.com/postgresql/postgresql-$PgVersion-windows-x64.exe" $exe }
+        try { Get-FileWithProgress (Get-Lines "https://get.enterprisedb.com/postgresql/postgresql-$PgVersion-windows-x64.exe" (@("JMSL 副本|$PgCopy") + @($GitHubRelays.Keys | ForEach-Object { "$_|$($GitHubRelays[$_])$PgCopy" }))) $exe $PgHash }
         catch { Die "PostgreSQL 下载失败：$($_.Exception.Message)" }
     }
     $pgArgs = @('--mode', 'unattended', '--unattendedmodeui', 'none', '--superpassword', $su,

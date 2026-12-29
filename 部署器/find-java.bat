@@ -9,7 +9,7 @@ for /d %%D in ("C:\Program Files\Eclipse Adoptium\jdk-25*" "C:\Program Files\Jav
 if not defined JAVA if defined JAVA_HOME call :check "%JAVA_HOME%\bin\java.exe"
 if not defined JAVA for /f "delims=" %%J in ('where java 2^>nul') do if not defined JAVA call :check "%%J"
 if not defined JAVA (
-    echo [ERROR] Java 25+ not found. Open start-all.bat to install it, or edit deploy\find-java.bat
+    echo [ERROR] Java 25+ not found. Open JMSL.exe to install it, or edit deploy\find-java.bat
     exit /b 1
 )
 exit /b 0

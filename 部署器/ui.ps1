@@ -105,75 +105,17 @@ function Format-Size([double]$bytes) {
     else { '{0:0} KB' -f ($bytes / 1KB) }
 }
 
-function Show-Bar([double]$done, [double]$total, [double]$seconds, [double]$got = -1) {
-    $n = 30
-    if ($got -lt 0) { $got = $done }
-    $speed = if ($seconds -gt 0) { $got / $seconds } else { 0 }
-    if ($total -gt 0) {
-        $p = [Math]::Min(1.0, [double]$done / $total)
-        $f = [Math]::Floor($n * $p)
-        $eta = if ($speed -gt 0) { [TimeSpan]::FromSeconds(($total - $done) / $speed).ToString('mm\:ss') } else { '--:--' }
-        $text = '        [' + ('#' * $f) + ('-' * ($n - $f)) + ('] {0,3:0}%  {1} / {2}  {3}/s  剩余 {4}   ' -f ($p * 100), (Format-Size $done), (Format-Size $total), (Format-Size $speed), $eta)
-    } else {
-        $text = "        已下载 $(Format-Size $done)  $(Format-Size $speed)/s   "
+# 多线路下载，在同一行刷新进度。$lines 和校验见 lines.ps1
+function Get-FileWithProgress($lines, [string]$out, [string]$hash) {
+    $show = {
+        param($t)
+        # 截到窗口宽度以内，否则会折行，每次刷新都变成新的一行
+        $text = "        $t"; $max = [Math]::Max(20, $Host.UI.RawUI.WindowSize.Width - 2)
+        while ((Get-TextWidth $text) -gt $max) { $text = $text.Substring(0, $text.Length - 1) }
+        Write-Host ("`r" + (Format-Pad $text $max)) -ForegroundColor Cyan -NoNewline
     }
-    # 截到窗口宽度以内，否则会折行，每次刷新都变成新的一行
-    $max = [Math]::Max(20, $Host.UI.RawUI.WindowSize.Width - 2)
-    while ((Get-TextWidth $text) -gt $max) { $text = $text.Substring(0, $text.Length - 1) }
-    Write-Host ("`r" + $text) -ForegroundColor Cyan -NoNewline
-}
-
-# 带进度条的下载
-function Get-FileWithProgress([string]$url, [string]$out) {
-    $part = "$out.part"
-    # 优先用系统自带 curl：断点续传、卡住自动重连，比 .NET 单连接快且稳
-    $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
-    if (Test-Path $curl) {
-        $total = 0
-        try {
-            $h = & $curl -sIL --ssl-no-revoke -A JMSL-Deployer --connect-timeout 15 $url 2>$null
-            $cl = $h | Where-Object { $_ -match '^content-length:\s*(\d+)' } | Select-Object -Last 1
-            if ($cl -match '(\d+)\s*$') { $total = [long]$Matches[1] }
-        } catch {}
-        $sw = [Diagnostics.Stopwatch]::StartNew()
-        $start = if (Test-Path $part) { (Get-Item $part).Length } else { 0 }
-        for ($try = 1; $try -le 8; $try++) {
-            $p = Start-Process $curl -PassThru -WindowStyle Hidden -ArgumentList @('-sL', '--ssl-no-revoke', '-A', 'JMSL-Deployer',
-                '--connect-timeout', '15', '--speed-time', '30', '--speed-limit', '10000', '-C', '-', '-o', "`"$part`"", "`"$url`"")
-            while (-not $p.HasExited) {
-                Start-Sleep -Milliseconds 300
-                $now = if (Test-Path $part) { (Get-Item $part).Length } else { 0 }
-                Show-Bar $now $total $sw.Elapsed.TotalSeconds ($now - $start)
-            }
-            $now = if (Test-Path $part) { (Get-Item $part).Length } else { 0 }
-            if ($p.ExitCode -eq 0 -and ($total -le 0 -or $now -ge $total)) { break }
-        }
-        Write-Host ''
-        $len = if (Test-Path $part) { (Get-Item $part).Length } else { 0 }
-        if ($len -le 0 -or ($total -gt 0 -and $len -ne $total)) { throw '下载不完整（已自动重试 8 次），请检查网络后重试，下次会接着下' }
-        Move-Item $part $out -Force
-        return
-    }
-    $req = [Net.HttpWebRequest]::Create($url)
-    $req.AllowAutoRedirect = $true
-    $req.UserAgent = 'JMSL-Deployer'
-    $req.Timeout = 30000
-    $resp = $req.GetResponse()
-    $total = $resp.ContentLength
-    $in = $resp.GetResponseStream()
-    $fs = [IO.File]::Create($part)
-    try {
-        $buf = New-Object byte[] 262144
-        $done = 0; $sw = [Diagnostics.Stopwatch]::StartNew(); $last = -1000
-        while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) {
-            $fs.Write($buf, 0, $n); $done += $n
-            if ($sw.ElapsedMilliseconds - $last -ge 250) { $last = $sw.ElapsedMilliseconds; Show-Bar $done $total $sw.Elapsed.TotalSeconds }
-        }
-        Show-Bar $done $total $sw.Elapsed.TotalSeconds
-        Write-Host ''
-    } finally { $fs.Close(); $in.Close(); $resp.Close() }
-    if ($total -gt 0 -and (Get-Item $part).Length -ne $total) { throw '下载不完整，请重试' }
-    Move-Item $part $out -Force
+    try { $used = Get-Fast $lines $out { param($f) Test-Hash $f $hash } $show } finally { Write-Host '' }
+    Detail "下载完成，线路：$used"
 }
 
 # 一边等待一边显示转圈和用时；$until 返回 $true 时结束。超时返回 $false

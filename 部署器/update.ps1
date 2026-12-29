@@ -1,16 +1,17 @@
-﻿# 检查更新：从 GitHub 的发行版找新版，自动下载并核对 SHA-256，用户点“更新”才安装。由 core.ps1 加载。
+﻿# 检查更新：从 GitHub 的发行版找新版，用最快的线路下载并核对 SHA-256，用户点“更新”才安装。由 core.ps1 加载。
 # 只换部署器和控制面板的程序，不碰子服、代理和任何设置。换之前留一份在 deploy\上一版，中途失败会换回来。
 
 # 发新版时改这里，工具\pack-release.py 会核对
-$Version = '1.4.0'
+$Version = '1.6.1'
 . (Join-Path $PSScriptRoot 'brand.ps1')
 
 # ---------- 检查和下载 ----------
-function Get-ReleaseFile([string]$url, [string]$file) { Invoke-WebRequest $url -OutFile $file -UseBasicParsing -UserAgent $Agent -TimeoutSec 60 }
+function Get-ReleaseFile([string]$url, [string]$file) { Invoke-WebRequest $url -OutFile $file -UseBasicParsing -UserAgent $Agent -TimeoutSec 30 }
+# 版本号和校验值只从 GitHub 读，不走加速线路：中转站要是能改校验值，就能塞假的安装包。
 # 先读发行版附带的 latest.json，格式和接口一样。接口每个 IP 每小时只能查 60 次，共用代理的人很容易用完，只在读不到文件时才用
 function Get-Release {
     $f = Join-Path $Here 'cache\latest.json'; [void](New-Item -ItemType Directory (Split-Path $f) -Force)
-    try { Get-ReleaseFile $Brand.Latest $f; return [IO.File]::ReadAllText($f) | ConvertFrom-Json } catch {}
+    foreach ($n in 1..2) { try { Get-ReleaseFile $Brand.Latest $f; return [IO.File]::ReadAllText($f) | ConvertFrom-Json } catch { if ($Sync.Exit) { throw } } }
     if (-not $Brand.Api) { throw "读不到更新信息，可能连不上 GitHub" }
     try { Get-Json $Brand.Api }
     catch { throw $(if ("$_" -match 'rate limit') { 'GitHub 限制了这个网络的查询次数，过一会儿再试' } else { "连不上 GitHub（$($_.Exception.Message)）" }) }
@@ -34,10 +35,8 @@ function Find-Update {
     $cache = Join-Path $Here 'cache'; [void](New-Item -ItemType Directory $cache -Force); $file = Join-Path $cache $a.name
     if (-not (Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file).Hash -ne $hash) {
         if ($Sync.Update.State -ne 'ready') { $Sync.Update = @{ State = 'loading'; Version = $v } }
-        foreach ($n in 1..3) { try { Get-ReleaseFile $a.browser_download_url "$file.part"; break } catch { if ($n -eq 3 -or $Sync.Exit) { throw }; Start-Sleep -Seconds 2 } }
-        if ((Get-FileHash -LiteralPath "$file.part").Hash -ne $hash) { Remove-Item -LiteralPath "$file.part"; throw '安装包校验不对，可能没下载完整' }
-        Move-Item -LiteralPath "$file.part" $file -Force
-        Write-Log "已下载新版 $v"
+        $used = Get-Fast (Get-Lines $a.browser_download_url) $file { param($p) Test-Hash $p $hash } { param($t) if ($Sync.Update.State -eq 'loading') { $Sync.Update.Text = $t } } { $Sync.Exit }
+        Write-Log "已下载新版 $v（$used）"
     }
     @{ State = 'ready'; Version = $v; File = $file; Hash = $hash; Changes = Get-Changes $r.body; Page = $Brand.Page -f $v }
 }

@@ -5,3 +5,5 @@ testserver*/
 tmp/
 控制台/管理面板预览*.html
 部署器/demo/
+部署器/exe/JMSL.exe
+部署器/exe/jmsl-exe.jar
