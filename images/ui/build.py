@@ -21,6 +21,7 @@ MARK = ('<path d="M5.5 62V79.5L20.5 94.5H45.5L60.5 79.5V0M95.5 100V0M168.5 100V0
 ICON = {
     'download': 'M12 4v11M7.5 10.5 12 15l4.5-4.5M4 20h16',
     'start': 'M7 4.5v15l12-7.5z',
+    'site': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
     'issue': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5v5.5M12 16.4v.1',
     'how': 'M9 4h6v5H9zM3 15h6v5H3zM15 15h6v5h-6zM12 9v3M6 15v-3h12v3',
     'ports': 'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3',
@@ -57,7 +58,7 @@ T = {
     alt='JMSL：选好核心和版本，点一次，群组服就搭好了',
     cards=[('一键部署', '自动下载核心和 Java，配好代理、', '端口和防火墙，再依次启动'), ('自动管内存和性能', '按实际占用伸缩内存，不用重启；', '卡顿时降视距，空闲后恢复'), ('定时开放', '到点自动开服，关服前提醒，', '把玩家送回大厅再关'), ('平滑重启', '重启子服时玩家先去大厅，', '启动好再送回来'), ('连接状态', '检查 Java 版和基岩版玩家', '能不能连上，断了写明原因'), ('远程控制面板', '在浏览器里管理所有子服、', '玩家、权限组、配置和备份')],
     steps=[('下载并解压', '完整解压，', '不要在压缩包里运行'), ('新建服务器', '双击 JMSL.exe，', '选核心和游戏版本'), ('创建并启动', '下载、配置、启动，', '剩下的交给 JMSL')],
-    btn=('下载最新版', '快速开始', '反馈问题'),
+    btn=('下载最新版', '官网', '快速开始', '反馈问题'),
     arch=dict(java='Java 版玩家', bed='基岩版玩家', admin='管理员的浏览器', host='同一台 Windows 机器', proxy='Velocity 代理', fwd='转发密钥',
               db='数据库', dbd='权限组 · 账号', lobby='大厅', sub='子服', local='只监听 127.0.0.1', dep='部署器', depd='启停 · 内存 · 定时开放', pan='远程控制面板', pand='玩家 · 配置 · 备份')),
  'zh-TW': dict(
@@ -65,7 +66,7 @@ T = {
     alt='JMSL：選好核心和版本，按一下，群組伺服器就架好了',
     cards=[('一鍵部署', '自動下載核心和 Java，設好代理、', '連接埠和防火牆，再依序啟動'), ('自動管理記憶體和效能', '依實際用量伸縮記憶體，不必重啟；', '卡頓時降低視距，閒置後恢復'), ('定時開放', '時間到自動開服，關服前提醒，', '先把玩家送回大廳再關'), ('平順重啟', '重啟分流時玩家先到大廳，', '啟動好再送回來'), ('連線狀態', '檢查 Java 版和基岩版玩家', '能不能連上，斷線會寫明原因'), ('遠端控制面板', '在瀏覽器裡管理所有分流、', '玩家、權限群組、設定和備份')],
     steps=[('下載並解壓縮', '完整解壓縮，', '不要在壓縮檔裡執行'), ('新增伺服器', '按兩下 JMSL.exe，', '選核心和遊戲版本'), ('建立並啟動', '下載、設定、啟動，', '剩下的交給 JMSL')],
-    btn=('下載最新版', '快速開始', '回報問題'),
+    btn=('下載最新版', '官方網站', '快速開始', '回報問題'),
     arch=dict(java='Java 版玩家', bed='基岩版玩家', admin='管理員的瀏覽器', host='同一台 Windows 機器', proxy='Velocity 代理', fwd='轉發密鑰',
               db='資料庫', dbd='權限群組 · 帳號', lobby='大廳', sub='分流', local='只監聽 127.0.0.1', dep='部署器', depd='啟停 · 記憶體 · 定時開放', pan='遠端控制面板', pand='玩家 · 設定 · 備份')),
  'en': dict(
@@ -73,7 +74,7 @@ T = {
     alt='JMSL: pick your server software, click once, and your network is up',
     cards=[('One-click deploy', 'Downloads server software and Java, then', 'sets up the proxy, ports and firewall'), ('Memory and performance', 'Resizes memory with no restart, and', 'lowers view distance under lag'), ('Scheduled hours', 'Opens on time, warns before closing,', 'and returns players to the lobby first'), ('Smooth restarts', 'Players wait in the lobby and are', 'sent back once the server is ready'), ('Connection check', 'Shows whether Java and Bedrock', 'players can join, and why if they can’t'), ('Remote panel', 'Manage servers, players, ranks,', 'settings and backups in your browser')],
     steps=[('Download and unzip', 'Extract everything first.', 'Don’t run it from the zip'), ('Create a server', 'Open JMSL.exe, then choose', 'the software and version'), ('Create and start', 'Download, setup, launch:', 'JMSL does the rest')],
-    btn=('Download', 'Quick start', 'Get help'),
+    btn=('Download', 'Website', 'Quick start', 'Get help'),
     arch=dict(java='Java players', bed='Bedrock players', admin='Admin’s browser', host='One Windows machine', proxy='Velocity proxy', fwd='forwarding secret',
               db='Database', dbd='ranks · accounts', lobby='Lobby', sub='Server', local='127.0.0.1 only', dep='Launcher', depd='power · memory · schedule', pan='Remote panel', pand='players · settings')),
  'ja': dict(
@@ -81,7 +82,7 @@ T = {
     alt='JMSL：ソフトとバージョンを選んでワンクリック。これで完成',
     cards=[('ワンクリック構築', 'サーバーソフトと Java を自動で入れ、', 'プロキシ、ポートなどを設定'), ('メモリと性能を自動で管理', '再起動なしでメモリを増減。', '重い時は描画距離を下げ、後で戻す'), ('時間指定の公開', '時刻になると自動で起動。終了前に', '知らせ、ロビーへ戻してから停止'), ('スムーズな再起動', '再起動中はロビーで待機。', '準備ができたら元のサーバーへ'), ('接続チェック', 'Java 版と統合版から入れるか確認。', '入れない時は理由も表示'), ('リモートパネル', 'サーバー、プレイヤー、権限、設定、', 'バックアップをブラウザで管理')],
     steps=[('ダウンロードして展開', '必ずすべて展開する。', 'zip の中では実行しない'), ('サーバーを新規作成', 'JMSL.exe を開き、', 'ソフトとバージョンを選ぶ'), ('作成して起動', 'ダウンロードから起動まで、', 'あとは JMSL にお任せ')],
-    btn=('ダウンロード', 'クイックスタート', '問題を報告'),
+    btn=('ダウンロード', '公式サイト', 'クイックスタート', '問題を報告'),
     arch=dict(java='Java 版プレイヤー', bed='統合版プレイヤー', admin='管理者のブラウザ', host='1 台の Windows マシン', proxy='Velocity プロキシ', fwd='転送シークレット',
               db='データベース', dbd='権限 · アカウント', lobby='ロビー', sub='サーバー', local='127.0.0.1 のみ', dep='ランチャー', depd='起動 · メモリ · 時間指定', pan='リモートパネル', pand='プレイヤー · 設定 · 保存')),
 }
@@ -318,7 +319,7 @@ def button(lang, i, theme):
     s, main, c = T[lang]['btn'][i], i == 0, THEME[theme]
     x = 100 - (28 + sum(15.5 if ord(k) > 0x2e7f else 8.6 for k in s)) / 2
     return svg(lang, 200, 48, f'<rect x="1" y="1" width="198" height="46" rx="23" fill="{GOLD if main else "none"}" stroke="{GOLD if main else c["wire"]}" stroke-width="1.5"/>'
-               + icon(['download', 'start', 'issue'][i], round(x), 14, 20, '#1c1602' if main else c['gold']) + text(round(x) + 28, 29.5, s, 15.5, '#1c1602' if main else c['ink'], 650), s)
+               + icon(['download', 'site', 'start', 'issue'][i], round(x), 14, 20, '#1c1602' if main else c['gold']) + text(round(x) + 28, 29.5, s, 15.5, '#1c1602' if main else c['ink'], 650), s)
 
 def nav(lang, i, theme):
     s, c = NAV_TEXT[lang].split('|')[i], THEME[theme]
@@ -359,7 +360,7 @@ for lang in T:
     for th in THEME:
         out |= {f'scene-{n}-{th}': scene(lang, i, th) for i, n in enumerate(SCENES)}
         out |= {f'step-{i+1}-{th}': step(lang, i, th) for i in range(3)}
-        out |= {f'btn-{n}-{th}': button(lang, i, th) for i, n in enumerate(['download', 'start', 'issue'])}
+        out |= {f'btn-{n}-{th}': button(lang, i, th) for i, n in enumerate(['download', 'site', 'start', 'issue'])}
         out |= {f'{k}-{i+1}-{th}': card(lang, k, i, th) for k in ('mode', 'hours', 'status', 'data', 'update') for i in range(3)}
         out |= {'may-' + th: terms(lang, True, th), 'not-' + th: terms(lang, False, th)}
         out |= {f'nav-{n}-{th}': nav(lang, i, th) for i, n in enumerate(NAV)}

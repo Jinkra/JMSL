@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/Jinkra/JMSL/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/btn-download-dark.svg"><img src="images/ui/ja/btn-download-light.svg" width="200" alt="ダウンロード"></picture></a>
+  <a href="https://jmsl.slatt.cn/ja/"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/btn-site-dark.svg"><img src="images/ui/ja/btn-site-light.svg" width="200" alt="公式サイト"></picture></a>
   <a href="#クイックスタート"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/btn-start-dark.svg"><img src="images/ui/ja/btn-start-light.svg" width="200" alt="クイックスタート"></picture></a>
   <a href="https://github.com/Jinkra/JMSL/issues"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/btn-issue-dark.svg"><img src="images/ui/ja/btn-issue-light.svg" width="200" alt="問題を報告"></picture></a>
 </p>

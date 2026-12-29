@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/Jinkra/JMSL/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/btn-download-dark.svg"><img src="images/ui/zh-CN/btn-download-light.svg" width="200" alt="下载最新版"></picture></a>
+  <a href="https://jmsl.slatt.cn/"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/btn-site-dark.svg"><img src="images/ui/zh-CN/btn-site-light.svg" width="200" alt="官网"></picture></a>
   <a href="#快速开始"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/btn-start-dark.svg"><img src="images/ui/zh-CN/btn-start-light.svg" width="200" alt="快速开始"></picture></a>
   <a href="https://github.com/Jinkra/JMSL/issues"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/btn-issue-dark.svg"><img src="images/ui/zh-CN/btn-issue-light.svg" width="200" alt="反馈问题"></picture></a>
 </p>
