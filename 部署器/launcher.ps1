@@ -1,11 +1,11 @@
-﻿# JMSL 服务器部署器。由 start-all.bat 调用：打开窗口，自动启动还没运行的服务。
+﻿# JMSL 服务器部署器。由 JMSL.exe 调用（start-all.bat 是备用入口）：打开窗口，自动启动还没运行的服务。
 #   -Root  开服包目录，默认是本文件所在 deploy 的上一级
 #   -Demo  演示模式：全部用假数据，不碰任何服务器。-Scene multi 是多个子服，new 是还没部署的新项目
 #   -Test  测试用：不显示窗口，改为执行这个脚本
 #   -Updated  更新后自己重新打开时用：等旧窗口退出，不自动启动没运行的服务
 param([string]$Root, [switch]$Demo, [string]$Scene, [string]$Test, [switch]$Updated)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Microsoft.VisualBasic
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Microsoft.VisualBasic, System.Windows.Forms, System.Drawing, System.IO.Compression, System.IO.Compression.FileSystem
 Add-Type -Namespace Jmsl -Name Native -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
@@ -15,11 +15,14 @@ static long lastIdle, lastAll;
 public static double Cpu() { long i, k, u; GetSystemTimes(out i, out k, out u); long all = k + u, da = all - lastAll, di = i - lastIdle; bool first = lastAll == 0; lastAll = all; lastIdle = i; return first || da <= 0 ? 0 : 1.0 - (double)di / da; }
 '@
 $Source = $PSScriptRoot; . (Join-Path $Source 'brand.ps1'); $Console = [Jmsl.Native]::GetConsoleWindow()
+# 由 exe 打开时没有黑色窗口，出错改用弹窗
+$Exe = $env:JMSL_EXE; $env:JMSL_EXE = $null
 if (-not $Root) { $Root = Split-Path -Parent $Source }
 if ($Demo) { . (Join-Path $Source 'demo-files.ps1'); $Root = New-DemoRoot $Scene }
 $Root = (Resolve-Path $Root).ProviderPath
 $Here = Join-Path $Root 'deploy'
 trap {
+    if ($Exe -and -not $Test) { [void][Windows.MessageBox]::Show("JMSL 出错了：$_`n`n$($_.ScriptStackTrace)", $Brand.Title); [Environment]::Exit(1) }
     # 出错时把黑色窗口放出来，不然什么都看不到
     [void][Jmsl.Native]::ShowWindow($Console, 5)
     Write-Host "部署器出错：$_" -ForegroundColor Red; Write-Host $_.ScriptStackTrace
@@ -32,19 +35,22 @@ if (-not $Demo -and -not $Test) {
     $name = 'Global\JMSL-Launcher-' + [BitConverter]::ToString([Security.Cryptography.MD5]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Root.ToLower()))).Replace('-', '').Substring(0, 16)
     $Lock = New-Object Threading.Mutex($false, $name)
     $mine = try { $Lock.WaitOne($(if ($Updated) { 20000 } else { 0 })) } catch [Threading.AbandonedMutexException] { $true }
-    if (-not $mine) { [void][Windows.MessageBox]::Show('部署器已经打开了，请切换到那个窗口。', $Brand.Title); exit 0 }
+    # 已经开着就把那个窗口叫出来。它可能开在别的登录用户那里，叫不到时只提示
+    $bell = $name -replace '^Global', 'Local'
+    if (-not $mine) { try { [void][Threading.EventWaitHandle]::OpenExisting($bell).Set() } catch { [void][Windows.MessageBox]::Show('JMSL 已经打开了，请切换到那个窗口。', $Brand.Title) }; exit 0 }
+    $ShowMe = New-Object Threading.EventWaitHandle($false, 'AutoReset', $bell)
 }
 if (-not $Test) { [void][Jmsl.Native]::SetProcessDPIAware(); [void][Jmsl.Native]::ShowWindow($Console, 0) }
 
 # ---------- 后台线程 ----------
 $Sync = [hashtable]::Synchronized(@{
-    Snapshot = $null; MonitorError = ''; Address = ''; Job = ''; JobFailed = $false; Exit = $false; Opening = ''; Update = @{ State = '' }; CheckNow = $false; Restart = $false; Doors = $null
+    Snapshot = $null; MonitorError = ''; Address = ''; Job = ''; JobFailed = $false; Exit = $false; Opening = ''; Update = @{ State = '' }; CheckNow = $false; Restart = $false; Doors = $null; CoreAsk = ''; Cores = [hashtable]::Synchronized(@{})
     Steps = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList)); Log = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList))
     Jobs = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'; Commands = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'
     Toasts = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'; Replies = New-Object 'Collections.Concurrent.ConcurrentQueue[object]'
 })
 if ($Demo) { $Sync.Fake = New-DemoState $Scene }
-$Threads = foreach ($entry in 'Start-Monitor', 'Start-Worker', 'Start-Updater', 'Start-Doors') {
+$Threads = foreach ($entry in 'Start-Monitor', 'Start-Worker', 'Start-Updater', 'Start-Doors', 'Start-Cores') {
     $ps = [PowerShell]::Create()
     [void]$ps.AddScript({ param($Sync, $Root, $Here, $Source, $Extra, $Entry)
         try { . (Join-Path $Source 'core.ps1'); if ($Extra) { . $Extra }; & $Entry } catch { $Sync.MonitorError = "$_ $($_.ScriptStackTrace)" } })
@@ -58,11 +64,11 @@ $ui = @{}
 foreach ($m in [regex]::Matches([IO.File]::ReadAllText((Join-Path $Source 'window.xaml')), 'x:Name="([A-Z]\w+)"')) { $n = $m.Groups[1].Value; if ($n.Length -gt 1 -and $Window.FindName($n)) { $ui[$n] = $Window.FindName($n) } }
 $logo = New-Object Windows.Media.Imaging.BitmapImage
 $logo.BeginInit(); $logo.CacheOption = 'OnLoad'; $logo.UriSource = New-Object Uri (Join-Path $Source 'logo.png'); $logo.EndInit()
-$ui.Logo.Source = $logo; $Window.Icon = $logo; $Window.Title = $Brand.Title; $ui.BrandName.Text = $Brand.Name; $ui.Author.ToolTip = $Brand.Author -replace '^https://'
+$ui.Logo.Source = $logo; $ui.WordLogo.Source = $logo; if (-not $Exe) { $Window.Icon = $logo }; $Window.Title = $Brand.Title; $ui.BrandName.Text = $Brand.Name; $ui.Author.ToolTip = $Brand.Author -replace '^https://'
 if ($Brand.Wordmark) { foreach ($k in 'Line', 'Fill', 'Gold') { $ui["Word$k"].Data = [Windows.Media.Geometry]::Parse($Brand.Wordmark[$k]) }; $ui.LogoRow.Visibility = 'Collapsed'; $ui.Wordmark.Visibility = 'Visible' }
 
-# 界面只用里面的时间函数和版本号
-. (Join-Path $Source 'schedule.ps1'); . (Join-Path $Source 'update.ps1')
+# 界面只用里面的时间函数、版本号和新建时的检查
+. (Join-Path $Source 'schedule.ps1'); . (Join-Path $Source 'update.ps1'); . (Join-Path $Source 'create.ps1')
 function Get-Brush([string]$key) { $ui.Root.FindResource($key) }
 function New-Part([string]$xaml) { [Windows.Markup.XamlReader]::Parse(($xaml -replace '^<(\w+)', '<$1 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"')) }
 function Set-Show($element, [bool]$on) { $element.Visibility = if ($on) { 'Visible' } else { 'Collapsed' } }
@@ -89,7 +95,7 @@ function Show-Toast([string]$text, [bool]$bad) {
 function Add-Job($job) { if ($Sync.Job) { Show-Toast "$($Sync.Job)，请等它完成" $true; return }; $ui.StepsCard.Tag = 'open'; $Sync.Jobs.Enqueue($job) }
 
 # ---------- 页面切换 ----------
-$Pages = [ordered]@{ NavHome = 'PageHome'; NavLog = 'PageLog'; NavMemory = 'PageMemory'; NavTime = 'PageTime'; NavDb = 'PageDb'; NavHistory = 'PageHistory' }
+$Pages = [ordered]@{ NavHome = 'PageHome'; NavNew = 'PageNew'; NavLog = 'PageLog'; NavMemory = 'PageMemory'; NavTime = 'PageTime'; NavDb = 'PageDb'; NavHistory = 'PageHistory' }
 foreach ($n in $Pages.Keys) { $ui[$n].Add_Checked({ foreach ($k in $Pages.Keys) { Set-Show $ui[$Pages[$k]] $ui[$k].IsChecked }; Update-Window }) }
 
 # ---------- 总览 ----------
@@ -258,12 +264,13 @@ function Update-Home($snap) {
     $shut = @(if ($Sync.Doors.Java -in 'blocked', 'down') { 'Java 版' }; if ($snap.Bedrock -and $Sync.Doors.Bedrock -in 'blocked', 'down') { '基岩版' })
     $busy = [bool]$Sync.Job
     $empty = -not $snap.Fresh -and -not ($list | Where-Object Kind -eq 'backend'); $first = -not ($list | Where-Object Kind -eq 'proxy')
-    $title = if ($busy) { $Sync.Job } elseif ($empty) { '先放入子服' } elseif ($snap.Fresh -and $first) { "找到 $($snap.Fresh.Count) 个子服" } elseif (-not $down -and -not $starting) { if ($shut) { "$($shut -join '、')未连接" } else { '全部运行正常' } } elseif ($starting -and -not $down) { '正在启动' } elseif ($down.Count -gt $game.Count) { '服务器没有运行' } else { ($down.Name -join '、') -replace '([A-Za-z0-9])$', '$1 ' -replace '$', '没有运行' }
+    $title = if ($busy) { $Sync.Job } elseif ($empty) { '还没有服务器' } elseif ($snap.Fresh -and $first) { "找到 $($snap.Fresh.Count) 个子服" } elseif (-not $down -and -not $starting) { if ($shut) { "$($shut -join '、')未连接" } else { '全部运行正常' } } elseif ($starting -and -not $down) { '正在启动' } elseif ($down.Count -gt $game.Count) { '服务器没有运行' } else { ($down.Name -join '、') -replace '([A-Za-z0-9])$', '$1 ' -replace '$', '没有运行' }
     $ui.Title.Text = $title
     $up = $list | Where-Object { $_.Kind -eq 'backend' -and $_.Started } | Sort-Object Started | Select-Object -First 1
-    $ui.Subtitle.Text = if ($busy) { '进度在下面，完成前先不要关这个窗口。' } elseif ($empty) { '把子服文件夹放进 servers，大厅的文件夹叫 lobby，其他名字随意。每个文件夹里至少要有 Paper、Purpur 或 Leaf 这类核心。' } elseif ($snap.Fresh) { "$($snap.Fresh -join '、')还没有部署。点`“一键部署`”会自动接好代理、端口、跨版本和基岩版。" } elseif ($down) { '点“一键启动”会按顺序启动没在运行的服务，已经在运行的不受影响。' } elseif ($up) { "$players 人在线，已连续运行 $(Format-Span $up.Started)。" } else { '' }
+    $ui.Subtitle.Text = if ($busy) { '进度在下面，完成前先不要关这个窗口。' } elseif ($empty) { '点“新建服务器”，选好核心和版本，剩下的自动完成。已经有子服的话，把整个文件夹放进 servers。' } elseif ($snap.Fresh) { "$($snap.Fresh -join '、')还没有部署。点`“一键部署`”会自动接好代理、端口、跨版本和基岩版。" } elseif ($down) { '点“一键启动”会按顺序启动没在运行的服务，已经在运行的不受影响。' } elseif ($up) { "$players 人在线，已连续运行 $(Format-Span $up.Started)。" } else { '' }
     $ui.StartAll.IsEnabled = -not $busy; Set-Show $ui.StartAll (-not $empty -and -not ($snap.Fresh -and $first) -and ([bool]$down -or [bool]($list | Where-Object { $_.State -eq 'down' -and $_.Kind -eq 'console' })))
     $ui.Deploy.IsEnabled = -not $busy; Set-Show $ui.Deploy ([bool]$snap.Fresh); Set-Show $ui.OpenServers ($empty -or ($first -and [bool]$snap.Fresh))
+    $ui.NewServer.IsEnabled = -not $busy; $ui.NewServer.Style = Get-Brush $(if ($empty) { 'Main' } else { 'Btn' })
     $ui.StartAll.Style = Get-Brush $(if ($snap.Fresh) { 'Btn' } else { 'Main' })
     # 新项目部署前，方块、子服和地址都还没有意义，只留说明和按钮
     $raw = $first -and ($empty -or [bool]$snap.Fresh); Set-Show $ui.Chain (-not $raw); Set-Show $ui.AddressCard (-not $raw)
@@ -347,7 +354,8 @@ function Update-Doors {
 $PanelUrl = & { $f = Join-Path $Root 'console\config.properties'; if (Test-Path $f) { foreach ($l in [IO.File]::ReadAllLines($f)) { if ($l -match '^\s*origins\s*=\s*(.+?)\s*$') { return $Matches[1].Split(',')[-1].Trim() } } } }
 # 面板还没设置账号时，把设置码带在 # 后面，省得手动去找。# 后面的内容浏览器不会发出去
 function Get-SetupMark { $f = Join-Path $Root 'console\data\setup-code.txt'; if (Test-Path -LiteralPath $f) { $c = [IO.File]::ReadAllText($f).Trim(); if ($c -match '^\w{6,20}$') { return "/#setup=$c" } }; '' }
-$ui.OpenPanel.Add_Click({ if ($Demo) { Show-Toast '演示模式：这里会打开控制面板' $false } elseif ($PanelUrl -match '^https?://') { Start-Process "$PanelUrl$(Get-SetupMark)" } })
+function Open-Panel { if ($Demo) { Show-Toast '演示模式：这里会打开控制面板' $false } elseif ($PanelUrl -match '^https?://') { Start-Process "$PanelUrl$(Get-SetupMark)" } }
+$ui.OpenPanel.Add_Click({ Open-Panel })
 $ui.StartAll.Add_Click({ Add-Job @{ Kind = 'start-all' } })
 $ui.Deploy.Add_Click({
     $snap = $Sync.Snapshot; $first = -not ($snap.Services | Where-Object Kind -eq 'proxy')
@@ -358,6 +366,120 @@ $ui.OpenServers.Add_Click({ $d = Join-Path $Root 'servers'; [void](New-Item -Ite
 $ui.StopExport.Add_Click({ $n = Get-PlayerCount; Show-Dialog '停服并导出数据库' "会保存存档，关闭所有子服和代理，再把数据库导出到 deploy\backups。$(if ($n) { "现在有 $n 人在线，会先公告倒计时 10 秒。" } else { '现在没有人在线。' })之后可以用`“一键启动`”恢复。" '停服并导出' { Add-Job @{ Kind = 'export'; Close = $true; Proxy = $true } } })
 $ui.StopAll.Add_Click({ $n = Get-PlayerCount; Show-Dialog '关闭全部服务' "会关闭所有子服和代理，$(if ($n) { "现在有 $n 人在线，会先公告倒计时 10 秒。" } else { '现在没有人在线。' })存档会先保存好。$(if ($Sync.Snapshot.Db.Used) { '数据库和' })网页控制台保持运行。" '全部关闭' { Add-Job @{ Kind = 'stop-all' } } })
 $ui.StepsClose.Add_Click({ $ui.StepsCard.Tag = ''; Set-Show $ui.StepsCard $false })
+
+# ---------- 新建服务器 ----------
+$New = @{ Page = 1; Named = $false; Filling = $false; Shown = ''; All = $false; Version = '' }
+$Uses = @{
+    lobby = @{ Name = 'lobby'; Mode = 'adventure'; Hard = 'peaceful'; World = 'flat'; Fly = $false; Players = 60 }
+    survival = @{ Name = 'survival'; Mode = 'survival'; Hard = 'normal'; World = 'normal'; Fly = $false; Players = 20 }
+    creative = @{ Name = 'creative'; Mode = 'creative'; Hard = 'peaceful'; World = 'flat'; Fly = $true; Players = 20 }
+    other = @{ Name = 'server'; Mode = 'survival'; Hard = 'easy'; World = 'normal'; Fly = $false; Players = 20 }
+}
+$CoreNotes = @{ paper = '最常用，插件兼容最好，拿不准就选它'; purpur = '在 Paper 上多了很多玩法开关'; leaf = '在 Paper 上更看重性能' }
+function Get-Pick($panel) { ($panel.Children | Where-Object IsChecked | Select-Object -First 1).Tag }
+function Get-PickText($panel) { ($panel.Children | Where-Object IsChecked | Select-Object -First 1).Content }
+function Set-Pick($panel, [string]$tag) { foreach ($c in $panel.Children) { if ($c.Tag -eq $tag) { $c.IsChecked = $true } } }
+# 换用途时把整套设置换掉。名字没改过才跟着换
+function Set-Use([string]$use) {
+    $u = $Uses[$use]; Set-Pick $ui.NewMode $u.Mode; Set-Pick $ui.NewHard $u.Hard; Set-Pick $ui.NewWorld $u.World; $ui.NewFly.IsChecked = $u.Fly; $ui.NewPlayers.Text = "$($u.Players)"
+    if ($New.Named) { return }
+    $n = $u.Name; $i = 2; while (Test-NewName $n) { $n = "$($u.Name)$i"; $i++ }
+    $New.Filling = $true; $ui.NewName.Text = $n; $New.Filling = $false
+}
+function Reset-New {
+    $New.Page = 1; $New.Named = $false; $ui.NewSeed.Text = ''; $ui.NewWhite.IsChecked = $false; Set-Pick $ui.NewMemory 'auto'
+    $has = [bool](@('lobby', 'hub') | Where-Object { Test-Path -LiteralPath (Join-Path $Root "servers\$_") })
+    $ui.UseLobby.IsEnabled = -not $has; $ui.UseLobbyNote.Text = if ($has) { '已经有大厅了' } else { '玩家进服先到这里。冒险模式，超平坦，没有怪物' }
+    $to = if ($has) { 'survival' } else { 'lobby' }
+    foreach ($b in $ui.UseLobby, $ui.UseSurvival, $ui.UseCreative, $ui.UseOther) { $b.IsChecked = $b.Tag -eq $to }
+    Set-Use $to; Show-New
+}
+function Show-New {
+    foreach ($i in 1..3) {
+        Set-Show $ui["New$i"] ($i -eq $New.Page); $now = $i -eq $New.Page; $done = $i -lt $New.Page
+        $ui["NewDot$i"].Background = if ($now) { Get-Brush 'Gold' } else { 'Transparent' }; $ui["NewDot$i"].BorderBrush = Get-Brush $(if ($now -or $done) { 'Gold' } else { 'Edge' })
+        $ui["NewNum$i"].Foreground = Get-Brush $(if ($now) { 'OnGold' } elseif ($done) { 'Gold' } else { 'Faint' }); $ui["NewTab$i"].Foreground = Get-Brush $(if ($now) { 'Ink' } else { 'Faint' })
+    }
+    Set-Show $ui.NewBack ($New.Page -gt 1); Set-Show $ui.NewImport ($New.Page -eq 1); Set-Show $ui.NewKeep ($New.Page -eq 3)
+    $ui.NewNext.Content = if ($New.Page -eq 3) { '创建并启动' } else { '下一步' }
+    $ui.NewError.Text = ''; if ($New.Page -eq 3) { Show-Summary }
+    Update-New
+}
+function Get-NewInput {
+    @{
+        Name = $ui.NewName.Text.Trim(); Core = Get-Pick $ui.NewCore; Version = $New.Version; Mode = Get-Pick $ui.NewMode; Difficulty = Get-Pick $ui.NewHard; World = Get-Pick $ui.NewWorld
+        Seed = $ui.NewSeed.Text.Trim(); Players = $ui.NewPlayers.Text.Trim(); Fly = [bool]$ui.NewFly.IsChecked; White = [bool]$ui.NewWhite.IsChecked
+        Memory = $(if ((Get-Pick $ui.NewMemory) -eq 'own') { $ui.NewGb.Text.Trim() } else { 0 })
+    }
+}
+# 当前这一步哪里没填好。没问题时返回空
+function Test-NewPage {
+    $n = Get-NewInput
+    if ($New.Page -eq 1) { $bad = Test-NewName $n.Name; if ($bad) { return $bad }; if (-not $n.Version) { return '先选一个游戏版本' } }
+    if ($New.Page -eq 2) {
+        if ($n.Players -notmatch '^\d{1,4}$' -or [int]$n.Players -lt 1) { return '人数上限要填 1 到 9999 的整数' }
+        $most = if ($Sync.Snapshot) { [int][Math]::Floor($Sync.Snapshot.Host.MemTotal / 1GB) } else { 999 }
+        if ($n.Memory -and ($n.Memory -notmatch '^\d{1,3}$' -or [int]$n.Memory -lt 1 -or [int]$n.Memory -gt $most)) { return "内存要填 1 到 $most 的整数" }
+        if ("$($n.Memory)" -eq '') { return '填一下内存大小' }
+    }
+}
+function Show-Summary {
+    $n = Get-NewInput; $java = Get-JavaNeed ([version]$n.Version); $ui.NewSummary.Children.Clear()
+    $more = @(if ($n.Fly) { '允许飞行' }; if ($n.White) { '开启白名单' })
+    $rows = @('名字', "$($n.Name)$(if ($n.Name -eq 'lobby') { '（大厅）' })"), @('核心', "$($CoreNames[$n.Core]) $($n.Version)"), @('Java', $(if ($java) { "Java $java，自动下载，只给它用" } else { 'Java 25，没有时自动安装' })),
+        @('玩法', "$(Get-PickText $ui.NewMode)，$(Get-PickText $ui.NewHard)，$(Get-PickText $ui.NewWorld)地形$(if ($more) { '，' + ($more -join '，') })"), @('种子', $(if ($n.Seed) { $n.Seed } else { '随机' })), @('人数上限', "$($n.Players) 人"), @('内存', $(if ($n.Memory) { "$($n.Memory) GB" } else { '自动分配，卡顿时自动降视距' })), @('位置', "servers\$($n.Name)")
+    foreach ($r in $rows) { $p = New-Part '<DockPanel Margin="0,8"><TextBlock Width="112" Foreground="#AAA598"/><TextBlock TextWrapping="Wrap"/></DockPanel>'; $p.Children[0].Text = $r[0]; $p.Children[1].Text = $r[1]; [void]$ui.NewSummary.Children.Add($p) }
+    $first = -not ($Sync.Snapshot.Services | Where-Object Kind -eq 'proxy')
+    $ui.NewPlan.Text = if ($first) { '创建后会接着部署：下载代理 Velocity，装好跨版本和基岩版互通，放行防火墙，然后启动。缺 Java 25 时会弹一次管理员授权。' } else { '创建后会接到现在的代理上并启动。已经在运行的子服不受影响。' }
+}
+function Update-Versions([string]$type) {
+    $got = $Sync.Cores[$type]; $key = "$type|$($New.All)|$($got.State)|$(@($got.List).Count)"
+    $ok = $got.State -eq 'ok'; Set-Show $ui.NewVersions $ok; Set-Show $ui.NewVersionWait (-not $ok); Set-Show $ui.NewRetry ($got.State -eq 'failed')
+    $ui.NewVersionText.Text = if ($got.State -eq 'failed') { "没读到版本：$($got.Text)" } else { '正在读取可用的版本' }
+    if ($New.Shown -eq $key) { return }
+    $New.Shown = $key; $ui.NewVersions.Children.Clear(); if (-not $ok) { $New.Version = ''; return }
+    $list = @($got.List); if ($list -notcontains $New.Version) { $New.Version = $list[0] }
+    # 选中的在后面时也要显示出来
+    $show = if ($New.All) { $list } else { @($list | Select-Object -First 8) + @($New.Version) | Select-Object -Unique }
+    foreach ($v in $show) {
+        $b = New-Part '<RadioButton GroupName="version" Style="{DynamicResource Seg}" Margin="0,0,2,4"/>'; $b.Content = $v; $b.Tag = $v; $b.IsChecked = $v -eq $New.Version
+        $b.Add_Checked({ $New.Version = $this.Tag; Update-New }); [void]$ui.NewVersions.Children.Add($b)
+    }
+    if (@($show).Count -lt $list.Count) { $b = New-Part '<Button Style="{DynamicResource Small}" Content="更早的版本"/>'; $b.Add_Click({ $New.All = $true; Update-New }); [void]$ui.NewVersions.Children.Add($b) }
+}
+function Update-New {
+    $type = Get-Pick $ui.NewCore; $ui.NewCoreNote.Text = $CoreNotes[$type]
+    if (-not $Sync.Cores[$type]) { $Sync.Cores[$type] = @{ State = 'loading' }; $Sync.CoreAsk = $type }
+    Update-Versions $type
+    $bad = Test-NewName $ui.NewName.Text.Trim(); $ui.NewNameNote.Text = if ($bad) { $bad } else { "文件夹是 servers\$($ui.NewName.Text.Trim())" }; $ui.NewNameNote.Foreground = Get-Brush $(if ($bad) { 'Wait' } else { 'Soft' })
+    $java = if ($New.Version) { Get-JavaNeed ([version]$New.Version) }
+    $ui.NewJavaNote.Text = if (-not $New.Version) { '' } elseif ($java) { "这个版本要用 Java $java，会自动下载一份只给它用，不影响电脑上别的程序。" } else { '用 Java 25，电脑上没有时会自动安装。' }
+    $own = (Get-Pick $ui.NewMemory) -eq 'own'; Set-Show $ui.NewGb $own; Set-Show $ui.NewGbUnit $own
+    $ui.NewMemoryNote.Text = if ($own) { '' } else { '每次启动前按机器配置、插件数和在线高峰来分' }
+    $ui.NewNext.IsEnabled = -not ($New.Page -eq 3 -and $Sync.Job); $ui.NewKeep.IsEnabled = -not $Sync.Job
+}
+function Start-New([bool]$deploy) {
+    $n = Get-NewInput; $bad = Test-NewName $n.Name
+    if ($bad) { $ui.NewError.Text = $bad; return }
+    if ($Sync.Job) { Show-Toast "$($Sync.Job)，请等它完成" $true; return }
+    $n.Players = [int]$n.Players; $n.Memory = [int]$n.Memory; $n.Deploy = $deploy
+    Add-Job @{ Kind = 'create'; New = $n }; $New.Page = 0; $New.Named = $false; $ui.NavHome.IsChecked = $true
+}
+$ui.NavNew.Add_Checked({ if ($New.Page -in 0, 1 -and -not $New.Named) { Reset-New } else { Show-New } })
+$ui.NewServer.Add_Click({ $New.Named = $false; $New.Page = 1; $ui.NavNew.IsChecked = $true })
+foreach ($b in $ui.UseLobby, $ui.UseSurvival, $ui.UseCreative, $ui.UseOther) { $b.Add_Click({ Set-Use $this.Tag; Update-New }) }
+$ui.NewName.Add_TextChanged({ $ui.NewError.Text = ''; if (-not $New.Filling) { $New.Named = [bool]$ui.NewName.Text }; if ($ui.NavNew.IsChecked) { Update-New } })
+foreach ($p in $ui.NewCore, $ui.NewMemory) { foreach ($b in $p.Children) { $b.Add_Click({ $New.All = $false; Update-New }) } }
+$ui.NewRetry.Add_Click({ $Sync.Cores.Remove((Get-Pick $ui.NewCore)); Update-New })
+$ui.NewImport.Add_Click({ $d = Join-Path $Root 'servers'; [void](New-Item -ItemType Directory $d -Force); if (-not ($Demo -and $Test)) { Start-Process explorer.exe "`"$d`"" }; Show-Toast '把整个子服文件夹放进来，再回总览点“一键部署”。放之前先把它关掉' $false })
+$ui.NewEula.Add_Click({ Open-Page 'https://aka.ms/MinecraftEULA' })
+$ui.NewBack.Add_Click({ $New.Page--; Show-New })
+$ui.NewNext.Add_Click({
+    if ($New.Page -eq 3) { Start-New $true; return }
+    $ui.NewError.Text = "$(Test-NewPage)"; if ($ui.NewError.Text) { return }
+    $New.Page++; Show-New
+})
+$ui.NewKeep.Add_Click({ Start-New $false })
 
 # ---------- 步骤 ----------
 function Update-Steps {
@@ -529,7 +651,8 @@ function Open-Again {
     if ($script:Idle -lt 2) { return }
     $go = "-NoProfile -STA -ExecutionPolicy Bypass -File `"$(Join-Path $Source 'launcher.ps1')`" -Updated"
     if ($Test) { $script:Reopened = $go; return }
-    try { Start-Process powershell.exe -WorkingDirectory $Root -ArgumentList $go; $Window.Close() }
+    $script:Quit = $true; $app = Join-Path $Root 'JMSL.exe'
+    try { if ($Exe -and (Test-Path -LiteralPath $app)) { Start-Process $app -WorkingDirectory $Root -ArgumentList '-Updated' } else { Start-Process powershell.exe -WorkingDirectory $Root -ArgumentList $go }; $Window.Close() }
     catch { $Sync.Restart = $false; Show-Toast '新版已经装好，请自己关掉这个窗口再打开' $true }
 }
 
@@ -537,7 +660,8 @@ function Open-Again {
 $script:Started = $false; $script:Shape = ''
 function Update-Window {
     $t = $null
-    while ($Sync.Toasts.TryDequeue([ref]$t)) { Show-Toast $t.Text $t.Bad }
+    while ($Sync.Toasts.TryDequeue([ref]$t)) { Show-Toast $t.Text $t.Bad; if ($Tray -and -not $Window.IsVisible) { $Tray.ShowBalloonTip(6000, $Brand.Name, $t.Text, $(if ($t.Bad) { 'Warning' } else { 'Info' })) } }
+    if ($ShowMe -and $ShowMe.WaitOne(0)) { Show-Window }
     foreach ($e in @($ui.Toasts.Children)) { if ($e.Tag -lt (Get-Date)) { $ui.Toasts.Children.Remove($e) } }
     Update-Version; if ($Sync.Restart) { Open-Again }
     $snap = $Sync.Snapshot
@@ -545,8 +669,10 @@ function Update-Window {
     # velocity.toml 增删子服后重新生成
     $shape = "$($snap.Db.Used)|" + (($snap.Services | ForEach-Object { "$($_.Id):$($_.Port)" }) -join ',')
     if ($shape -ne $script:Shape) { $script:Shape = $shape; Initialize-Services $snap.Services; if ($snap.Services.Count) { Select-Log ($snap.Services[0].Id) }; Set-Show $ui.NavDb $snap.Db.Used }
+    Update-Taskbar $snap
     if ($ui.NavHome.IsChecked) { Update-Home $snap; Update-Steps }
     else { $ui.LiveText.Text = if ($Sync.Job) { $Sync.Job } else { "$(Get-PlayerCount) 人在线" }; $ui.Clock.Text = '更新于 {0:HH:mm:ss}' -f $snap.Time }
+    if ($ui.NavNew.IsChecked) { Update-New }
     if ($ui.NavLog.IsChecked) { Update-Log }
     if ($ui.NavMemory.IsChecked) { Update-Memory $snap }
     if ($ui.NavTime.IsChecked) { Update-Times $snap }
@@ -587,10 +713,67 @@ $Window.Add_SizeChanged({ $m = if ($Window.WindowState -eq 'Maximized') { 14 } e
 $ScreenTimer = New-Object Windows.Threading.DispatcherTimer; $ScreenTimer.Interval = '0:0:1'
 $ScreenTimer.Add_Tick({ $a = [Windows.SystemParameters]::WorkArea; if ("$a" -ne $script:ScreenKey) { Set-WindowSize $a } }); $ScreenTimer.Start()
 $ui.Close.Add_Click({ $Window.Close() })
-$Window.Add_Closing({ if ($Sync.Job -and -not $script:Force) { $_.Cancel = $true; Show-Dialog '还没做完' "$($Sync.Job)。现在关窗口会停在半路，比如子服关了却没有再启动。" '仍要关闭' { $script:Force = $true; $Window.Close() } } })
+# ---------- 任务栏和右下角 ----------
+$script:Quit = $false; $script:Told = $false; $Tray = $null
+function Show-Window { if (-not $Window.IsVisible) { $Window.Show() }; if ($Window.WindowState -eq 'Minimized') { $Window.WindowState = 'Normal' }; [void]$Window.Activate() }
+function New-Picture([string]$data, [string]$fill) { $d = New-Object Windows.Media.GeometryDrawing((New-Object Windows.Media.BrushConverter).ConvertFromString($fill), $null, [Windows.Media.Geometry]::Parse($data)); $p = New-Object Windows.Media.DrawingImage $d; $p.Freeze(); $p }
+# 图标角上的小圆点，和缩略图下面的两个按钮
+$Badge = @{ bad = New-Picture 'M8,0 A8,8 0 1 1 7.99,0 Z' '#FF766C'; wait = New-Picture 'M8,0 A8,8 0 1 1 7.99,0 Z' '#FFA05C' }
+$ThumbStart = New-Object Windows.Shell.ThumbButtonInfo; $ThumbStart.Description = '一键启动'; $ThumbStart.ImageSource = New-Picture 'M3,1 L15,8 L3,15 Z' '#FFDA4D'
+$ThumbStart.Add_Click({ Add-Job @{ Kind = 'start-all' } })
+$ThumbPanel = New-Object Windows.Shell.ThumbButtonInfo; $ThumbPanel.Description = '打开控制面板'; $ThumbPanel.ImageSource = New-Picture 'M1,2 H15 V14 H1 Z M3,6 V12 H13 V6 Z' '#F5F2EA'; $ThumbPanel.Add_Click({ Open-Panel })
+[void]$ui.Task.ThumbButtonInfos.Add($ThumbStart); [void]$ui.Task.ThumbButtonInfos.Add($ThumbPanel)
+function Update-Taskbar($snap) {
+    $game = @($snap.Services | Where-Object { $_.Kind -eq 'proxy' -or ($_.Kind -eq 'backend' -and $_.Joined) }); $down = @($game | Where-Object { $_.State -eq 'down' -and -not $_.Plan.Rest }); $wait = @($game | Where-Object State -eq 'starting')
+    # 做任务时图标上走进度条，失败变红，看过窗口才消掉
+    $steps = $Sync.Steps.ToArray()
+    if ($Sync.Job) { $done = @($steps | Where-Object State -in 'ok', 'skip', 'warn').Count; $ui.Task.ProgressState = if ($done) { 'Normal' } else { 'Indeterminate' }; $ui.Task.ProgressValue = $done / [Math]::Max(1, $steps.Count); $script:Seen = $false }
+    elseif ($Sync.JobFailed -and -not $script:Seen) { $ui.Task.ProgressState = 'Error'; $ui.Task.ProgressValue = 1; if ($Window.IsActive) { $script:Seen = $true } }
+    else { $ui.Task.ProgressState = 'None' }
+    $ui.Task.Overlay = if ($Sync.Job) { $null } elseif ($wait) { $Badge.wait } elseif ($down) { $Badge.bad } else { $null }
+    $ThumbStart.IsEnabled = [bool]$down -and -not $Sync.Job; $ThumbPanel.IsEnabled = [bool]($snap.Services | Where-Object { $_.Kind -eq 'console' -and $_.State -eq 'up' })
+    $say = if ($Sync.Job) { $Sync.Job } elseif (-not $game) { '还没有服务器' } elseif ($wait) { '正在启动' } elseif ($down) { "$($down.Count) 个没有运行" } else { "全部运行正常，$(Get-PlayerCount) 人在线" }
+    $ui.Task.Description = $say
+    if ($Tray) { $Tray.Text = "JMSL：$say".Substring(0, [Math]::Min(60, "JMSL：$say".Length)); $TrayItems.Start.Enabled = $ThumbStart.IsEnabled; $TrayItems.Panel.Enabled = $ThumbPanel.IsEnabled }
+}
+$TrayItems = @{}
+function New-Tray {
+    $n = New-Object Windows.Forms.NotifyIcon; $b = New-Object Drawing.Bitmap (Join-Path $Source 'tray.png'); $n.Icon = [Drawing.Icon]::FromHandle($b.GetHicon()); $n.Text = $Brand.Title
+    $m = New-Object Windows.Forms.ContextMenuStrip; $m.ShowImageMargin = $false
+    $a = $m.Items.Add('打开 JMSL'); $a.Font = New-Object Drawing.Font($a.Font, [Drawing.FontStyle]::Bold); $a.Add_Click({ Show-Window })
+    $TrayItems.Start = $m.Items.Add('一键启动'); $TrayItems.Start.Add_Click({ Add-Job @{ Kind = 'start-all' } })
+    $TrayItems.Panel = $m.Items.Add('打开控制面板'); $TrayItems.Panel.Add_Click({ Open-Panel })
+    [void]$m.Items.Add('-'); $a = $m.Items.Add('退出（服务器继续运行）'); $a.Add_Click({ $script:Quit = $true; $Window.Close() })
+    $n.ContextMenuStrip = $m; $n.Add_DoubleClick({ Show-Window }); $n.Visible = $true; $n
+}
+# exe 装在 jmsl-exe.jar 里随更新一起来：旧版的更新程序只换 deploy 里的几种文件，这样老用户更新后也有 JMSL.exe
+function Update-Exe {
+    $pack = Join-Path $Source 'jmsl-exe.jar'; $app = Join-Path $Root 'JMSL.exe'
+    if ($Source -ne $Here -or -not (Test-Path -LiteralPath $pack)) { return }
+    try {
+        Remove-Item -LiteralPath "$app.old" -Force -ErrorAction SilentlyContinue
+        $z = [IO.Compression.ZipFile]::OpenRead($pack); try { [IO.Compression.ZipFileExtensions]::ExtractToFile($z.GetEntry('JMSL.exe'), "$app.new", $true) } finally { $z.Dispose() }
+        $have = Test-Path -LiteralPath $app
+        if ($have -and (Get-FileHash -LiteralPath $app).Hash -eq (Get-FileHash -LiteralPath "$app.new").Hash) { Remove-Item -LiteralPath "$app.new"; return }
+        # 正在运行的 exe 不能覆盖，但可以改名
+        if ($have) { Move-Item -LiteralPath $app "$app.old" -Force }
+        Move-Item -LiteralPath "$app.new" $app
+        if (-not $have) { Show-Toast '以后双击 JMSL.exe 就能打开，可以把它固定到任务栏' $false }
+    } catch { $Sync.Toasts.Enqueue([pscustomobject]@{ Text = "没能放好 JMSL.exe：$($_.Exception.Message)"; Bad = $true }) }
+}
+$Window.Add_Closing({
+    # 点叉只是收到右下角，从那里的菜单才真正退出
+    if ($Tray -and -not $script:Quit) { $_.Cancel = $true; $Window.Hide(); if (-not $script:Told) { $script:Told = $true; $Tray.ShowBalloonTip(5000, 'JMSL 还在运行', '已收到右下角，双击图标打开。右键可以退出。', 'Info') }; return }
+    if ($Sync.Job -and -not $script:Force) { $_.Cancel = $true; Show-Window; Show-Dialog '还没做完' "$($Sync.Job)。现在关窗口会停在半路，比如子服关了却没有再启动。" '仍要关闭' { $script:Force = $true; $script:Quit = $true; $Window.Close() }; $script:Quit = $false } })
 
 if ($Test) { . $Test }
-else { $Timer.Start(); [void]$Window.ShowDialog(); $Timer.Stop() }
+else {
+    if (-not $Demo) { Update-Exe }
+    $Tray = New-Tray; $Timer.Start()
+    $Window.Add_Closed({ [Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown() })
+    $Window.Show(); [Windows.Threading.Dispatcher]::Run()
+    $Timer.Stop(); $Tray.Visible = $false; $Tray.Dispose()
+}
 $Sync.Exit = $true
 # 后台可能正停在等待里，给它们一点时间收尾；服务器是独立进程，不受影响
 Start-Sleep -Milliseconds 400

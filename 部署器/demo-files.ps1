@@ -1,10 +1,11 @@
-﻿# 演示模式用的假开服包：放在临时目录里，每次重新生成。$scene 为 multi 时是多个子服，为 new 时是还没部署的新项目
+﻿# 演示模式用的假开服包：放在临时目录里，每次重新生成。$scene 为 multi 时是多个子服，为 new 时是还没部署的新项目，为 empty 时什么都没有
 function New-DemoRoot([string]$scene) {
     $r = Join-Path $env:TEMP "jmsl-deployer-demo$scene"
     if (Test-Path $r) { Remove-Item $r -Recurse -Force }
     $utf = New-Object Text.UTF8Encoding $false
     function Put([string]$path, [string]$text) { $f = Join-Path $r $path; [void](New-Item -ItemType Directory (Split-Path $f) -Force); [IO.File]::WriteAllText($f, $text, $utf) }
     [void](New-Item -ItemType Directory "$r\deploy" -Force); Put 'console\console.jar' ''; Put 'console\run.bat' ''
+    if ($scene -eq 'empty') { [void](New-Item -ItemType Directory "$r\servers" -Force); return $r }
     if ($scene -eq 'new') { foreach ($n in 'lobby', 'survival', '小镇') { Put "servers\$n\paper-1.21.11.jar" '' }; Put 'servers\survival\server.properties' "server-port=25565`nmotd=hello`n"; return $r }
     $list = @(if ($scene -like 'multi*') { @('lobby', 30066, 16), @('survival', 30067, 4), @('build', 30068, 2) } else { , @('lobby', 30066, 16) })
     Put 'velocity.toml' ("bind = `"0.0.0.0:25565`"`n[servers]`n" + (-join ($list | ForEach-Object { "$($_[0]) = `"127.0.0.1:$($_[1])`"`n" })) + "try = [`"lobby`"]`n")
@@ -34,7 +35,7 @@ net.skinsrestorer.shared.exception.DataRequestExceptionShared: Failed to get pro
     $r
 }
 function New-DemoState([string]$scene) {
-    if ($scene -eq 'new') { return [hashtable]::Synchronized(@{ Db = $false }) }
+    if ($scene -in 'new', 'empty') { return [hashtable]::Synchronized(@{ Db = $false }) }
     $at = (Get-Date).AddHours(-21.5); $h = [hashtable]::Synchronized(@{ Db = $true })
     $h.lobby = @{ Up = $true; At = $at; Memory = 16.8; Players = 7; Cpu = 0.13; Boot = 6 }
     $h.proxy = @{ Up = $true; At = $at.AddSeconds(40); Memory = 1.8; Players = $(if ($scene) { 12 } else { 7 }); Cpu = 0.02; Boot = 3 }

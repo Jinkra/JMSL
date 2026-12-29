@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="images/ui/ja/hero.svg" width="100%" alt="JMSL：サーバーをフォルダに入れてワンクリック。これで完成">
+  <img src="images/ui/ja/hero.svg" width="100%" alt="JMSL：ソフトとバージョンを選んでワンクリック。これで完成">
 </p>
 
 <p align="center">
@@ -7,35 +7,35 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="images/ui/ja/btn-download.svg" width="200" alt="ダウンロード"></a>
-  <a href="#クイックスタート"><img src="images/ui/ja/btn-start.svg" width="200" alt="クイックスタート"></a>
-  <a href="https://github.com/Jinkra/JMSL/issues"><img src="images/ui/ja/btn-issue.svg" width="200" alt="問題を報告"></a>
+  <a href="https://github.com/Jinkra/JMSL/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/btn-download-dark.svg"><img src="images/ui/ja/btn-download-light.svg" width="200" alt="ダウンロード"></picture></a>
+  <a href="#クイックスタート"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/btn-start-dark.svg"><img src="images/ui/ja/btn-start-light.svg" width="200" alt="クイックスタート"></picture></a>
+  <a href="https://github.com/Jinkra/JMSL/issues"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/btn-issue-dark.svg"><img src="images/ui/ja/btn-issue-light.svg" width="200" alt="問題を報告"></picture></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=%E3%83%90%E3%83%BC%E3%82%B8%E3%83%A7%E3%83%B3&color=ffda4d&labelColor=141413&style=flat-square" alt="バージョン"></a>
   <a href="https://github.com/Jinkra/JMSL/releases"><img src="https://img.shields.io/github/downloads/Jinkra/JMSL/total?label=%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89&color=63d392&labelColor=141413&style=flat-square" alt="ダウンロード"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server-9cc0ff?color=9cc0ff&labelColor=141413&style=flat-square" alt="Windows 10, 11, Server">
-  <img src="https://img.shields.io/badge/Java-25%2B-ffa05c?color=ffa05c&labelColor=141413&style=flat-square" alt="Java 25+">
-  <img src="https://img.shields.io/badge/Velocity-Paper%20%7C%20Purpur%20%7C%20Leaf-aaa598?color=aaa598&labelColor=141413&style=flat-square" alt="Velocity, Paper, Purpur, Leaf">
+  <a href="#ライセンス"><img src="https://img.shields.io/static/v1?message=%E7%8B%AC%E8%87%AA&label=%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9&color=aaa598&labelColor=141413&style=flat-square" alt="ライセンス"></a>
 </p>
 
 JMSL は、Windows 上に Minecraft のサーバーネットワークを作るツールです。Velocity プロキシの導入、ポートの割り当て、異なるバージョンや統合版への対応を済ませ、順番に起動します。その後の起動と停止、メモリ、公開時間、リモート管理にも使えます。
 
 <p align="center">
-  <a href="#ワンクリック構築"><img src="images/ui/ja/card-deploy.svg" width="400" alt="ワンクリック構築：ロビーと各サーバーを見つけ、プロキシ、ポート、ファイアウォールを設定"></a>
-  <a href="#パフォーマンス"><img src="images/ui/ja/card-tune.svg" width="400" alt="自動チューニング：性能とピーク人数に合わせて資源を配分。重い時は描画距離を下げ、後で戻す"></a>
-  <a href="#パフォーマンス"><img src="images/ui/ja/card-memory.svg" width="400" alt="動的メモリ：稼働中に実際の使用量に合わせてメモリを増減。再起動は不要"></a>
-  <a href="#時間指定の公開"><img src="images/ui/ja/card-clock.svg" width="400" alt="時間指定の公開：時刻になると自動で起動。終了前に知らせ、ロビーへ戻してから停止"></a>
-  <a href="#ワンクリック構築"><img src="images/ui/ja/card-restart.svg" width="400" alt="スムーズな再起動：再起動中はロビーで待機。準備ができたら元のサーバーへ"></a>
-  <a href="#接続チェック"><img src="images/ui/ja/card-link.svg" width="400" alt="接続チェック：Java 版と統合版から入れるか確認。入れない時は理由も表示"></a>
-  <a href="#更新"><img src="images/ui/ja/card-update.svg" width="400" alt="更新の確認：新しい版を自動で取得して検証。クリックした時だけインストール"></a>
-  <a href="#リモートパネル"><img src="images/ui/ja/card-panel.svg" width="400" alt="リモートパネル：サーバー、プレイヤー、権限、設定、バックアップをブラウザで管理"></a>
+  <a href="#ワンクリック構築"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/scene-deploy-dark.svg"><img src="images/ui/ja/scene-deploy-light.svg" width="400" alt="ワンクリック構築：サーバーソフトと Java を自動で入れ、プロキシ、ポートなどを設定"></picture></a>
+  <a href="#パフォーマンス"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/scene-memory-dark.svg"><img src="images/ui/ja/scene-memory-light.svg" width="400" alt="メモリと性能を自動で管理：再起動なしでメモリを増減。重い時は描画距離を下げ、後で戻す"></picture></a>
+  <a href="#時間指定の公開"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/scene-schedule-dark.svg"><img src="images/ui/ja/scene-schedule-light.svg" width="400" alt="時間指定の公開：時刻になると自動で起動。終了前に知らせ、ロビーへ戻してから停止"></picture></a>
+  <a href="#リモートパネル"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/scene-restart-dark.svg"><img src="images/ui/ja/scene-restart-light.svg" width="400" alt="スムーズな再起動：再起動中はロビーで待機。準備ができたら元のサーバーへ"></picture></a>
+  <a href="#接続チェック"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/scene-connection-dark.svg"><img src="images/ui/ja/scene-connection-light.svg" width="400" alt="接続チェック：Java 版と統合版から入れるか確認。入れない時は理由も表示"></picture></a>
+  <a href="#リモートパネル"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/scene-panel-dark.svg"><img src="images/ui/ja/scene-panel-light.svg" width="400" alt="リモートパネル：サーバー、プレイヤー、権限、設定、バックアップをブラウザで管理"></picture></a>
 </p>
 
 <p align="center">
-  <a href="#クイックスタート">クイックスタート</a> · <a href="#仕組み">仕組み</a> · <a href="#ワンクリック構築">ワンクリック構築</a> · <a href="#パフォーマンス">パフォーマンス</a> · <a href="#時間指定の公開">時間指定の公開</a> · <a href="#接続チェック">接続チェック</a><br>
-  <a href="#リモートパネル">リモートパネル</a> · <a href="#ポートとファイル">ポートとファイル</a> · <a href="#更新">更新</a> · <a href="#よくある質問">よくある質問</a> · <a href="#既知の制限">既知の制限</a> · <a href="#ソースからビルド">ソースからビルド</a>
+  <a href="#仕組み"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/nav-how-dark.svg"><img src="images/ui/ja/nav-how-light.svg" width="130" alt="仕組み"></picture></a>
+  <a href="#ポートとファイル"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/nav-ports-dark.svg"><img src="images/ui/ja/nav-ports-light.svg" width="130" alt="ポートとファイル"></picture></a>
+  <a href="#更新"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/nav-update-dark.svg"><img src="images/ui/ja/nav-update-light.svg" width="130" alt="更新"></picture></a>
+  <a href="#よくある質問"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/nav-faq-dark.svg"><img src="images/ui/ja/nav-faq-light.svg" width="130" alt="よくある質問"></picture></a>
+  <a href="#既知の制限"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/nav-limits-dark.svg"><img src="images/ui/ja/nav-limits-light.svg" width="130" alt="既知の制限"></picture></a>
+  <a href="#ライセンス"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/nav-license-dark.svg"><img src="images/ui/ja/nav-license-light.svg" width="130" alt="ライセンス"></picture></a>
 </p>
 
 > [!NOTE]
@@ -44,39 +44,46 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 ## クイックスタート
 
 <p align="center">
-  <img src="images/ui/ja/step-1.svg" width="264" alt="1. ダウンロードして展開">
-  <img src="images/ui/ja/step-2.svg" width="264" alt="2. サーバーを入れる">
-  <img src="images/ui/ja/step-3.svg" width="264" alt="3. 構築ボタンを押す">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/step-1-dark.svg"><img src="images/ui/ja/step-1-light.svg" width="264" alt="1. ダウンロードして展開: 必ずすべて展開する。 zip の中では実行しない"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/step-2-dark.svg"><img src="images/ui/ja/step-2-light.svg" width="264" alt="2. サーバーを新規作成: JMSL.exe を開き、 ソフトとバージョンを選ぶ"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/step-3-dark.svg"><img src="images/ui/ja/step-3-light.svg" width="264" alt="3. 作成して起動: ダウンロードから起動まで、 あとは JMSL にお任せ"></picture>
 </p>
 
-**必要なもの**：64 ビットの Windows 10、11 または Windows Server、インターネット接続、Paper 系のサーバー jar（Paper、Purpur、Leaf など）の 1.13 以降。
+**必要なもの**：64 ビットの Windows 10、11 または Windows Server と、インターネット接続。サーバー jar と Java は自動でダウンロードします。
 
 1. [Releases](https://github.com/Jinkra/JMSL/releases/latest) から `JMSL-バージョン.zip` をダウンロードし、**すべて展開**します。zip の中から直接実行しないでください。
-2. `servers` の中にサーバーごとのフォルダを作り、サーバー jar を入れます。ロビーのフォルダ名は `lobby`、ほかは自由です。
 
    ```text
    JMSL/
-   ├─ start-all.bat                ← これを開く
+   ├─ JMSL.exe                     ← これを開く
+   ├─ start-all.bat                ← 予備。exe がウイルス対策に止められた時に使う
    ├─ deploy/
    ├─ console/
-   └─ servers/
-      ├─ lobby/
-      │  └─ paper-1.21.11.jar      ← ロビー
-      └─ survival/
-         └─ paper-1.21.11.jar      ← ほかのサーバー
+   └─ servers/                     ← サーバーはすべてここ
    ```
 
-3. `start-all.bat` をダブルクリックし、**構築ボタン**（一键部署）を押します。Java がなければ、インストールのために管理者の許可を一度だけ求められます。
+2. `JMSL.exe` をダブルクリックし、**サーバーの新規作成**（新建服务器）を押して、用途、サーバーソフト、ゲームのバージョンを選びます。
+3. 内容を確認し、**作成して起動**（创建并启动）を押します。続けて[ワンクリック構築](#ワンクリック構築)まで行います。Java 25 がなければ、インストールのために管理者の許可を一度だけ求められます。
 
 終わったら、Java 版は `サーバーのアドレス:25565`、統合版はポート `19132` で接続できます。クラウドサーバーでは、セキュリティグループで **TCP 25565** と、**19132 の TCP と UDP の両方**も開けてください。
 
 プレイヤーが接続できるかを概要画面で確認するには、公開アドレスを `deploy/address.txt` に書きます。[接続チェック](#接続チェック)をご覧ください。
 
-> [!TIP]
-> これまで使っていたサーバーも、フォルダごと入れられます。ワールドとプラグインはそのまま残ります。先にサーバーを停止してください。
-
 > [!NOTE]
-> 構築すると [Minecraft EULA](https://www.minecraft.net/eula) に同意したことになります。確定する前に画面でお知らせします。
+> サーバーを作成して起動するか、構築を行うと、[Minecraft EULA](https://www.minecraft.net/eula) に同意したことになります。確定する前に画面でお知らせします。
+
+### サーバーを新しく作る
+
+![サーバーの新規作成画面](images/create.png)
+
+- **用途は 4 種類**：ロビー（大厅）、サバイバル（生存服）、クリエイティブ（创造服）、自分で決める（自己决定）。用途に合わせてゲームモード、難易度、地形が入り、次の画面で変えられます。
+- **サーバーソフトは 3 種類**：Paper、Purpur、Leaf。1.18.2 から最新の安定版まで選べます。
+- **Java は自動で用意**：1.21.11 以降は Java 25 を使います。それより古い場合は、そのサーバー専用の Java 17 または 21 を別にダウンロードします。
+- **続けて作る**：**作成のみ**（只创建，先不启动）を押し、すべて作ってからまとめて構築できます。
+
+### 今あるサーバーを取り込む
+
+フォルダごと `servers` に入れて、**構築ボタン**（一键部署）を押します。ワールドとプラグインはそのまま残ります。ロビーのフォルダ名は `lobby`、ほかは自由です。Paper 系の 1.13 以降に対応しています。先にサーバーを停止してください。
 
 ## 仕組み
 
@@ -86,13 +93,13 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 各サーバーは `127.0.0.1` だけで待ち受け、転送シークレットを持つ接続しか受け付けません。プロキシを通らずに外から直接入ることはできません。ランチャーとパネルはプロキシも管理しますが、図ではその線を省いています。
 
-ランチャーを閉じても、動いているサーバーには影響しません。ただし動的メモリ、優先度の調整、時間指定の公開は、もう一度開くまで止まります。
+ウィンドウを閉じても JMSL は通知領域に残り、動的メモリ、優先度の調整、時間指定の公開は動き続けます。通知領域のメニューから終了すると、サーバーは動いたままですが、この 3 つは止まります。タスクバーのアイコンには作業の進み具合が出て、止まっているサービスがあると赤い点が付きます。
 
 ## ワンクリック構築
 
 ![構築が完了した画面](images/deploy.png)
 
-<details>
+<details open>
 <summary><b>ワンクリックで行われること</b></summary>
 
 | 手順 | 内容 |
@@ -107,7 +114,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 </details>
 
-- **ダウンロードは公式のみ**：プロキシとプラグインは PaperMC、GeyserMC、Hangar から取得します。1 つずつ SHA-256 を照合し、一致しなければ使いません。
+- **ダウンロードは公式のみ**：プロキシ、サーバーソフト、プラグインは PaperMC、PurpurMC、GeyserMC、Hangar、Leaf の GitHub リリースから、Java は Adoptium から取得します。1 つずつ SHA-256 を照合し（Purpur は公式が MD5 のみ公開）、一致しなければ使いません。
 - **何度実行しても安全**：設定済みのものは変えません。`velocity.toml` や `server.properties` などを初めて書き換える前に、末尾が `.部署前` のコピーを隣に残します。
 - **オンラインモードは自動で選択**：新しいプロキシでは、ロビーに AuthMe などのログインプラグインがある時だけオフラインのプレイヤーを許可します。なければオンラインモードを有効にし、管理者へのなりすましを防ぎます。
 
@@ -120,6 +127,12 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 メモリの管理方法はサーバーごとに選べます。
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/mode-1-dark.svg"><img src="images/ui/ja/mode-1-light.svg" width="264" alt="手動: 自分で決めた量の まま変わらない"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/mode-2-dark.svg"><img src="images/ui/ja/mode-2-light.svg" width="264" alt="自動: 起動のたびに 計算し直す"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/mode-3-dark.svg"><img src="images/ui/ja/mode-3-light.svg" width="264" alt="動的メモリ: 稼働中に増減し、 再起動は不要"></picture>
+</p>
+
 | | 手動（手动） | 自動（自动） | 動的メモリ（动态内存） |
 | --- | --- | --- | --- |
 | **メモリ量** | 自分で指定 | 起動のたびに計算し直す | 稼働中に増減する。指定した値が上限 |
@@ -129,7 +142,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 新しく構築したサーバーは自動、もともとあったサーバーは手動のままです。
 
-<details>
+<details open>
 <summary><b>自動割り当ての計算方法</b></summary>
 
 - システム、データベース、プロキシ、手動のサーバーの分を先に引き、残りをプラグイン数、直近 1 週間のピーク人数、実際の使用量で分けます。
@@ -138,7 +151,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 </details>
 
-<details>
+<details open>
 <summary><b>重い時の動作</b></summary>
 
 各サーバーの JinkraTune プラグインが、10 秒ごとに 1 tick の処理時間を確認します。自動にしたサーバーだけが対象で、1.18.2 以降が必要です。
@@ -155,7 +168,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 </details>
 
-<details>
+<details open>
 <summary><b>動的メモリの詳細</b></summary>
 
 - ランチャーが 10 秒ごとに、実際の使用量、人数、マシンの空きメモリから目標値を決めます。JinkraTune がそれに合わせて ZGC の `SoftMaxHeapSize` を変え、使わないメモリをシステムに返します。
@@ -172,6 +185,12 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 ロビー以外のサーバーに、公開する時間を分単位で設定できます。時刻は**北京時間（UTC+8、日本時間より 1 時間遅い）**です。ランチャーとパネルのどちらで変えても同じ設定になります。
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/hours-1-dark.svg"><img src="images/ui/ja/hours-1-light.svg" width="264" alt="時刻どおりに起動: 自動で起動し、 ロビーに知らせる"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/hours-2-dark.svg"><img src="images/ui/ja/hours-2-light.svg" width="264" alt="終了前に通知: 10、5、1 分前。 30 分の延長も可能"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/hours-3-dark.svg"><img src="images/ui/ja/hours-3-light.svg" width="264" alt="ロビーへ戻して停止: 10 秒の カウントダウン後に停止"></picture>
+</p>
+
 ![時間指定の公開](images/panel-schedule.png)
 
 1. **開始時刻**：自動で起動し、ロビーに知らせます。
@@ -181,7 +200,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 動作するのはその時刻だけです。公開時間中に手動で止めたサーバーが勝手に起動したり、時間外に手動で起動したサーバーが止められたりすることはありません。
 
 > [!IMPORTANT]
-> 時間指定を使うには、ランチャーを開いたままにしてください。終了時刻を逃した場合は、次に開いた時に処理します。
+> 時間指定を使うには、JMSL を起動したままにしてください（通知領域にあれば大丈夫です）。終了時刻を逃した場合は、次に開いた時に処理します。
 
 プレイヤーを入れずに早めに起動して準備したい時は、プロキシに [JinkraGate](https://github.com/Jinkra/JinkraGate) を入れます。公開時刻までは管理者だけが入れます。
 
@@ -190,6 +209,12 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 ランチャーとパネルの概要画面に、Java 版と統合版のプレイヤーが今接続できるかを表示します。確認は 20 秒ごとです。
 
 `deploy` フォルダに `address.txt` を作り、プレイヤーが使うアドレスを 1 行だけ書きます。例：`play.example.com`。再起動は不要です。ドメインから分かるポートと違う場合は `アドレス:ポート` と書きます。
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/status-1-dark.svg"><img src="images/ui/ja/status-1-light.svg" width="264" alt="接続済み: このアドレスで サーバーが見つかる"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/status-2-dark.svg"><img src="images/ui/ja/status-2-light.svg" width="264" alt="プロキシが停止中: プロキシの再起動で、 たいてい直る"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/status-3-dark.svg"><img src="images/ui/ja/status-3-light.svg" width="264" alt="外から入れない: ドメイン、ポート転送 などを確認"></picture>
+</p>
 
 | 表示 | 意味 |
 | --- | --- |
@@ -221,7 +246,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 | --- | --- |
 | ![サーバー設定](images/panel-settings.png) | ![権限グループ](images/panel-groups.png) |
 
-<details>
+<details open>
 <summary><b>すべての画面</b></summary>
 
 | 画面 | 内容 |
@@ -243,7 +268,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 </details>
 
-<details>
+<details open>
 <summary><b>セキュリティ</b></summary>
 
 - **初期状態では外部に非公開**：`127.0.0.1:8768` だけで待ち受け、常に HTTPS です。外から使うには自分で設定を変えます。
@@ -268,7 +293,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 | 30066 以降 TCP | 各サーバー | 不要。このマシンだけで待ち受け |
 | 8768 TCP | リモートパネル | 初期状態ではこのマシンからのみ |
 
-<details>
+<details open>
 <summary><b>ファイルの場所</b></summary>
 
 | ファイル | 内容 |
@@ -277,6 +302,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 | `deploy/schedule.json` | 時間指定の公開 |
 | `deploy/address.txt` | プレイヤーが使うアドレス。接続チェック用に自分で作る |
 | `deploy/backups/` | 書き出したデータベース |
+| `deploy/java/` | 古いバージョンのサーバー用に別に用意した Java |
 | `deploy/launcher.log` | ランチャーの操作履歴 |
 | `console/config.properties` | パネルの設定 |
 | `console/data/account.json` | パネルのアカウント。パスワードはハッシュ化済み |
@@ -291,13 +317,19 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 ランチャーは起動時と、その後 6 時間ごとに GitHub の新しい版を確認します。左下の**更新を確認**（检查更新）からも確認できます。
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/update-1-dark.svg"><img src="images/ui/ja/update-1-light.svg" width="264" alt="取得して照合: SHA-256 が違えば 使わない"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/update-2-dark.svg"><img src="images/ui/ja/update-2-light.svg" width="264" alt="あなたが確認: 変更点を見てから インストール"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/update-3-dark.svg"><img src="images/ui/ja/update-3-light.svg" width="264" alt="サーバーは止まらない: JMSL だけ開き直し、 切断されない"></picture>
+</p>
+
 1. 新しい版があれば自動でダウンロードし、GitHub の SHA-256 と照合します。一致しなければ使いません。
 2. 左側に**更新**ボタン（更新）が出て、変更点を確認できます。**確定するまでインストールしません**。
 3. ランチャーが一度閉じて開き直します。パネルも変わる場合は数秒だけ切れます。サーバーとプロキシは止まらず、プレイヤーも切断されません。
 
 設定、`.bat`、サーバーのプラグインは変わりません。前の版は `deploy/上一版` に残り、途中で失敗すると自動で戻ります。プラグインを手動で入れ替える必要がある版もあります。その場合は [Releases](https://github.com/Jinkra/JMSL/releases) に書いてあります。
 
-<details>
+<details open>
 <summary><b>1.2.0 以前から更新する場合</b></summary>
 
 これらの版には更新の確認機能がないため、一度だけ手動で入れ替えます。
@@ -311,42 +343,42 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 ## よくある質問
 
-<details>
+<details open>
 <summary><b>Forge、Fabric、バニラに対応していますか？</b></summary>
 
 いいえ。Forge、Fabric、Spigot、バニラは安全にプロキシへつなげないため、構築時にお知らせします。Paper、Purpur、Leaf を使ってください。
 
 </details>
 
-<details>
+<details open>
 <summary><b>ロビーなしでも使えますか？</b></summary>
 
 はい。`lobby` というフォルダがなければ、最初に見つかったサーバーをロビーとして扱います。
 
 </details>
 
-<details>
+<details open>
 <summary><b>後からサーバーを追加するには？</b></summary>
 
-`servers` にフォルダを入れて、もう一度構築ボタンを押します。動いているプロキシは自動で再読み込みされ、プレイヤーは切断されません。
+**サーバーの新規作成**を押すか、今あるフォルダを `servers` に入れて構築ボタンを押します。動いているプロキシは自動で再読み込みされ、プレイヤーは切断されません。
 
 </details>
 
-<details>
+<details open>
 <summary><b>全サーバーで権限グループを共有するには？</b></summary>
 
 すべてのサーバーとプロキシに LuckPerms を入れて一度起動し、それぞれの `config.yml` の `storage-method` を `postgresql` に変えます。次に `deploy/.setup-done` を削除してランチャーを開き直すと、データベースのインストールと接続設定が行われます。
 
 </details>
 
-<details>
+<details open>
 <summary><b>統合版から接続できません</b></summary>
 
 ファイアウォール、セキュリティグループ、ポート転送のすべてで、19132 の **TCP と UDP** を両方許可してください。UDP だけでは足りません。
 
 </details>
 
-<details>
+<details open>
 <summary><b>Java が見つからないと出ます</b></summary>
 
 新しい Velocity の条件に合わせて、Java 25 以降が必要です。`deploy/.setup-done` を削除してランチャーを開き直すと自動で入ります。`deploy/find-java.bat` でパスを指定することもできます。
@@ -358,14 +390,15 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 - ランチャーとパネルの画面は簡体字中国語のみです。
 - 更新の確認には GitHub への接続が必要です。つながらなくてもほかの機能は使え、手動で更新できます。
 - Java と PostgreSQL の自動インストールは、まっさらなマシンではまだ試していません。
-- 自動で作る起動スクリプトは Java 25 を使います。古いサーバー jar は対応していないことがあるので、その時は古い Java を指定した `run.bat` を自分で書いてください。すでにある起動スクリプトはそのまま使います。
+- `JMSL.exe` にはコード署名がないため、初回に「発行元不明」と表示されることがあります。「詳細情報」から「実行」を選ぶか、`start-all.bat` を使ってください。
+- 1.18 より古いバージョンには Java を自動で用意しません。古い Java を指定した `run.bat` が必要になることがあります。すでにある起動スクリプトはそのまま使います。
 - CPU の段階分けは 1 台のマシンでしか調整していません。クラウドサーバーで合わなければ、パフォーマンス画面で手動に変えてください。
 - データベース関連の機能は、同じマシンの PostgreSQL だけに対応しています。
 
 ## ソースからビルド
 
-<details>
-<summary><b>ビルド手順、名前やロゴの変更、フォルダの説明</b></summary>
+<details open>
+<summary><b>ビルドの手順とフォルダの説明</b></summary>
 
 Windows と JDK 25 以降が必要です。JDK は `C:\Program Files\Eclipse Adoptium` に入れるか、リポジトリのルートに `openjdk-26` として置きます。
 
@@ -388,21 +421,12 @@ powershell -ExecutionPolicy Bypass -File 部署器\build.ps1
 
 **画面だけ見たい場合**：`部署器/` にある 3 つの `部署器预览` を開くか、`python3 控制台/preview/build.py` でパネルのプレビューを作ります。どちらもサンプルデータで、実際のサーバーには触れません。
 
-### 自分用に変える
-
-名前、ロゴ、ログイン方法はいくつかのファイルにまとまっています。差し替えるファイルを同じパスでフォルダに入れ、ビルド時に `-Overlay フォルダ` を付けます。
-
-| ファイル | 内容 |
-| --- | --- |
-| `部署器/brand.ps1`、`logo.png` | ウィンドウの名前、ロゴ、更新元 |
-| `控制台/resources/web/brand.js`、`logo.png` | パネルの名前、ロゴ |
-| `控制台/resources/brand.properties` | ログイン方法。自分のサイトとつなぐには新しい [`Login`](控制台/src/jinkra/console/Login.java) を書く |
-
 ### フォルダ
 
 | パス | 内容 |
 | --- | --- |
 | [`部署器/`](部署器) | ランチャー本体。PowerShell 5.1 と WPF。[説明書](部署器/使用说明.md)（中国語） |
+| [`部署器/exe/`](部署器/exe) | `JMSL.exe` のソースとアイコン。Windows 付属のコンパイラでビルド |
 | [`部署器/tune-plugin/`](部署器/tune-plugin) | JinkraTune。描画距離とメモリを調整するサーバープラグイン |
 | [`控制台/`](控制台) | リモートパネル。Java 製で、使うのは Gson と PostgreSQL ドライバーだけ。[説明書](控制台/使用说明.md)（中国語） |
 | [`控制台/proxy-plugin/`](控制台/proxy-plugin) | JinkraConsole。パネルとランチャーの命令を実行するプロキシプラグイン。ポートは開かない |
@@ -413,5 +437,42 @@ powershell -ExecutionPolicy Bypass -File 部署器\build.ps1
 ## フィードバック
 
 問題があれば [Issue](https://github.com/Jinkra/JMSL/issues) へお寄せください。Windows のバージョン、サーバー jar とそのバージョン、`deploy/launcher.log` の関連する行を添えてください。送る前に、パスワード、シークレット、プレイヤーの IP を消してください。
+
+## ライセンス
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/may-dark.svg"><img src="images/ui/ja/may-light.svg" width="400" alt="できること: 無料で利用（収入のあるサーバーも可）；設定と起動スクリプトの変更；ソースの閲覧、自分用の無改変ビルド；画像、動画、解説の公開"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/not-dark.svg"><img src="images/ui/ja/not-light.svg" width="400" alt="できないこと: 改変や、これをもとにした開発；コードや画面のほかへの流用；名前、ロゴ、作者表示の差し替え；転売、転載、再アップロード"></picture>
+</p>
+
+**Copyright © 2026 Jinkra. All rights reserved.** JMSL はオープンソースではなく、プロプライエタリソフトウェアです。ソースは、内容を確認できるように公開しているだけです。ダウンロード、インストール、使用のいずれかを行うと、[ライセンス契約](LICENSE)に同意したことになります。
+
+**できること**
+
+1. 自分が所有または管理するコンピューターとサーバーに、台数の制限なく無料で導入して使う。収入のあるサーバーも含みます。
+2. JMSL の設定と、JMSL がサーバー用に作った設定や起動スクリプトを変更する。
+3. 学習、安全性の確認、問題の報告のためにソースを読む。
+4. ソースを変更せずに自分用にビルドする。自分用にバックアップを取る。
+5. スクリーンショット、動画、解説、レビューを公開し、このリポジトリにリンクする。
+
+**作者の書面による許可なしにできないこと**
+
+1. JMSL を改変する、これをもとに開発する、派生物を作る。
+2. コード、画面、画像、文書の全部または一部をほかのプロジェクトで使う。
+3. 改変の有無にかかわらず、再配布、アップロード、ミラーを行う。共有する時はこのリポジトリのリンクを使ってください。
+4. 販売、貸与、再許諾をする。有料の製品やサービスに同梱する。
+5. 名前、ロゴ、著作権表示、作者表示を消す、差し替える、または別の人が作ったものとして示す。
+6. JMSL、JinkraTune、JinkraConsole の名前やロゴを、自分の製品、サービス、サーバーに使う。
+7. 逆コンパイルする、または安全対策を回避する。法律が明確に認める場合を除きます。
+8. JMSL やそのソースを使って、似た機能の競合製品を作る。
+
+**そのほか**
+
+- サーバー、ワールド、設定、プレイヤーのデータはあなたのものです。
+- 契約に違反すると、使用する権利は自動的に終わります。
+- JMSL は「現状のまま」提供され、いかなる保証もありません。法律が認める範囲で、作者はワールドの消失などの損害に責任を負いません。バックアップは自分で取ってください。
+- サードパーティの部品には、それぞれのライセンスが適用されます。JMSL は Minecraft の公式製品ではなく、Mojang や Microsoft とは関係ありません。
+
+これは要約です。正式な内容は[ライセンス契約の全文](LICENSE)（中国語と英語）をご覧ください。ほかの許可が必要な場合は [Issue](https://github.com/Jinkra/JMSL/issues) でご連絡ください。
 
 <p align="center">© Made by <a href="https://github.com/Jinkra">Jinkra</a></p>

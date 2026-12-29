@@ -5,7 +5,7 @@
 #       -SkipImport   不导入旧数据
 #       -NoDatabase   没有插件用到数据库，不装 PostgreSQL
 #       -JavaPort / -BedrockPort   要在防火墙放行的端口，填 0 不放行
-#       -Launched     由 start-all.bat 调起（成功后自动关闭窗口）
+#       -Launched     由 JMSL.exe 调起（成功后自动关闭窗口）
 #       -Root <路径>  服务端根目录（默认是本脚本的上一级）
 param(
     [switch]$ConfigOnly,
@@ -37,7 +37,7 @@ $Stamp      = Get-Date -Format 'yyyyMMdd-HHmmss'
 function Die($m) {
     Step-Fail $m
     Write-Host ''
-    Write-Host '  部署没有完成。把上面的报错截图发给技术，修好后重新双击 start-all.bat 即可（已完成的步骤会跳过）。' -ForegroundColor Yellow
+    Write-Host '  部署没有完成。把上面的报错截图发给技术，修好后重新双击 JMSL.exe 即可（已完成的步骤会跳过）。' -ForegroundColor Yellow
     Read-Host '  按回车键退出' | Out-Null
     exit 1
 }
@@ -142,7 +142,7 @@ Initialize-UI '首次部署：安装运行环境'
 
 # ---------- 管理员检查 ----------
 $id = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not $id.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Die '需要管理员权限：请双击 start-all.bat 并在弹窗里点“是”' }
+if (-not $id.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Die '需要管理员权限：请双击 JMSL.exe 并在弹窗里点“是”' }
 
 $Tmp = Join-Path $env:TEMP 'jmsl-setup'
 New-Item -ItemType Directory -Force $Tmp | Out-Null

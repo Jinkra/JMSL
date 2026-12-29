@@ -60,20 +60,28 @@ function Find-Component([string]$name) {
 function Get-Component([string]$name, [string]$label) {
     try {
         Set-Detail "查询 $label 的最新版"
-        $c = Find-Component $name
-        if ($c.File -notmatch '^[\w.+-]+\.jar$' -or $c.Hash -notmatch '^[0-9a-fA-F]{64}$' -or $c.Url -notmatch '^https://([\w-]+\.)*(papermc\.io|geysermc\.org)/') { throw '官方接口返回的内容不对' }
-        $cache = Join-Path $Here 'cache'; [void](New-Item -ItemType Directory $cache -Force); $file = Join-Path $cache $c.File
-        if ((Test-Path -LiteralPath $file) -and (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq $c.Hash) { return $file }
-        $q = [Net.HttpWebRequest]::Create($c.Url); $q.UserAgent = $Agent; $q.Timeout = 30000; $q.ReadWriteTimeout = 30000
-        $a = $q.GetResponse()
-        try {
-            $total = $a.ContentLength; $in = $a.GetResponseStream(); $out = [IO.File]::Create("$file.part"); $buf = New-Object byte[] 262144; $got = 0
-            try { while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) { $out.Write($buf, 0, $n); $got += $n; Set-Detail ("下载 $label，{0:0.0}{1} MB" -f ($got / 1MB), $(if ($total -gt 0) { ' / {0:0.0}' -f ($total / 1MB) })) } } finally { $out.Close() }
-        } finally { $a.Close() }
-        if ((Get-FileHash -LiteralPath "$file.part" -Algorithm SHA256).Hash -ne $c.Hash) { Remove-Item -LiteralPath "$file.part"; throw '文件校验不对，可能没下载完整，请再试一次' }
-        Move-Item -LiteralPath "$file.part" $file -Force
-        $file
+        Save-Download (Find-Component $name) $label
     } catch { throw "$label 下载失败：$($_.Exception.Message)" }
+}
+# $c 是 @{ File; Url; Hash }。只接受官方来源；Hash 是 64 位的 SHA-256，Purpur 只给 32 位的 MD5
+function Save-Download($c, [string]$label) {
+    if ($c.File -notmatch '^[\w.+-]+\.(jar|zip)$' -or $c.Hash -notmatch '^([0-9a-fA-F]{64}|[0-9a-fA-F]{32})$' -or $c.Url -notmatch '^https://(([\w-]+\.)*(papermc\.io|geysermc\.org|purpurmc\.org)|github\.com/(adoptium|Winds-Studio))/') { throw '官方接口返回的内容不对' }
+    $kind = if ($c.Hash.Length -eq 64) { 'SHA256' } elseif ($c.Url -match '^https://api\.purpurmc\.org/') { 'MD5' } else { throw '官方接口返回的内容不对' }
+    $cache = Join-Path $Here 'cache'; [void](New-Item -ItemType Directory $cache -Force); $file = Join-Path $cache $c.File
+    if ((Test-Path -LiteralPath $file) -and (Get-FileHash -LiteralPath $file -Algorithm $kind).Hash -eq $c.Hash) { return $file }
+    foreach ($try in 1..3) {
+        try {
+            $q = [Net.HttpWebRequest]::Create($c.Url); $q.UserAgent = $Agent; $q.Timeout = 30000; $q.ReadWriteTimeout = 30000
+            $a = $q.GetResponse()
+            try {
+                $total = $a.ContentLength; $in = $a.GetResponseStream(); $out = [IO.File]::Create("$file.part"); $buf = New-Object byte[] 262144; $got = 0; $shown = [DateTime]::MinValue
+                try { while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) { $out.Write($buf, 0, $n); $got += $n; if (([DateTime]::Now - $shown).TotalMilliseconds -ge 200) { $shown = [DateTime]::Now; Set-Detail ("下载 $label，{0:0.0}{1} MB" -f ($got / 1MB), $(if ($total -gt 0) { ' / {0:0.0}' -f ($total / 1MB) })) } } } finally { $out.Close() }
+            } finally { $a.Close() }
+            if ((Get-FileHash -LiteralPath "$file.part" -Algorithm $kind).Hash -ne $c.Hash) { Remove-Item -LiteralPath "$file.part"; throw '文件校验不对，可能没下载完整，请再试一次' }
+            Move-Item -LiteralPath "$file.part" $file -Force
+            return $file
+        } catch { if ($try -eq 3 -or $Sync.Exit) { throw }; Set-Detail "下载 $label 断了，正在重试"; Start-Sleep -Seconds 2 }
+    }
 }
 function Install-Plugin([string]$file, [string]$dir) { $d = Join-Path $dir 'plugins'; [void](New-Item -ItemType Directory $d -Force); Copy-Item -LiteralPath $file $d -Force }
 
@@ -98,15 +106,17 @@ function Get-NewId([string]$folder, [int]$port) {
 }
 function Test-Udp([int]$port) { [bool](netstat -ano -p UDP | Where-Object { $_ -match "^\s*UDP\s+\S+:$port\s" }) }
 function Get-FreePort([int]$from, $used) { $ports = Get-Listeners; while ($used[$from] -or $ports.ContainsKey($from)) { $from++ }; $from }
-function New-StartBat([string]$dir, [string]$title, [string]$jar, [string]$memory, [string]$flags, [string]$after) {
+function New-StartBat([string]$dir, [string]$title, [string]$jar, [string]$memory, [string]$flags, [string]$after, [int]$java = 0) {
     $up = if ((Split-Path $dir) -eq (Join-Path $Root 'servers')) { '..\..\' } else { '' }
+    # 旧版本的核心用自己的 Java，find-java.bat 看到 JAVA 已经指定就不再找
+    $own = if ($java) { "set `"JAVA=%~dp0${up}deploy\java\$java\bin\java.exe`"`n" } else { '' }
     $text = @"
 @echo off
 title $title
 cd /d "%~dp0"
-call "%~dp0${up}deploy\find-java.bat" || (pause & exit /b 1)
+${own}call "%~dp0${up}deploy\find-java.bat" || (pause & exit /b 1)
 
-rem 内存大小可以在部署器的“内存”页修改
+rem 内存大小可以在 JMSL 的“性能”页修改
 set MEM=$memory
 
 :loop
@@ -164,7 +174,7 @@ function Test-WantsDatabase {
 function Get-Plan {
     $list = @(foreach ($b in Get-Backends | Where-Object { (Split-Path $_.Dir) -eq (Join-Path $Root 'servers') -or $_.Joined }) { [pscustomobject]@{ Id = $b.Id; Dir = $b.Dir; Port = $b.Port; Joined = $b.Joined; New = $false; Core = $null } }) +
         @(foreach ($d in Get-Fresh) { [pscustomobject]@{ Id = ''; Dir = $d; Port = 0; Joined = $false; New = $true; Core = $null } })
-    if (-not $list) { throw '没有找到子服。把子服文件夹放进 servers，大厅的文件夹叫 lobby，每个文件夹里要有服务端核心' }
+    if (-not $list) { throw '没有找到子服。先新建一个服务器，或把现有的子服文件夹放进 servers' }
     foreach ($s in $list) {
         $n = Split-Path $s.Dir -Leaf; $s.Core = Get-Core $s.Dir
         if (-not $s.Core -and -not $s.Joined) { throw "$n 里没有认出服务端核心（.jar），请放一个 Paper、Purpur 或 Leaf" }
@@ -252,7 +262,7 @@ function Install-Backend($s, $link, [int]$count) {
     $f = Join-Path $s.Dir 'eula.txt'
     if (-not (Test-Path -LiteralPath $f) -or [IO.File]::ReadAllText($f) -notmatch '(?m)^\s*eula\s*=\s*true') { [IO.File]::WriteAllText($f, "eula=true`r`n", $NoBom) }
     $auto = $s.New -or -not (Get-StartBat $s.Dir)
-    if (-not (Get-StartBat $s.Dir)) { New-StartBat $s.Dir $s.Id $s.Core.Jar '2G' $GameFlags ' nogui' }
+    if (-not (Get-StartBat $s.Dir)) { New-StartBat $s.Dir $s.Id $s.Core.Jar '2G' $GameFlags ' nogui' (Get-ServerJava $s.Core.Number) }
     if ($auto) {
         $id = $s.Id; [void](Edit-Tuning { param($t) if ($t.Auto -notcontains $id) { $t.Auto = @($t.Auto) + $id } })
         $d = Optimize-Backend $s $count ($s.Id -eq $script:Plan[0].Id); $script:Changed = $true; $said += "视距 $($d.View)，模拟距离 $($d.Simulation)"

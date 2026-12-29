@@ -46,7 +46,7 @@ function Export-Database {
 }
 
 # 一键部署：下载和 jar 用假的，改配置的部分是真的，改的是临时目录
-function Get-Core { [pscustomobject]@{ Jar = 'paper-1.21.11.jar'; Version = '1.21.11'; Number = [version]'1.21.11'; Problem = '' } }
+function Get-Core([string]$dir) { $j = Get-ChildItem -LiteralPath $dir -Filter *.jar -File | Select-Object -First 1; $v = if ($j.Name -match '\d+(\.\d+)+') { $Matches[0] } else { '1.21.11' }; [pscustomobject]@{ Jar = $(if ($j) { $j.Name } else { 'paper-1.21.11.jar' }); Version = $v; Number = [version]$v; Problem = '' } }
 function Get-PluginNames { }
 function Read-Jar { "bind = `"0.0.0.0:25565`"`nonline-mode = true`nplayer-info-forwarding-mode = `"NONE`"`nforwarding-secret-file = `"forwarding.secret`"`n`n[servers]`nlobby = `"127.0.0.1:30066`"`ntry = [`"lobby`"]`n" }
 function Get-Component([string]$name, [string]$label) {
@@ -54,6 +54,9 @@ function Get-Component([string]$name, [string]$label) {
     if (-not (Test-Path -LiteralPath $file)) { $mb = if ($name -eq 'velocity') { 40.6 } else { 6.3 }; foreach ($n in 1..5) { Set-Detail ('下载 {0}，{1:0.0} / {2:0.0} MB' -f $label, ($mb * $n / 5), $mb); Start-Sleep -Milliseconds 250 }; [void](New-Item -ItemType Directory (Split-Path $file) -Force); [IO.File]::WriteAllText($file, '') }
     $file
 }
+function Get-CoreVersions([string]$type) { Start-Sleep -Milliseconds 500; if ($Fake.CoreError) { throw $Fake.CoreError }; if ($type -eq 'leaf') { '26.3', '1.21.11', '1.21.8', '1.21.4' } else { '26.4.1', '26.3', '26.2', '26.1.2', '1.21.11', '1.21.10', '1.21.8', '1.21.4', '1.21.1', '1.20.6', '1.20.4', '1.20.1', '1.19.4', '1.18.2' } }
+function Get-CoreFile([string]$type, [string]$version) { Get-Component "$type-$version" "$($CoreNames[$type]) $version" }
+function Get-ServerJava($number) { $v = Get-JavaNeed $number; if ($v) { foreach ($n in 1..4) { Set-Detail ('下载 Java {0}，{1:0.0} / 46.0 MB' -f $v, (11.5 * $n)); Start-Sleep -Milliseconds 200 } }; $v }
 function Test-Udp { $false }
 # 演示里没有新版。测试时可以放一个假的
 function Get-Release { Start-Sleep -Milliseconds 600; if ($Fake.Release) { $Fake.Release } else { [pscustomobject]@{ tag_name = "v$Version" } } }

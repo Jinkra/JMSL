@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="images/ui/zh-CN/hero.svg" width="100%" alt="JMSL：把子服放进文件夹，点一次，群组服就搭好了">
+  <img src="images/ui/zh-CN/hero.svg" width="100%" alt="JMSL：选好核心和版本，点一次，群组服就搭好了">
 </p>
 
 <p align="center">
@@ -7,73 +7,80 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="images/ui/zh-CN/btn-download.svg" width="200" alt="下载最新版"></a>
-  <a href="#快速开始"><img src="images/ui/zh-CN/btn-start.svg" width="200" alt="快速开始"></a>
-  <a href="https://github.com/Jinkra/JMSL/issues"><img src="images/ui/zh-CN/btn-issue.svg" width="200" alt="反馈问题"></a>
+  <a href="https://github.com/Jinkra/JMSL/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/btn-download-dark.svg"><img src="images/ui/zh-CN/btn-download-light.svg" width="200" alt="下载最新版"></picture></a>
+  <a href="#快速开始"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/btn-start-dark.svg"><img src="images/ui/zh-CN/btn-start-light.svg" width="200" alt="快速开始"></picture></a>
+  <a href="https://github.com/Jinkra/JMSL/issues"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/btn-issue-dark.svg"><img src="images/ui/zh-CN/btn-issue-light.svg" width="200" alt="反馈问题"></picture></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=%E7%89%88%E6%9C%AC&color=ffda4d&labelColor=141413&style=flat-square" alt="版本"></a>
   <a href="https://github.com/Jinkra/JMSL/releases"><img src="https://img.shields.io/github/downloads/Jinkra/JMSL/total?label=%E4%B8%8B%E8%BD%BD&color=63d392&labelColor=141413&style=flat-square" alt="下载"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server-9cc0ff?color=9cc0ff&labelColor=141413&style=flat-square" alt="Windows 10, 11, Server">
-  <img src="https://img.shields.io/badge/Java-25%2B-ffa05c?color=ffa05c&labelColor=141413&style=flat-square" alt="Java 25+">
-  <img src="https://img.shields.io/badge/Velocity-Paper%20%7C%20Purpur%20%7C%20Leaf-aaa598?color=aaa598&labelColor=141413&style=flat-square" alt="Velocity, Paper, Purpur, Leaf">
+  <a href="#许可证"><img src="https://img.shields.io/static/v1?message=%E4%B8%93%E6%9C%89&label=%E8%AE%B8%E5%8F%AF%E8%AF%81&color=aaa598&labelColor=141413&style=flat-square" alt="许可证"></a>
 </p>
 
 JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 代理、分配端口、接通跨版本和基岩版，再按顺序启动。之后的启停、内存、定时开放和远程管理也都用它。
 
 <p align="center">
-  <a href="#一键部署"><img src="images/ui/zh-CN/card-deploy.svg" width="400" alt="一键部署：认出子服和大厅，配好代理、端口和防火墙。加新子服也点这一下"></a>
-  <a href="#性能"><img src="images/ui/zh-CN/card-tune.svg" width="400" alt="自动调优：按机器配置和在线高峰分配资源，卡顿时降视距，空闲后恢复"></a>
-  <a href="#性能"><img src="images/ui/zh-CN/card-memory.svg" width="400" alt="动态内存：子服运行中按实际占用伸缩内存，不用重启"></a>
-  <a href="#定时开放"><img src="images/ui/zh-CN/card-clock.svg" width="400" alt="定时开放：到点自动开服，关服前提醒，把玩家送回大厅再关"></a>
-  <a href="#一键部署"><img src="images/ui/zh-CN/card-restart.svg" width="400" alt="平滑重启：重启子服时玩家先去大厅，启动好再送回来"></a>
-  <a href="#连接状态"><img src="images/ui/zh-CN/card-link.svg" width="400" alt="连接状态：检查 Java 版和基岩版玩家能不能连上，断了会写明原因"></a>
-  <a href="#更新"><img src="images/ui/zh-CN/card-update.svg" width="400" alt="检查更新：自动下载新版并校验，你点一下才安装，不用停服"></a>
-  <a href="#远程控制面板"><img src="images/ui/zh-CN/card-panel.svg" width="400" alt="远程控制面板：在浏览器里管理所有子服、玩家、权限组、配置和备份"></a>
+  <a href="#一键部署"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/scene-deploy-dark.svg"><img src="images/ui/zh-CN/scene-deploy-light.svg" width="400" alt="一键部署：自动下载核心和 Java，配好代理、端口和防火墙，再依次启动"></picture></a>
+  <a href="#性能"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/scene-memory-dark.svg"><img src="images/ui/zh-CN/scene-memory-light.svg" width="400" alt="自动管内存和性能：按实际占用伸缩内存，不用重启；卡顿时降视距，空闲后恢复"></picture></a>
+  <a href="#定时开放"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/scene-schedule-dark.svg"><img src="images/ui/zh-CN/scene-schedule-light.svg" width="400" alt="定时开放：到点自动开服，关服前提醒，把玩家送回大厅再关"></picture></a>
+  <a href="#远程控制面板"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/scene-restart-dark.svg"><img src="images/ui/zh-CN/scene-restart-light.svg" width="400" alt="平滑重启：重启子服时玩家先去大厅，启动好再送回来"></picture></a>
+  <a href="#连接状态"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/scene-connection-dark.svg"><img src="images/ui/zh-CN/scene-connection-light.svg" width="400" alt="连接状态：检查 Java 版和基岩版玩家能不能连上，断了写明原因"></picture></a>
+  <a href="#远程控制面板"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/scene-panel-dark.svg"><img src="images/ui/zh-CN/scene-panel-light.svg" width="400" alt="远程控制面板：在浏览器里管理所有子服、玩家、权限组、配置和备份"></picture></a>
 </p>
 
 <p align="center">
-  <a href="#快速开始">快速开始</a> · <a href="#工作方式">工作方式</a> · <a href="#一键部署">一键部署</a> · <a href="#性能">性能</a> · <a href="#定时开放">定时开放</a> · <a href="#连接状态">连接状态</a><br>
-  <a href="#远程控制面板">远程控制面板</a> · <a href="#端口和文件">端口和文件</a> · <a href="#更新">更新</a> · <a href="#常见问题">常见问题</a> · <a href="#已知限制">已知限制</a> · <a href="#从源码编译">从源码编译</a>
+  <a href="#工作方式"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/nav-how-dark.svg"><img src="images/ui/zh-CN/nav-how-light.svg" width="130" alt="工作方式"></picture></a>
+  <a href="#端口和文件"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/nav-ports-dark.svg"><img src="images/ui/zh-CN/nav-ports-light.svg" width="130" alt="端口和文件"></picture></a>
+  <a href="#更新"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/nav-update-dark.svg"><img src="images/ui/zh-CN/nav-update-light.svg" width="130" alt="更新"></picture></a>
+  <a href="#常见问题"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/nav-faq-dark.svg"><img src="images/ui/zh-CN/nav-faq-light.svg" width="130" alt="常见问题"></picture></a>
+  <a href="#已知限制"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/nav-limits-dark.svg"><img src="images/ui/zh-CN/nav-limits-light.svg" width="130" alt="已知限制"></picture></a>
+  <a href="#许可证"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/nav-license-dark.svg"><img src="images/ui/zh-CN/nav-license-light.svg" width="130" alt="许可证"></picture></a>
 </p>
 
 ## 快速开始
 
 <p align="center">
-  <img src="images/ui/zh-CN/step-1.svg" width="264" alt="1. 下载并解压">
-  <img src="images/ui/zh-CN/step-2.svg" width="264" alt="2. 放入子服">
-  <img src="images/ui/zh-CN/step-3.svg" width="264" alt="3. 点一键部署">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/step-1-dark.svg"><img src="images/ui/zh-CN/step-1-light.svg" width="264" alt="1. 下载并解压: 完整解压， 不要在压缩包里运行"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/step-2-dark.svg"><img src="images/ui/zh-CN/step-2-light.svg" width="264" alt="2. 新建服务器: 双击 JMSL.exe， 选核心和游戏版本"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/step-3-dark.svg"><img src="images/ui/zh-CN/step-3-light.svg" width="264" alt="3. 创建并启动: 下载、配置、启动， 剩下的交给 JMSL"></picture>
 </p>
 
-**你需要**：64 位的 Windows 10、11 或 Windows Server；能联网；Paper 系的服务端核心（Paper、Purpur、Leaf 等），1.13 以上。
+**你需要**：64 位的 Windows 10、11 或 Windows Server，能联网。核心和 Java 都会自动下载，不用自己找。
 
 1. 从 [Releases](https://github.com/Jinkra/JMSL/releases/latest) 下载 `JMSL-版本号.zip`，**完整解压**，不要直接在压缩包里运行。
-2. 在 `servers` 里给每个子服建一个文件夹，放入服务端核心。大厅的文件夹叫 `lobby`，其他名字随意。
 
    ```text
    JMSL/
-   ├─ start-all.bat                ← 双击这个
+   ├─ JMSL.exe                     ← 双击这个
+   ├─ start-all.bat                ← 备用入口，exe 被杀毒软件拦下时用
    ├─ deploy/
    ├─ console/
-   └─ servers/
-      ├─ lobby/
-      │  └─ paper-1.21.11.jar      ← 大厅
-      └─ survival/
-         └─ paper-1.21.11.jar      ← 子服
+   └─ servers/                     ← 子服都在这里
    ```
 
-3. 双击 `start-all.bat`，点“一键部署”。缺 Java 时会弹一次管理员授权来安装。
+2. 双击 `JMSL.exe`，点“新建服务器”，选用途、核心和游戏版本。
+3. 确认后点“创建并启动”。它会接着完成 [一键部署](#一键部署)，缺 Java 25 时弹一次管理员授权来安装。
 
 完成后，Java 版玩家连 `服务器地址:25565`，基岩版玩家连 `19132`。云服务器还要在安全组里放行 **TCP 25565**，以及 **19132 的 TCP 和 UDP**。
 
 想在总览上看到玩家能不能连上，把玩家用的地址写进 `deploy/address.txt`，见 [连接状态](#连接状态)。
 
-> [!TIP]
-> 以前用过的子服可以整个文件夹放进来，存档和插件都保留。放之前先把它关掉。
-
 > [!NOTE]
-> 一键部署会替你同意 [Minecraft EULA](https://www.minecraft.net/eula)，点确认前会先提示。
+> 创建并启动、一键部署都会替你同意 [Minecraft EULA](https://www.minecraft.net/eula)，点确认前会先提示。
+
+### 新建服务器
+
+![新建服务器](images/create.png)
+
+- **四种用途**：大厅、生存服、创造服，或者自己决定。选了用途，游戏模式、难度和地形会先填好，下一步可以逐项改。
+- **三种核心**：Paper、Purpur、Leaf，从 1.18.2 到最新的正式版。
+- **Java 自动配**：1.21.11 以上用 Java 25，更早的版本会单独下载一份 Java 17 或 21，只给那个子服用。
+- **连着建几个**：点“只创建，先不启动”，都建好以后再点一次“一键部署”。
+
+### 导入已有的子服
+
+把整个子服文件夹放进 `servers`，再点“一键部署”，存档和插件都保留。大厅的文件夹叫 `lobby`，其他名字随意，核心要是 Paper 系的 1.13 以上。放之前先把它关掉。
 
 ## 工作方式
 
@@ -83,13 +90,13 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 子服只监听 `127.0.0.1`，并且只接受带转发密钥的连接，外人不能绕过代理直接进子服。部署器和面板也管理代理，图里省略了这两条线。
 
-关掉部署器窗口不影响正在运行的服务器，但动态内存、优先级调整和定时开放会暂停。
+点叉只是把 JMSL 收到右下角，动态内存、优先级调整和定时开放照常工作。从右下角的菜单退出后，服务器继续运行，但这三项会暂停。任务栏图标会显示任务进度，有服务没在运行时会亮红点。
 
 ## 一键部署
 
 ![一键部署完成](images/deploy.png)
 
-<details>
+<details open>
 <summary><b>这一下具体做了什么</b></summary>
 
 | 步骤 | 做什么 |
@@ -104,7 +111,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 </details>
 
-- **下载只走官方接口**：代理和插件来自 PaperMC、GeyserMC 和 Hangar，逐个核对 SHA-256，不一致就不用。
+- **下载只走官方来源**：代理、核心和插件来自 PaperMC、PurpurMC、GeyserMC、Hangar 和 Leaf 的 GitHub 发行版，Java 来自 Adoptium。逐个核对 SHA-256（Purpur 官方只提供 MD5），不一致就不用。
 - **可以放心重复运行**：已经配好的不动。第一次改动 `velocity.toml`、`server.properties` 这类现有配置前，会在旁边留一份 `.部署前` 备份。
 - **正版验证自动选择**：新建代理时，大厅装了 AuthMe 这类登录插件就允许离线玩家进，没装就打开正版验证，防止有人冒用管理员的名字。
 
@@ -117,6 +124,12 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 每个子服可以单独选择内存由谁管：
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/mode-1-dark.svg"><img src="images/ui/zh-CN/mode-1-light.svg" width="264" alt="手动: 大小自己填， 一直不变"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/mode-2-dark.svg"><img src="images/ui/zh-CN/mode-2-light.svg" width="264" alt="自动: 每次启动前， 重新算一次"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/mode-3-dark.svg"><img src="images/ui/zh-CN/mode-3-light.svg" width="264" alt="动态内存: 运行中随时伸缩， 不用重启"></picture>
+</p>
+
 | | 手动 | 自动 | 动态内存 |
 | --- | --- | --- | --- |
 | **内存大小** | 自己填 | 每次启动前重新计算 | 运行中随时伸缩，填的是上限 |
@@ -126,7 +139,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 新部署的子服默认自动，原来就有的保持手动，不会擅自接管。
 
-<details>
+<details open>
 <summary><b>自动分配怎么算</b></summary>
 
 - 总内存先扣掉系统、数据库、代理和手动的子服，剩下的按插件数、最近一周的在线高峰和实际占用来分。
@@ -135,7 +148,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 </details>
 
-<details>
+<details open>
 <summary><b>卡顿时怎么处理</b></summary>
 
 由子服里的 JinkraTune 插件负责，每 10 秒看一次每刻耗时。只对自动管理的子服生效，需要 1.18.2 以上。
@@ -152,7 +165,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 </details>
 
-<details>
+<details open>
 <summary><b>动态内存的细节</b></summary>
 
 - 部署器每 10 秒按实际占用、在线人数和整机空闲内存算出目标，JinkraTune 据此调整 ZGC 的 `SoftMaxHeapSize`，用不到的内存还给系统。
@@ -169,6 +182,12 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 给大厅以外的子服各设一段开放时间，按北京时间，精确到分钟。部署器和网页面板共用一份设置，在哪边改都一样。
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/hours-1-dark.svg"><img src="images/ui/zh-CN/hours-1-light.svg" width="264" alt="到点开服: 自动启动， 并在大厅公告"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/hours-2-dark.svg"><img src="images/ui/zh-CN/hours-2-light.svg" width="264" alt="关服前提醒: 提前 10、5、1 分钟， 可以延长 30 分钟"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/hours-3-dark.svg"><img src="images/ui/zh-CN/hours-3-light.svg" width="264" alt="先送人再关: 倒计时 10 秒， 玩家回到大厅"></picture>
+</p>
+
 ![定时开放](images/panel-schedule.png)
 
 1. **到点**：自动启动，并在大厅公告。
@@ -178,7 +197,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 只在到点那一刻动作：开放时间里手动关掉的不会又打开，时间外手动开着的不会被关。
 
 > [!IMPORTANT]
-> 部署器窗口要一直开着，定时才会执行。如果错过了关服时间，重新打开后会补上。
+> JMSL 要一直开着，定时才会执行，收到右下角也行。如果错过了关服时间，重新打开后会补上。
 
 想提前开着子服做准备、又不让玩家进，再给代理装上 [JinkraGate](https://github.com/Jinkra/JinkraGate)：没到开放时间只有管理员能进。
 
@@ -187,6 +206,12 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 部署器和网页面板的总览都会显示 Java 版和基岩版玩家现在能不能连上，每 20 秒查一次。
 
 在 `deploy` 文件夹里新建 `address.txt`，只写一行玩家用的地址，例如 `play.example.com`，不用重启。端口和域名解析出来的不一样时写成 `地址:端口`。
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/status-1-dark.svg"><img src="images/ui/zh-CN/status-1-light.svg" width="264" alt="已连接: 能从这个地址 找到服务器"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/status-2-dark.svg"><img src="images/ui/zh-CN/status-2-light.svg" width="264" alt="代理没有运行: 重启一次代理， 通常能恢复"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/status-3-dark.svg"><img src="images/ui/zh-CN/status-3-light.svg" width="264" alt="外网进不来: 检查域名、安全组 和端口映射"></picture>
+</p>
 
 | 显示 | 意思 |
 | --- | --- |
@@ -218,7 +243,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 | --- | --- |
 | ![服务器配置](images/panel-settings.png) | ![权限组](images/panel-groups.png) |
 
-<details>
+<details open>
 <summary><b>全部页面</b></summary>
 
 | 页面 | 内容 |
@@ -240,7 +265,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 </details>
 
-<details>
+<details open>
 <summary><b>安全设计</b></summary>
 
 - **默认不对外**：只监听 `127.0.0.1:8768`，全程 HTTPS。要从外面访问需要自己改设置。
@@ -271,6 +296,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 | `deploy/schedule.json` | 定时开放 |
 | `deploy/address.txt` | 玩家用的地址，自己新建，用来检查连接状态 |
 | `deploy/backups/` | “停服并导出数据库”导出的文件 |
+| `deploy/java/` | 给旧版本子服单独准备的 Java |
 | `deploy/launcher.log` | 部署器的操作记录 |
 | `console/config.properties` | 面板设置 |
 | `console/data/account.json` | 面板的账号，密码是加密过的 |
@@ -283,13 +309,19 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 部署器打开时会检查 GitHub 上的新版，之后每 6 小时一次，也可以点左下角的“检查更新”。
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/update-1-dark.svg"><img src="images/ui/zh-CN/update-1-light.svg" width="264" alt="下载并核对: SHA-256 不一致， 就不用"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/update-2-dark.svg"><img src="images/ui/zh-CN/update-2-light.svg" width="264" alt="你来确认: 先看改了什么， 点了才安装"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/update-3-dark.svg"><img src="images/ui/zh-CN/update-3-light.svg" width="264" alt="不停服更新: 只重开 JMSL， 玩家不掉线"></picture>
+</p>
+
 1. 有新版时自动下载，并和 GitHub 给出的 SHA-256 核对，不一致就不用。
 2. 左侧出现“更新”按钮，点开能看到改了什么。**你确认后才安装**，不会自己重启。
 3. 部署器关掉再打开，控制面板有变化时断开几秒。子服和代理不停，玩家不会掉线。
 
 设置、`.bat` 和子服里的插件都不会动。旧版留在 `deploy/上一版`，安装中途失败会自动换回来。个别版本还要手动更新子服或代理里的插件，以 [Releases](https://github.com/Jinkra/JMSL/releases) 里的说明为准。
 
-<details>
+<details open>
 <summary><b>从 1.2.0 或更早的版本更新</b></summary>
 
 这些版本还没有检查更新，要手动换一次：
@@ -303,42 +335,42 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 ## 常见问题
 
-<details>
+<details open>
 <summary><b>支持 Forge、Fabric 或原版吗？</b></summary>
 
 不支持。Forge、Fabric、Spigot 和原版核心不能安全地接到代理，部署时会直接提示。请换成 Paper、Purpur 或 Leaf。
 
 </details>
 
-<details>
+<details open>
 <summary><b>没有大厅可以用吗？</b></summary>
 
 可以。没有叫 `lobby` 的文件夹时，会先把识别到的第一个子服当作大厅。
 
 </details>
 
-<details>
+<details open>
 <summary><b>以后怎么加子服？</b></summary>
 
-把新文件夹放进 `servers`，再点一次“一键部署”。代理正在运行时会自动重载，玩家不会掉线。
+点“新建服务器”，或把现成的文件夹放进 `servers` 再点“一键部署”。代理正在运行时会自动重载，玩家不会掉线。
 
 </details>
 
-<details>
+<details open>
 <summary><b>怎么让所有子服共用权限组？</b></summary>
 
 每个子服和代理都装 LuckPerms 并启动一次，把它们 `config.yml` 里的 `storage-method` 改成 `postgresql`，再删掉 `deploy/.setup-done`，重新打开部署器。它会装好数据库并填好连接信息。
 
 </details>
 
-<details>
+<details open>
 <summary><b>基岩版连不上？</b></summary>
 
 防火墙、安全组和端口映射都要同时放行 19132 的 **TCP 和 UDP**，只放行 UDP 不够。
 
 </details>
 
-<details>
+<details open>
 <summary><b>提示找不到 Java？</b></summary>
 
 需要 Java 25 以上，新版 Velocity 要求这个版本。删除 `deploy/.setup-done` 后重新打开部署器可以自动安装，也可以在 `deploy/find-java.bat` 里指定路径。
@@ -349,14 +381,15 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 - 检查更新要能连上 GitHub。连不上时不影响其他功能，可以手动下载更新。
 - 自动安装 Java 和 PostgreSQL 还没有在全新的机器上测试过。
-- 自动生成的启动脚本使用 Java 25。较老的核心可能不支持这么新的 Java，需要自己写 `run.bat` 指定旧版；文件夹里已有启动脚本时，部署器会沿用。
+- `JMSL.exe` 没有代码签名，第一次打开时 Windows 可能提示“未知发布者”。点“更多信息”再点“仍要运行”，或改用 `start-all.bat`。
+- 1.18 以下的核心不会自动配 Java，可能要自己写 `run.bat` 指定旧版。文件夹里已有启动脚本时，部署器会沿用。
 - CPU 分档的界线只用一台机器校准过。云服务器上如果不合适，在“性能”页改为手动。
 - 数据库相关功能只支持本机的 PostgreSQL。
 
 ## 从源码编译
 
-<details>
-<summary><b>编译步骤、改成自己的版本、目录说明</b></summary>
+<details open>
+<summary><b>编译步骤、目录说明</b></summary>
 
 需要 Windows 和 JDK 25 以上。JDK 装在 `C:\Program Files\Eclipse Adoptium`，或放在仓库根目录的 `openjdk-26`。
 
@@ -379,21 +412,12 @@ powershell -ExecutionPolicy Bypass -File 部署器\build.ps1
 
 **只想看界面**：双击 `部署器/` 里的三个“部署器预览”，或运行 `python3 控制台/preview/build.py` 生成面板的预览页。全部是示例数据，不会碰到任何服务器。
 
-### 改成自己的版本
-
-名字、标志和登录方式都集中在几个文件里，其他代码不用动。把要换的文件按同样的路径放进一个文件夹，编译时加 `-Overlay 文件夹` 就会盖上去。
-
-| 文件 | 内容 |
-| --- | --- |
-| `部署器/brand.ps1`、`logo.png` | 窗口的名字、标志、更新地址 |
-| `控制台/resources/web/brand.js`、`logo.png` | 网页的名字、标志 |
-| `控制台/resources/brand.properties` | 用哪个登录方式。要接自己的网站就写一个新的 [`Login`](控制台/src/jinkra/console/Login.java) |
-
 ### 目录
 
 | 路径 | 内容 |
 | --- | --- |
 | [`部署器/`](部署器) | 窗口程序，PowerShell 5.1 加 WPF。见 [使用说明](部署器/使用说明.md) |
+| [`部署器/exe/`](部署器/exe) | `JMSL.exe` 的源码和图标，用 Windows 自带的编译器编译 |
 | [`部署器/tune-plugin/`](部署器/tune-plugin) | JinkraTune，子服插件：卡顿时调视距，伸缩内存 |
 | [`控制台/`](控制台) | 远程控制面板，Java，只依赖 Gson 和 PostgreSQL 驱动。见 [使用说明](控制台/使用说明.md) |
 | [`控制台/proxy-plugin/`](控制台/proxy-plugin) | JinkraConsole，代理插件：执行面板和部署器发给代理的命令，不开端口 |
@@ -404,5 +428,42 @@ powershell -ExecutionPolicy Bypass -File 部署器\build.ps1
 ## 反馈
 
 遇到问题请提 [Issue](https://github.com/Jinkra/JMSL/issues)，附上 Windows 版本、核心和版本，以及 `deploy/launcher.log` 里相关的几行。发之前先删掉密码、密钥和玩家的 IP。
+
+## 许可证
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/may-dark.svg"><img src="images/ui/zh-CN/may-light.svg" width="400" alt="你可以: 免费使用，包括有收入的服务器；改设置和生成的启动脚本；查看源码，原样编译给自己用；发截图、视频和教程"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/not-dark.svg"><img src="images/ui/zh-CN/not-light.svg" width="400" alt="你不可以: 修改、二次开发或做衍生版；把代码和界面用到别的项目；更换名字、标志或作者署名；转售、转载或重新上传"></picture>
+</p>
+
+**版权所有 © 2026 Jinkra，保留所有权利。** JMSL 是专有软件，不是开源软件。源码公开只供查看和核对，下载、安装或使用 JMSL 就表示你同意 [许可协议](LICENSE)。
+
+**你可以**
+
+1. 在自己拥有或管理的电脑和服务器上免费安装、运行，数量不限，包括有收入的服务器。
+2. 修改 JMSL 的设置，以及它为你的服务器生成的配置和启动脚本。
+3. 查看源码，用于学习、核对安全性或报告问题。
+4. 不作修改地编译源码，只供自己使用；为自己备份。
+5. 发布截图、视频、教程和评价，并链接到本仓库。
+
+**没有作者的书面许可，你不可以**
+
+1. 修改、改编 JMSL，或以它为基础做二次开发、制作衍生作品。
+2. 把代码、界面、图片或文档的全部或一部分用到别的项目。
+3. 重新发布、上传或镜像，改过的和没改过的都不行。想分享请给本仓库的链接。
+4. 出售、出租、转授权，或打包进收费的产品和服务。
+5. 去掉或更换名字、标志、版权声明和作者署名，或说成是别人做的。
+6. 用 JMSL、JinkraTune、JinkraConsole 的名字或标志给自己的产品、服务或服务器命名。
+7. 反编译或绕过安全措施，法律明确允许的情况除外。
+8. 用它或它的源码制作功能相近的竞争产品。
+
+**其他**
+
+- 你的服务器、存档、配置和玩家数据都属于你。
+- 违反协议时，使用权自动终止。
+- 本软件按“现状”提供，不作任何保证。在法律允许的范围内，作者不对存档丢失等损失负责，请自己做好备份。
+- 随附或下载的第三方组件适用它们自己的许可证。JMSL 不是 Minecraft 官方产品，与 Mojang 和 Microsoft 没有关联。
+
+这里是摘要，以 [许可协议全文](LICENSE) 为准。需要其他授权，请提 [Issue](https://github.com/Jinkra/JMSL/issues) 联系作者。
 
 <p align="center">© Made by <a href="https://github.com/Jinkra">Jinkra</a></p>

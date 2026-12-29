@@ -1,0 +1,234 @@
+JMSL 软件许可协议
+版本 1.0，2026 年 12 月 29 日
+
+版权所有 (c) 2026 Jinkra。保留所有权利。
+
+JMSL 是专有软件，不是开源软件。源码放在公开仓库里只是为了让你查看和
+核对，不代表你可以拿去修改、复制或再发布。
+
+下载、安装或使用 JMSL，表示你同意本协议。不同意就不要使用，并删除已有的
+副本。
+
+
+一、名词
+
+“本软件”指 JMSL 的程序、源代码、插件、界面、图片、文档，以及它们的更新。
+“作者”指 Jinkra。
+“品牌”指 JMSL、JinkraTune、JinkraConsole 这些名字，以及本软件的标志、
+图标和界面外观。
+
+
+二、你可以做的
+
+在遵守本协议的前提下，作者免费给你一份非独占、不可转让、不可再许可的使用权：
+
+1. 在你自己拥有或管理的电脑和服务器上安装、运行本软件，数量不限。
+2. 用它搭建和管理 Minecraft 服务器，包括有收入的服务器。
+3. 修改本软件的设置，以及它为你的服务器生成的配置和启动脚本。
+4. 为自己备份本软件。
+5. 查看源代码，用于学习、核对安全性或报告问题。
+6. 不作修改地编译源代码，只供自己使用。
+7. 发布本软件的截图、视频、教程和评价，并链接到官方仓库。
+
+你的服务器、存档、配置和玩家数据都属于你，作者不主张任何权利。
+
+
+三、你不可以做的
+
+没有作者事先的书面许可，你不可以：
+
+1. 修改、改编、翻译本软件，或以它为基础做二次开发、制作衍生作品。
+2. 复制本软件的全部或部分代码、界面、图片或文档，用到别的项目里。
+3. 重新发布、上传、镜像或分享本软件，包括改过的和没改过的。
+   想分享时请给出官方仓库的链接。
+4. 出售、出租、转授权本软件，或把它打包进收费的产品或服务。
+5. 去掉、遮盖或更换名字、标志、版权声明和作者署名，或把本软件说成是你
+   或别人做的。
+6. 把品牌用作你的产品、服务或服务器的名字或标志，或让人误以为你得到了
+   作者的认可。
+7. 反编译、反汇编本软件，或绕过它的安全措施。法律明确允许、且不能用协议
+   排除的情况除外。
+8. 用本软件或它的源代码制作功能相近的竞争产品。
+
+
+四、GitHub 上的查看和复刻
+
+GitHub 的服务条款允许用户在 GitHub 网站内查看和复刻（fork）公开仓库。本协议
+不限制这项权利，但它也不给你更多权利：复刻之后，第三条仍然适用。
+
+
+五、第三方组件
+
+本软件附带或替你下载的第三方组件，各自适用它们自己的许可证，不受本协议
+限制，也不归作者所有。其中包括：
+
+  Gson                     Apache License 2.0（原文见 licenses/gson-LICENSE.txt，
+                           成品包里在 console/lib/gson-LICENSE.txt）
+  PostgreSQL JDBC Driver   BSD 2-Clause（原文在它的 jar 里）
+
+Velocity、Paper、Purpur、Leaf、Geyser、Floodgate、ViaVersion、ViaBackwards、
+Java 和 PostgreSQL 由本软件从官方来源下载，使用时请遵守它们各自的许可证。
+
+Minecraft 是 Mojang 的商标。本软件不是 Minecraft 官方产品，未经 Mojang 或
+Microsoft 批准，也与它们没有关联。运行服务器还要遵守 Minecraft 最终用户
+许可协议。
+
+
+六、反馈
+
+你提交的问题和建议，作者可以免费用来改进本软件。提交代码前请先联系作者。
+
+
+七、终止
+
+你违反本协议时，你的使用权自动终止，你要停止使用并删除所有副本。第三条、
+第五条、第八条在终止后继续有效。
+
+
+八、免责
+
+本软件按“现状”提供，不作任何明示或暗示的保证，包括适销性、适合特定用途和
+不侵权。在法律允许的最大范围内，作者不对使用或无法使用本软件造成的任何
+损失负责，包括存档丢失、数据损坏、服务中断和收入损失。请自己做好备份。
+
+
+九、其他
+
+1. 本协议没有明确给你的权利，全部由作者保留。
+2. 某一条无效时，其他各条仍然有效。
+3. 作者可以在新版本里更新本协议，新协议只适用于随它发布的版本和以后的版本。
+4. 中文版和英文版不一致时，以中文版为准。
+
+需要其他授权，请在 https://github.com/Jinkra/JMSL/issues 联系作者。
+
+
+========================================================================
+
+
+JMSL Software License Agreement
+Version 1.0, December 29, 2026
+
+Copyright (c) 2026 Jinkra. All rights reserved.
+
+JMSL is proprietary software. It is not open source. The source code is in a
+public repository so that you can read and check it. That does not allow you to
+modify, copy or redistribute it.
+
+By downloading, installing or using JMSL you accept this agreement. If you do
+not accept it, do not use JMSL, and delete any copies you have.
+
+
+1. Definitions
+
+"Software" means the JMSL programs, source code, plugins, interface, images and
+documentation, and any updates to them.
+"Author" means Jinkra.
+"Brand" means the names JMSL, JinkraTune and JinkraConsole, and the Software's
+logo, icons and visual appearance.
+
+
+2. What you may do
+
+If you follow this agreement, the Author grants you a free, non-exclusive,
+non-transferable, non-sublicensable right to:
+
+(1) install and run the Software on any number of computers and servers that
+    you own or manage;
+(2) use it to set up and manage Minecraft servers, including servers that earn
+    money;
+(3) change the Software's settings, and the configuration and start scripts it
+    creates for your servers;
+(4) make backup copies for yourself;
+(5) read the source code to learn from it, check its security or report
+    problems;
+(6) compile the source code without changes, for your own use only;
+(7) publish screenshots, videos, tutorials and reviews of the Software, and
+    link to the official repository.
+
+Your servers, worlds, configuration and player data belong to you. The Author
+claims no rights in them.
+
+
+3. What you may not do
+
+Without the Author's prior written permission, you may not:
+
+(1) modify, adapt or translate the Software, develop it further, or create
+    derivative works based on it;
+(2) copy any part of its code, interface, images or documentation into another
+    project;
+(3) redistribute, upload, mirror or share the Software, whether changed or
+    not. To share it, link to the official repository;
+(4) sell, rent or sublicense the Software, or bundle it into a paid product or
+    service;
+(5) remove, hide or replace its names, logos, copyright notices or author
+    credits, or present the Software as your own work or someone else's;
+(6) use the Brand as the name or logo of your product, service or server, or
+    suggest that the Author endorses you;
+(7) decompile or disassemble the Software, or bypass its security measures,
+    except where the law expressly allows this and does not let an agreement
+    exclude it;
+(8) use the Software or its source code to make a competing product with
+    similar functions.
+
+
+4. Viewing and forking on GitHub
+
+GitHub's Terms of Service let users view and fork public repositories within
+GitHub. This agreement does not limit that right, and that right gives you
+nothing more: section 3 still applies to a fork.
+
+
+5. Third-party components
+
+Third-party components that come with the Software, or that it downloads for
+you, are covered by their own licenses. This agreement does not restrict them,
+and the Author does not own them. They include:
+
+  Gson                     Apache License 2.0 (text in
+                           licenses/gson-LICENSE.txt, and in
+                           console/lib/gson-LICENSE.txt in the release package)
+  PostgreSQL JDBC Driver   BSD 2-Clause (text inside its jar)
+
+The Software downloads Velocity, Paper, Purpur, Leaf, Geyser, Floodgate,
+ViaVersion, ViaBackwards, Java and PostgreSQL from their official sources.
+Follow their licenses when you use them.
+
+Minecraft is a trademark of Mojang. The Software is not an official Minecraft
+product. It is not approved by or associated with Mojang or Microsoft. Running
+a server is also subject to the Minecraft End User License Agreement.
+
+
+6. Feedback
+
+The Author may use the issues and suggestions you submit to improve the
+Software, free of charge. Contact the Author before you submit code.
+
+
+7. Termination
+
+If you break this agreement, your right to use the Software ends automatically,
+and you must stop using it and delete all copies. Sections 3, 5 and 8 continue
+to apply.
+
+
+8. Disclaimer
+
+The Software is provided "as is", without warranty of any kind, express or
+implied, including merchantability, fitness for a particular purpose and
+non-infringement. To the fullest extent the law allows, the Author is not
+liable for any loss caused by using or being unable to use the Software,
+including lost worlds, damaged data, downtime and lost income. Keep your own
+backups.
+
+
+9. General
+
+(1) The Author reserves all rights not expressly granted here.
+(2) If one part of this agreement is invalid, the rest stays in effect.
+(3) The Author may update this agreement in new versions. A new agreement
+    applies only to the version it ships with and later ones.
+(4) If the Chinese and English texts differ, the Chinese text prevails.
+
+For any other permission, contact the Author at
+https://github.com/Jinkra/JMSL/issues.
