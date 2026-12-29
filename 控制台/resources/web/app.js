@@ -130,12 +130,15 @@ function colored(text) {
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 let theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+// 定制版的合作标志：BRAND.partner = { dark, light }，深浅色各一张，paint 里换
+const partner = () => BRAND.partner ? h('span', { class: 'pair', 'aria-hidden': 'true' }, h('img', { src: BRAND.partner[theme], alt: '', 'data-pair': '' })) : null
 /** 字标图片里的字是浅色的，浅色模式下换成深色。 */
 const wordmark = () => theme === 'dark' ? BRAND.wordmark : BRAND.wordmark.replaceAll('%23F5F1E6', '%23191C1B')
 function paint() {
   document.documentElement.dataset.theme = theme
   document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#121514' : '#eceeed'
   for (const i of document.querySelectorAll('img[data-word]')) i.src = wordmark()
+  for (const i of document.querySelectorAll('img[data-pair]')) i.src = BRAND.partner[theme]
   for (const b of document.querySelectorAll('.theme')) { b.replaceChildren(icon(theme === 'dark' ? 'sun' : 'moon')); b.title = theme === 'dark' ? '换成浅色' : '换成深色'; b.setAttribute('aria-label', b.title) }
 }
 /** 从按钮的位置把新的颜色圈出来。浏览器不支持时直接换。 */
@@ -204,7 +207,7 @@ async function route() {
   document.querySelector('main').replaceWith(main)
   fold()
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + page[0] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
-  document.title = page[1] + ' - ' + BRAND.name + BRAND.product
+  document.title = page[1] + ' - ' + BRAND.name + BRAND.product + (BRAND.note ? `（${BRAND.note}）` : '')
   scrollTo(0, 0)
   try {
     if (!now) await refreshStatus() // 各个页面都要先知道有哪些子服
@@ -396,7 +399,7 @@ function shell() {
   const menu = (cls, head, ...inside) => h('details', { class: 'menu ' + cls }, h('summary', {}, head), h('div', { class: 'sheet' }, inside))
   const box = h('div', { class: 'shell' },
     h('header', { class: 'top' },
-      h('a', { class: 'brand' + (BRAND.wordmark ? ' word' : ''), href: '#status', 'aria-label': BRAND.name + BRAND.product }, BRAND.wordmark ? h('img', { src: wordmark(), alt: BRAND.name, 'data-word': '' }) : [h('img', { src: 'logo.png', alt: '' }), BRAND.name]),
+      h('a', { class: 'brand' + (BRAND.wordmark ? ' word' : ''), href: '#status', 'aria-label': BRAND.name + BRAND.product }, partner(), BRAND.wordmark ? h('span', { class: 'name' }, h('img', { src: wordmark(), alt: BRAND.name, 'data-word': '' }), BRAND.note && h('small', {}, BRAND.note)) : [h('img', { src: 'logo.png', alt: '' }), BRAND.name]),
       h('nav', { 'aria-label': '功能' }, PAGES.slice(0, DAILY).map(link),
         menu('more', [icon('menu'), '更多'], h('p', { class: 'small soft' }, '维护服务器用的，平时不用管'), PAGES.slice(DAILY).map(link), h('button', { class: 'text find', onclick: () => { fold(); palette() } }, icon('search'), '快速跳转', h('kbd', {}, 'Ctrl K')))),
       h('div', { class: 'live', id: 'live' }),
@@ -516,10 +519,10 @@ function signedOut(message, good) {
   watchers.clear()
   stop()
   if ($('dialog').open) $('dialog').close()
-  document.title = BRAND.name + BRAND.product
-  const box = h('div', { class: 'form' },
+  document.title = BRAND.name + BRAND.product + (BRAND.note ? `（${BRAND.note}）` : '')
+  const box = h('div', { class: 'form' }, partner(),
     BRAND.wordmark ? h('img', { class: 'word', src: wordmark(), alt: BRAND.name, 'data-word': '' }) : h('img', { src: 'logo.png', alt: '' }),
-    BRAND.wordmark ? h('h1', { class: 'word' }, BRAND.product) : h('h1', {}, BRAND.name, h('br'), BRAND.product),
+    BRAND.wordmark ? h('h1', { class: 'word' }, h('span', {}, BRAND.product), BRAND.note && h('small', {}, BRAND.note)) : h('h1', {}, BRAND.name, h('br'), BRAND.product),
     BRAND.site && h('p', { class: 'soft' }, BRAND.site.note),
     message && h('p', { class: good ? 'notice' : 'notice bad', role: 'alert' }, message),
     BRAND.site && h('button', { class: 'main', onclick: () => location.assign('/login') }, BRAND.site.button))

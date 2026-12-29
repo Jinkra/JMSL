@@ -80,7 +80,16 @@ input[type=checkbox]:not(.switch) { flex: none; width: 18px; height: 18px; margi
 /* 框架：顶上一排，手机上导航落到底部 */
 .shell { min-height: 100%; }
 .top { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px max(28px, calc(50vw - 612px)); border-bottom: 1px solid var(--line); background: var(--side); }
-.brand { display: flex; align-items: center; gap: 10px; margin-right: 18px; color: var(--ink); font-weight: 650; text-decoration: none; } .brand img { width: 34px; height: 34px; } .brand.word img { width: auto; height: 22px; }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: 18px; color: var(--ink); font-weight: 650; text-decoration: none; } .brand img { width: 34px; height: 34px; } .brand.word .name img { width: auto; height: 22px; }
+.brand .name { display: grid; gap: 3px; } .brand small { color: var(--soft); font-size: 11px; font-weight: 500; line-height: 1.2; white-space: nowrap; }
+.pair img, .brand .pair img { display: block; width: auto; height: 33px; } .brand .pair { padding-right: 14px; border-right: 1px solid var(--edge); } .brand:has(.pair) { gap: 14px; }
+.login .pair img { height: 80px; } .login .pair { margin-bottom: 14px; }
+.login h1.word:has(small) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 21px; color: var(--ink); }
+.login h1.word small { padding-left: 16px; border-left: 1px solid var(--edge); color: var(--soft); font-size: 15px; font-weight: 400; letter-spacing: .06em; line-height: 1.2; }
+/* 顶上多了标志：不许压扁，地方不够时依次省掉状态文字、“等待生效”几个字、标志 */
+.brand:has(.pair) { flex: none; } .brand:has(.pair) ~ .live .word { display: none; }
+@media (max-width: 1360px) { .brand:has(.pair) ~ .chip span, .brand:has(.pair) ~ * .chip span { display: none; } }
+@media (max-width: 1080px) { .brand .pair { display: none; } }
 nav { display: flex; gap: 2px; }
 nav a, summary { cursor: pointer; }
 nav > a, .menu > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 13px; border-radius: 9px; color: var(--soft); text-decoration: none; white-space: nowrap; list-style: none; }

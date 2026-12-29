@@ -66,6 +66,12 @@ $logo = New-Object Windows.Media.Imaging.BitmapImage
 $logo.BeginInit(); $logo.CacheOption = 'OnLoad'; $logo.UriSource = New-Object Uri (Join-Path $Source 'logo.png'); $logo.EndInit()
 $ui.Logo.Source = $logo; $ui.WordLogo.Source = $logo; if (-not $Exe) { $Window.Icon = $logo }; $Window.Title = $Brand.Title; $ui.BrandName.Text = $Brand.Name; $ui.Author.ToolTip = $Brand.Author -replace '^https://'
 if ($Brand.Wordmark) { foreach ($k in 'Line', 'Fill', 'Gold') { $ui["Word$k"].Data = [Windows.Media.Geometry]::Parse($Brand.Wordmark[$k]) }; $ui.LogoRow.Visibility = 'Collapsed'; $ui.Wordmark.Visibility = 'Visible' }
+# 定制版：左边是合作标志（深浅色各一张，Set-Theme 里换），右边字标下面写明是谁的定制版
+$PartnerPics = @{}
+if ($Brand.Partner) {
+    foreach ($n in $Brand.Partner.Keys) { $i = New-Object Windows.Media.Imaging.BitmapImage; $i.BeginInit(); $i.CacheOption = 'OnLoad'; $i.UriSource = New-Object Uri (Join-Path $Source $Brand.Partner[$n]); $i.EndInit(); $PartnerPics[$n] = $i }
+    $ui.PartnerRow.Visibility = 'Visible'; $ui.WordLogo.Visibility = 'Collapsed'; $ui.WordNote.Text = $Brand.Note; $ui.WordNote.FontSize = 11.5
+}
 
 # 界面只用里面的时间函数、版本号和新建时的检查
 . (Join-Path $Source 'schedule.ps1'); . (Join-Path $Source 'update.ps1'); . (Join-Path $Source 'create.ps1')
@@ -80,6 +86,7 @@ $ThemeFile = Join-Path $Here 'theme.txt'; $script:Theme = ''
 function Set-Theme([string]$name) {
     $script:Theme = $name; $c = New-Object Windows.Media.BrushConverter
     foreach ($k in $Themes[$name].Keys) { $b = $c.ConvertFromString($Themes[$name][$k]); $b.Freeze(); $ui.Root.Resources[$k] = $b }
+    if ($PartnerPics[$name]) { $ui.PartnerPic.Source = $PartnerPics[$name] }
     $Window.Background = Get-Brush 'Bg'; $ui.ThemeToggle.ToolTip = if ($name -eq 'dark') { '换成浅色' } else { '换成深色' }
     $ui.ThemeToggle.Tag = if ($name -eq 'dark') { 'M7.5,4 A3.5,3.5 0 1 1 7.49,4 M7.5,0 V1.4 M7.5,13.6 V15 M0,7.5 H1.4 M13.6,7.5 H15 M2.2,2.2 L3.2,3.2 M11.8,11.8 L12.8,12.8 M2.2,12.8 L3.2,11.8 M11.8,3.2 L12.8,2.2' } else { 'M13,8.6 A6,6 0 1 1 6.4,1 A4.8,4.8 0 0 0 13,8.6 Z' }
 }
