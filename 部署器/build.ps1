@@ -27,7 +27,7 @@ foreach ($d in 'deploy', 'console\lib', 'servers') { [void](New-Item -ItemType D
 Copy-Item (& $from 'start-all.bat') $Out -Force
 Copy-Item "$PSScriptRoot\exe\JMSL.exe" $Out -Force
 Copy-Item "$PSScriptRoot\exe\jmsl-exe.jar" "$Out\deploy" -Force
-foreach ($f in 'launcher.ps1', 'brand.ps1', 'core.ps1', 'deploy.ps1', 'create.ps1', 'tune.ps1', 'elastic.ps1', 'schedule.ps1', 'update.ps1', 'JinkraTune.jar', 'setup-server.ps1', 'ui.ps1', 'find-java.bat', 'window.xaml', 'logo.png', 'tray.png') { Copy-Item (& $from $f) "$Out\deploy" -Force }
+foreach ($f in 'launcher.ps1', 'brand.ps1', 'core.ps1', 'lines.ps1', 'deploy.ps1', 'create.ps1', 'tune.ps1', 'elastic.ps1', 'schedule.ps1', 'update.ps1', 'JinkraTune.jar', 'setup-server.ps1', 'ui.ps1', 'find-java.bat', 'window.xaml', 'logo.png', 'tray.png') { Copy-Item (& $from $f) "$Out\deploy" -Force }
 Copy-Item "$panel\JinkraConsole.jar" "$Out\deploy" -Force
 Copy-Item "$panel\console\console.jar", "$panel\console\run.bat" "$Out\console" -Force
 Copy-Item "$panel\console\lib\*.jar" "$Out\console\lib" -Force

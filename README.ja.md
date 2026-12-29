@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=%E3%83%90%E3%83%BC%E3%82%B8%E3%83%A7%E3%83%B3&color=ffda4d&labelColor=141413&style=flat-square" alt="バージョン"></a>
   <a href="https://github.com/Jinkra/JMSL/releases"><img src="https://img.shields.io/github/downloads/Jinkra/JMSL/total?label=%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89&color=63d392&labelColor=141413&style=flat-square" alt="ダウンロード"></a>
-  <a href="#ライセンス"><img src="https://img.shields.io/static/v1?message=%E7%8B%AC%E8%87%AA&label=%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9&color=aaa598&labelColor=141413&style=flat-square" alt="ライセンス"></a>
+  <a href="#ライセンス"><img src="https://img.shields.io/static/v1?message=%E7%8B%AC%E8%87%AA&label=%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9&color=ff4d29&labelColor=141413&style=flat-square" alt="ライセンス"></a>
 </p>
 
 JMSL は、Windows 上に Minecraft のサーバーネットワークを作るツールです。Velocity プロキシの導入、ポートの割り当て、異なるバージョンや統合版への対応を済ませ、順番に起動します。その後の起動と停止、メモリ、公開時間、リモート管理にも使えます。
@@ -69,12 +69,16 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 プレイヤーが接続できるかを概要画面で確認するには、公開アドレスを `deploy/address.txt` に書きます。[接続チェック](#接続チェック)をご覧ください。
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/home-dark.png"><img src="images/home.png" alt="ランチャーの概要画面"></picture>
+
+概要画面では、プレイヤー、プロキシ、各サーバー、データベースのつながりを図で確認でき、対応が必要なことも右側に並びます。右上のボタンでライトとダークを切り替えられます。
+
 > [!NOTE]
 > サーバーを作成して起動するか、構築を行うと、[Minecraft EULA](https://www.minecraft.net/eula) に同意したことになります。確定する前に画面でお知らせします。
 
 ### サーバーを新しく作る
 
-![サーバーの新規作成画面](images/create.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/create-dark.png"><img src="images/create.png" alt="サーバーの新規作成画面"></picture>
 
 - **用途は 4 種類**：ロビー（大厅）、サバイバル（生存服）、クリエイティブ（创造服）、自分で決める（自己决定）。用途に合わせてゲームモード、難易度、地形が入り、次の画面で変えられます。
 - **サーバーソフトは 3 種類**：Paper、Purpur、Leaf。1.18.2 から最新の安定版まで選べます。
@@ -97,7 +101,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 ## ワンクリック構築
 
-![構築が完了した画面](images/deploy.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/deploy-dark.png"><img src="images/deploy.png" alt="構築が完了した画面"></picture>
 
 <details open>
 <summary><b>ワンクリックで行われること</b></summary>
@@ -114,16 +118,29 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 </details>
 
-- **ダウンロードは公式のみ**：プロキシ、サーバーソフト、プラグインは PaperMC、PurpurMC、GeyserMC、Hangar、Leaf の GitHub リリースから、Java は Adoptium から取得します。1 つずつ SHA-256 を照合し（Purpur は公式が MD5 のみ公開）、一致しなければ使いません。
 - **何度実行しても安全**：設定済みのものは変えません。`velocity.toml` や `server.properties` などを初めて書き換える前に、末尾が `.部署前` のコピーを隣に残します。
 - **オンラインモードは自動で選択**：新しいプロキシでは、ロビーに AuthMe などのログインプラグインがある時だけオフラインのプレイヤーを許可します。なければオンラインモードを有効にし、管理者へのなりすましを防ぎます。
+- **複数の回線から最速を自動選択**：ダウンロード前に公式、中国内外のミラー、高速化リレーの速度を同時に測り、速いものを数本使って分割ダウンロードします。途中で切れたり遅くなったりしたら別の回線が引き継ぎ、システムのプロキシにつながらないときは直接接続します。
+- **信じるのは公式のチェックサムだけ**：バージョンとチェックサムは公式 API からだけ読み、ミラーはファイルを運ぶだけです。すべて SHA-256 で照合し（Purpur は公式が MD5 のみ提供）、合わなければ別の回線を試し、どれも合わなければ使いません。
+
+| ダウンロード | 公式 | ミラーとリレー |
+| --- | --- | --- |
+| Paper、Velocity | PaperMC | FastMirror |
+| Purpur | PurpurMC | FastMirror |
+| Leaf | GitHub | GitHub リレー |
+| Minecraft 公式サーバー | Mojang | BMCLAPI |
+| Java 17、21、25 | Adoptium（GitHub） | 清華大学・南京大学のミラー、GitHub リレー |
+| PostgreSQL | EnterpriseDB | GitHub リレー |
+| Geyser、Floodgate | GeyserMC | Modrinth |
+| ViaVersion、ViaBackwards | GitHub、Hangar | GitHub リレー |
+| JMSL の新バージョン | GitHub | GitHub リレー |
 
 > [!IMPORTANT]
 > ロビーで AuthMe を使う場合は、プロキシと**すべてのサーバー**に AuthMeVelocity が必要です。ないと、ログインしていない人が `/server` でほかのサーバーへ移動できてしまいます。
 
 ## パフォーマンス
 
-![パフォーマンス画面](images/performance.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/performance-dark.png"><img src="images/performance.png" alt="パフォーマンス画面"></picture>
 
 メモリの管理方法はサーバーごとに選べます。
 
@@ -191,7 +208,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
   <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/hours-3-dark.svg"><img src="images/ui/ja/hours-3-light.svg" width="264" alt="ロビーへ戻して停止: 10 秒の カウントダウン後に停止"></picture>
 </p>
 
-![時間指定の公開](images/panel-schedule.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-schedule-dark.png"><img src="images/panel-schedule.png" alt="時間指定の公開"></picture>
 
 1. **開始時刻**：自動で起動し、ロビーに知らせます。
 2. **終了の 10、5、1 分前**：そのサーバーのプレイヤーに知らせます。もう少し続けたい時は**30 分延長**（延长 30 分钟）を押します。
@@ -228,36 +245,44 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 ## リモートパネル
 
-![パネルの概要画面](images/panel-status.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-status-dark.png"><img src="images/panel-status.png" alt="パネルの概要画面"></picture>
 
 初めて開く時に、自分のユーザー名とパスワードを決めます。
 
-1. ランチャーの概要画面で**コントロールパネル**（控制面板）を押します。証明書は自動で作られたものなので、ブラウザの警告が出たら続行を選びます。
+1. ランチャーの概要画面で**コントロールパネルを開く**（打开控制面板）を押します。証明書は自動で作られたものなので、ブラウザの警告が出たら続行を選びます。
 2. ユーザー名とパスワードを入力します。セットアップコードは自動で入ります。入らない時は、サーバーの `console/data/setup-code.txt` にあります。
 
-![ログイン画面](images/panel-login.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-login-dark.png"><img src="images/panel-login.png" alt="ログイン画面"></picture>
 
 > [!TIP]
-> パスワードを忘れたら、サーバーで `console/data/account.json` を削除し、ページを再読み込みすれば設定し直せます。パスワードの変更は左下の鍵アイコンからできます。
+> パスワードを忘れたら、サーバーで `console/data/account.json` を削除し、ページを再読み込みすれば設定し直せます。パスワードの変更は、パネル右上のアイコンからできます。
 
 コンソール以外の画面では、すべてのサーバーをまとめて表示します。切り替える必要はありません。
 
 | サーバー設定：値を並べて変更 | 権限グループ：一括で、期限付きでも設定 |
 | --- | --- |
-| ![サーバー設定](images/panel-settings.png) | ![権限グループ](images/panel-groups.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-settings-dark.png"><img src="images/panel-settings.png" alt="サーバー設定"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-groups-dark.png"><img src="images/panel-groups.png" alt="権限グループ"></picture> |
 
 <details open>
 <summary><b>すべての画面</b></summary>
 
+パネルは普段サーバーを管理する人向けで、スマートフォンからも使えます。日常的に使う 6 つの画面は一番上にあります。
+
 | 画面 | 内容 |
 | --- | --- |
-| 概要（总览） | Java 版と統合版の接続状態、各サーバーとプロキシの状態、人数、TPS、メモリ、CPU、グラフ。起動、再起動、停止もここから |
-| コンソール（控制台） | リアルタイムのログ、文字とレベルでの絞り込み、コマンド送信 |
-| 時間指定の公開（定时开放） | 公開時間の設定、30 分延長 |
+| 概要（总览） | 各サーバーが開いているか、誰が遊んでいるか、いつ開いていつ閉じるか。起動、再起動、停止もここから。接続先のアドレスと接続状態、対応が必要なことも表示 |
 | プレイヤーと BAN（玩家与封禁） | キック、BAN、BAN 解除 |
 | ホワイトリスト（白名单） | サーバーごとのスイッチ、一括での追加と削除 |
 | 権限グループ（权限组） | LuckPerms のグループ。一度に最大 1000 人、期限は 1 分から 10 年 |
 | OP | 確認、追加、削除 |
+| 時間指定の公開（定时开放） | 公開時間の設定、30 分延長 |
+
+保守の時だけ使う画面は**その他**（更多）にまとめています。
+
+| 画面 | 内容 |
+| --- | --- |
+| 稼働データ（运行数据） | 各サーバーとプロキシの TPS、メモリ、CPU、グラフ。マシン全体の使用状況も |
+| コンソール（控制台） | リアルタイムのログ、文字とレベルでの絞り込み、コマンド送信 |
 | ゲームルール（游戏规则） | ワールドごとに変更、すぐに反映 |
 | サーバー設定（服务器配置） | `server.properties` の主な項目と、プロキシの説明文、表示人数。いつ反映されるかも表示 |
 | プラグイン（插件） | すべてのサーバーとプロキシのプラグインとバージョン |
@@ -283,6 +308,25 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 </details>
 
 開き方、外部公開、証明書の設定は[パネルの説明書](控制台/使用说明.md)（中国語）をご覧ください。
+
+## データベース
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/data-1-dark.svg"><img src="images/ui/ja/data-1-light.svg" width="264" alt="必要な時だけ導入: プラグインが使う時に 自動で入れて接続"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/data-2-dark.svg"><img src="images/ui/ja/data-2-light.svg" width="264" alt="このマシン専用: 127.0.0.1 のみ。 外からは接続できない"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/data-3-dark.svg"><img src="images/ui/ja/data-3-light.svg" width="264" alt="稼働中に書き出し: ワンクリックで保存。 プレイヤーに影響なし"></picture>
+</p>
+
+権限グループとプレイヤーのアカウントを PostgreSQL データベースに保存し、全サーバーで共有できます。使うプラグインがなければインストールされず、この画面も表示されません。
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/database-dark.png"><img src="images/database.png" alt="データベース画面"></picture>
+
+- **自動インストール**：プラグインが PostgreSQL を使う設定なら、構築時に PostgreSQL 17 を入れ、データベースとアカウントを作り、LuckPerms、AuthMe、HuskHomes を接続します。有効にする方法は[よくある質問](#よくある質問)をご覧ください。
+- **バックアップ**：**データベースの書き出し**（导出数据库）を押すと `deploy/backups` に保存されます。接続中のプレイヤーに影響はありません。引っ越しやシャットダウンの前には、先にサーバーを停止することも選べます。
+- **新しいマシンへの移行**：書き出したファイルを `import.sql` に変え、新しいマシンの `deploy` に入れると、構築時に自動で取り込まれます。すでにデータがあれば上書きしません。
+
+> [!IMPORTANT]
+> 書き出されるのはデータベースだけで、ワールドは含まれません。ワールドは各サーバーのフォルダにあるので、別にバックアップしてください。
 
 ## ポートとファイル
 

@@ -67,7 +67,7 @@ GitHub 的服务条款允许用户在 GitHub 网站内查看和复刻（fork）�
   PostgreSQL JDBC Driver   BSD 2-Clause（原文在它的 jar 里）
 
 Velocity、Paper、Purpur、Leaf、Geyser、Floodgate、ViaVersion、ViaBackwards、
-Java 和 PostgreSQL 由本软件从官方来源下载，使用时请遵守它们各自的许可证。
+Java 和 PostgreSQL 由本软件从官方来源、公共镜像或加速线路下载，使用时请遵守它们各自的许可证。
 
 Minecraft 是 Mojang 的商标。本软件不是 Minecraft 官方产品，未经 Mojang 或
 Microsoft 批准，也与它们没有关联。运行服务器还要遵守 Minecraft 最终用户

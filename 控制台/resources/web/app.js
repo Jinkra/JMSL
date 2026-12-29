@@ -92,7 +92,8 @@ function ask(title, content, ok = '确定', check = () => true, ...more) {
     h('div', { class: 'actions' }, !single && cancel, h('button', { class: ok === '以后再说' ? '' : 'main' }, ok), more))
     d.replaceChildren(form)
     d.setAttribute('aria-labelledby', 'dialog-title')
-    d.onclose = () => resolve(result)
+    d.className = ''
+    d.onclose = () => { if (!d.open) resolve(result) } // 上一个弹窗的关闭事件可能迟到
     d.showModal()
     if (typeof content === 'string') (cancel.isConnected ? cancel : form.querySelector('button')).focus()
   })
@@ -125,9 +126,33 @@ function colored(text) {
   return out
 }
 
+// ---------- 深浅模式和动画 ----------
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+let theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+/** 字标图片里的字是浅色的，浅色模式下换成深色。 */
+const wordmark = () => theme === 'dark' ? BRAND.wordmark : BRAND.wordmark.replaceAll('%23F5F1E6', '%23191C1B')
+function paint() {
+  document.documentElement.dataset.theme = theme
+  document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#121514' : '#eceeed'
+  for (const i of document.querySelectorAll('img[data-word]')) i.src = wordmark()
+  for (const b of document.querySelectorAll('.theme')) { b.replaceChildren(icon(theme === 'dark' ? 'sun' : 'moon')); b.title = theme === 'dark' ? '换成浅色' : '换成深色'; b.setAttribute('aria-label', b.title) }
+}
+/** 从按钮的位置把新的颜色圈出来。浏览器不支持时直接换。 */
+function switchTheme(e) {
+  const r = e.currentTarget.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
+  theme = theme === 'dark' ? 'light' : 'dark'
+  localStorage.setItem('theme', theme)
+  if (!document.startViewTransition || calm.matches) return paint()
+  document.startViewTransition(paint).ready.then(() => document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px at ${x}px ${y}px)`] },
+    { duration: 480, easing: 'cubic-bezier(.2, .7, .2, 1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {})
+}
+const themeButton = () => h('button', { class: 'square theme', onclick: switchTheme })
+
 // ---------- 图标和小部件 ----------
 
 const ICONS = {
+  sun: 'M12 16.500a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9M12 2.500V4M12 20v1.500M2.500 12H4M20 12h1.500M5.300 5.300l1 1M17.700 17.700l1 1M5.300 18.700l1-1M17.700 6.300l1-1', moon: 'M20 14.200A8.500 8.500 0 1 1 9.800 4a6.800 6.800 0 0 0 10.200 10.200', pulse: 'M3 12h4l3-7 4 14 3-7h4',
   home: 'M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20', terminal: 'M4 5h16v14H4zM7.5 9.5l3 2.5-3 2.5M12.5 15h4', people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20c.4-4 3-6 6.5-6s6.100 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c2 .8 3.200 2.700 3.500 5.500',
   list: 'M5 4h14v16H5zM8.500 9l1.300 1.300L12 8M8.500 15l1.300 1.300L12 14M14.500 9.500h2M14.500 15.500h2', shield: 'M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6z', crown: 'M4 18h16M4.500 15 3.500 7l4.700 3.500L12 5l3.800 5.500L20.500 7l-1 8z',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', gear: 'M12 15.200a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800',
@@ -151,12 +176,13 @@ const applies = (kind, pending, name = '') => h('span', { class: `when ${kind.sp
 
 // ---------- 页面框架 ----------
 
+// 前六个是日常要用的，放在最上面；后面的给会维护服务器的人用，收在“更多”里
+const DAILY = 6
 const PAGES = [
-  ['status', '总览', statusPage, 'home', '概览'], ['console', '控制台', consolePage, 'terminal'], ['schedule', '定时开放', schedulePage, 'clock'],
-  ['players', '玩家与封禁', playersPage, 'people', '玩家'], ['whitelist', '白名单', whitelistPage, 'list'], ['groups', '权限组', groupsPage, 'shield'], ['ops', 'OP', opsPage, 'crown'],
-  ['rules', '游戏规则', rulesPage, 'sliders', '服务器'], ['settings', '服务器配置', settingsPage, 'gear'], ['plugins', '插件', pluginsPage, 'puzzle'], ['backups', '配置备份', backupsPage, 'history'],
-  ['audit', '操作记录', auditPage, 'note', '记录']
+  ['status', '总览', statusPage, 'home'], ['players', '玩家与封禁', playersPage, 'people', '玩家'], ['whitelist', '白名单', whitelistPage, 'list'], ['groups', '权限组', groupsPage, 'shield'], ['ops', 'OP', opsPage, 'crown'], ['schedule', '定时开放', schedulePage, 'clock', '定时'],
+  ['data', '运行数据', dataPage, 'pulse'], ['console', '控制台', consolePage, 'terminal'], ['rules', '游戏规则', rulesPage, 'sliders'], ['settings', '服务器配置', settingsPage, 'gear'], ['plugins', '插件', pluginsPage, 'puzzle'], ['backups', '配置备份', backupsPage, 'history'], ['audit', '操作记录', auditPage, 'note']
 ]
+let pageAt = 0 // 现在是第几页，决定新的一页从左边还是右边滑进来
 let stop = () => {}
 let dirty = () => false
 
@@ -172,9 +198,11 @@ async function route() {
   let live = true
   const timers = [], leave = []
   stop = () => { live = false; timers.forEach(clearInterval); leave.forEach(f => f()) }
-  const main = h('main', { class: 'page' }, h('p', { class: 'empty' }, '正在读取…'))
+  const main = h('main', { class: 'page' }, h('p', { class: 'empty loading' }, '正在读取…')), to = PAGES.indexOf(page)
+  main.style.setProperty('--dx', to < pageAt ? '-28px' : '28px')
+  pageAt = to
   document.querySelector('main').replaceWith(main)
-  document.querySelector('.shell').classList.remove('open')
+  fold()
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + page[0] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')
   document.title = page[1] + ' - ' + BRAND.name + BRAND.product
   scrollTo(0, 0)
@@ -267,11 +295,10 @@ const resting = s => !s.up && ['before', 'after'].includes(phase(s.id))
 function drawTop() {
   const live = $('live'), chip = $('chip')
   if (!live || !now) return
-  const n = waiting(), down = fleet().filter(s => !s.up && !resting(s)), slow = Math.min(...fleet().map(s => s.tps ?? 99))
+  const n = waiting(), down = fleet().filter(s => !s.up && !resting(s))
   live.replaceChildren(
-    h('span', { class: 'state' + (now.step ? ' wait' : down.length || shut().length ? ' off' : '') }, h('span', { class: 'word' }, now.step || (down.length ? `${down.map(s => s.name).join('、')}没有运行` : shut().length ? `${shut().map(d => d.name).join('、')}未连接` : '运行正常'))),
-    h('span', {}, h('b', { class: 'num' }, String(everyone().length)), ' 人在线'),
-    ...(slow === 99 ? [] : [h('span', {}, many() && '最低 ', h('b', { class: 'num' }, slow.toFixed(1)), ' TPS')]))
+    h('span', { class: 'state' + (now.step ? ' wait' : down.length || shut().length ? ' off' : '') }, h('span', { class: 'word' }, now.step || (down.length ? `${down.map(s => s.name).join('、')}没有运行` : shut().length ? `${shut().map(d => d.name).join('、')}连不上` : '运行正常'))),
+    h('span', {}, h('b', { class: 'num' }, String(everyone().length)), ' 人在线'))
   chip.hidden = !n || !!now.step
   chip.replaceChildren(icon('restart'), h('span', {}, '等待生效'), String(n))
   const mark = document.querySelector('nav a[href="#settings"]')
@@ -355,33 +382,35 @@ function palette() {
   d.removeAttribute('aria-labelledby')
   d.replaceChildren(input, list)
   // 操作可能会再开一个弹窗，要等这个真正关掉
-  d.onclose = () => { d.className = ''; picked?.() }
+  d.onclose = () => { if (d.open) return; d.className = ''; picked?.() }
   draw()
   d.showModal()
   input.focus()
 }
 
+/** 收起“更多”和账号菜单。 */
+const fold = except => { for (const d of document.querySelectorAll('details.menu[open]')) if (d !== except) d.open = false }
+
 function shell() {
-  const nav = h('nav', { 'aria-label': '功能' }, PAGES.map(([id, name, , i, group]) => [group && h('h2', {}, group), h('a', { href: '#' + id }, icon(i), name)]))
+  const link = ([id, name, , i, short]) => h('a', { href: '#' + id, title: short ? name : null }, icon(i), short ?? name)
+  const menu = (cls, head, ...inside) => h('details', { class: 'menu ' + cls }, h('summary', {}, head), h('div', { class: 'sheet' }, inside))
   const box = h('div', { class: 'shell' },
-    h('aside', { class: 'side' },
-      BRAND.wordmark ? h('div', { class: 'brand word' }, h('img', { src: BRAND.wordmark, alt: BRAND.name }), h('small', {}, BRAND.product))
-        : h('div', { class: 'brand' }, h('img', { src: 'logo.png', alt: '' }), h('div', {}, BRAND.name, h('small', {}, BRAND.product))),
-      nav,
-      h('div', { class: 'me' }, face(me), h('span', { title: me }, me), !BRAND.site && h('button', { class: 'square text', title: '修改密码', 'aria-label': '修改密码', onclick: newPassword }, icon('key')), h('button', { class: 'square text', title: '退出登录', 'aria-label': '退出登录', onclick: async () => {
+    h('header', { class: 'top' },
+      h('a', { class: 'brand' + (BRAND.wordmark ? ' word' : ''), href: '#status', 'aria-label': BRAND.name + BRAND.product }, BRAND.wordmark ? h('img', { src: wordmark(), alt: BRAND.name, 'data-word': '' }) : [h('img', { src: 'logo.png', alt: '' }), BRAND.name]),
+      h('nav', { 'aria-label': '功能' }, PAGES.slice(0, DAILY).map(link),
+        menu('more', [icon('menu'), '更多'], h('p', { class: 'small soft' }, '维护服务器用的，平时不用管'), PAGES.slice(DAILY).map(link), h('button', { class: 'text find', onclick: () => { fold(); palette() } }, icon('search'), '快速跳转', h('kbd', {}, 'Ctrl K')))),
+      h('div', { class: 'live', id: 'live' }),
+      h('button', { class: 'chip', id: 'chip', hidden: true, title: '查看还没生效的改动', onclick: showPending }),
+      h('button', { onclick: announce, 'aria-label': '发公告', class: 'say' }, icon('horn'), h('span', {}, '发公告')), themeButton(),
+      menu('me', face(me), h('p', { class: 'small soft' }, me), !BRAND.site && h('button', { class: 'text', onclick: () => { fold(); newPassword() } }, icon('key'), '修改密码'), h('button', { class: 'text', onclick: async () => {
         await call('/api/logout', {}).catch(() => {})
         signedOut()
-      } }, icon('exit')))),
-    h('div', {},
-      h('header', { class: 'top' },
-        h('button', { class: 'square menu', 'aria-label': '打开菜单', onclick: e => { e.stopPropagation(); box.classList.toggle('open') } }, icon('menu')),
-        h('div', { class: 'live', id: 'live' }),
-        h('button', { class: 'chip', id: 'chip', hidden: true, title: '查看还没生效的改动', onclick: showPending }),
-        h('button', { onclick: announce, 'aria-label': '发公告', class: 'find' }, icon('horn'), h('span', {}, '发公告')),
-        h('button', { class: 'find', onclick: palette, 'aria-label': '快速跳转' }, icon('search'), h('span', {}, '快速跳转'), h('kbd', {}, 'Ctrl K'))),
-      h('main')))
-  box.addEventListener('click', e => { if (!e.target.closest('.side')) box.classList.remove('open') })
+      } }, icon('exit'), '退出登录'))),
+    h('main'))
+  box.addEventListener('click', e => fold(e.target.closest('details.menu')))
+  for (const a of box.querySelectorAll('.sheet a')) a.addEventListener('click', e => { e.stopPropagation(); fold() })
   app.replaceChildren(box)
+  paint()
   clearInterval(pulse)
   pulse = poll(5000, refreshStatus)
   // 页面要先知道有哪些子服
@@ -427,13 +456,40 @@ function passwordForm(setup) {
   return form
 }
 
-/** 等距方块，三个面分别受光。登录页和总览的链路都用它。 */
+/** 等距方块，三个面分别受光。登录页用它。 */
 const cubeFaces = (x, y, s) => {
   const w = s * .866, p = (...a) => 'M' + a.map(([dx, dy]) => `${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)}`).join('L') + 'Z'
   const top = p([0, -s], [w, -s / 2], [0, 0], [-w, -s / 2]), left = p([-w, -s / 2], [0, 0], [0, s], [-w, s / 2]), right = p([w, -s / 2], [0, 0], [0, s], [w, s / 2])
   return [svg('path', { class: 't', d: top }), svg('path', { class: 'l', d: left }), svg('path', { class: 'r', d: right }), svg('path', { class: 'e', d: `M${x - w} ${y - s / 2}L${x} ${y}L${x + w} ${y - s / 2}M${x} ${y}V${y + s}` })]
 }
-const cube = kind => svg('svg', { class: 'cube ' + kind, viewBox: '0 0 84 88', 'aria-hidden': 'true' }, ...cubeFaces(42, 44, 40))
+
+/** 总览的沙盘：玩家、入口（代理）、子服、数据库摆在等距的地板上，和部署器里的是同一张。u 往右下，v 往右上。子服多于四个排两排，多于八个合成一个。 */
+function sandbox(list, front, base, people) {
+  const Q = (u, v, z = 0) => [(u + v) * 58, (u - v) * 33.5 - z], line = (points, close) => 'M' + points.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L') + (close ? 'Z' : '')
+  const block = (u, v, r, tall, z = 0) => { const a = [u - r, v - r], b = [u + r, v - r], c = [u + r, v + r], d = [u - r, v + r], at = (p, h) => Q(...p, z + h)
+    return [svg('path', { class: 'l', d: line([at(a, tall), at(a, 0), at(b, 0), at(b, tall)], true) }), svg('path', { class: 'r', d: line([at(b, tall), at(b, 0), at(c, 0), at(c, tall)], true) }), svg('path', { class: 't', d: line([at(a, tall), at(b, tall), at(c, tall), at(d, tall)], true) }), svg('path', { class: 'e', d: line([at(a, tall), at(b, tall), at(c, tall)]) + line([at(b, tall), at(b, 0)]) })] }
+  const merged = list.length > 8, show = merged ? [{ id: '', name: list.length + ' 个子服', kind: list.every(s => !s.kind) ? '' : list.some(s => !s.kind) ? 'wait' : 'off', note: list.filter(s => !s.kind).length + ' 个在运行' }] : list
+  const two = show.length > 4, per = two ? Math.ceil(show.length / 2) : show.length, gap = two ? 2.1 : 1.75, from = front ? 1.9 : 0, bus = from + 1.25, end = bus + 1.05 + (two ? 2.5 : 0), join = end + 1.05
+  const spots = show.map((s, i) => { const row = Math.floor(i / per); return [bus + 1.05 + row * 2.5, ((per - 1) / 2 - i % per) * gap - (row ? gap / 2 : 0)] })
+  const wires = [], nodes = [], wire = (points, kind, back) => wires.push(svg('path', { class: 'wire ' + kind + (back ? ' back' : ''), d: line(points.map(p => Q(...p))) }))
+  const node = (u, v, kind, shape, name, note, go, tip) => {
+    const [x, y] = Q(u, v), glow = kind !== 'off' && kind !== 'people', text = (dy, t, c) => svg('text', { x: x.toFixed(1), y: (y + dy).toFixed(1), class: c }, t)
+    const g = svg('g', { class: 'node', ...(go && { tabindex: 0, role: 'button', 'aria-label': `${name}，${note}。${tip}` }) }, ...(glow ? [svg('ellipse', { cx: x, cy: y + 4, rx: 76, ry: 45, fill: `url(#glow-${kind || 'up'})` })] : []), svg('g', { class: 'cube ' + kind }, ...shape))
+    if (go) { g.append(svg('title', {}, tip)); g.addEventListener('click', go); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go() } }) }
+    nodes.push([u - v, g, svg('g', { class: 'name' }, text(47, name, ''), text(64, note, 'note'))])
+  }
+  if (front) wire([[0, 0], [from, 0]], front.kind)
+  show.forEach((s, i) => { const [u, v] = spots[i]; wire([[from, 0], [bus, 0], [bus, v], [u, v]], s.kind); if (base) wire([[join + 1.25, 0], [join, 0], [join, v], [u, v]], s.kind === 'off' || base.kind === 'off' ? 'off' : 'db', true) })
+  node(0, 0, people ? 'people' : 'off', [[-.27, .27], [-.27, -.27], [.27, .27], [.27, -.27]].sort((a, b) => a[0] - a[1] - b[0] + b[1]).flatMap(([u, v]) => block(u, v, .13, 22)), '玩家', people + ' 人在线', () => { location.hash = 'players' }, '看在线玩家')
+  if (front) node(from, 0, front.kind, block(from, 0, .36, 74), '入口', front.note)
+  show.forEach((s, i) => node(...spots[i], s.kind, block(...spots[i], .36, 44), s.name, s.note, s.id && (() => showServer(s.id)), `看${s.name}`))
+  if (base) node(join + 1.25, 0, base.kind, [0, 17, 34].flatMap(z => block(join + 1.25, 0, .36, 12, z)), '数据库', base.note)
+  const all = [[0, 0], [from, 0], ...spots, ...(base ? [[join + 1.25, 0], [join, spots[0]?.[1] ?? 0]] : [])].map(p => Q(...p)), xs = all.map(p => p[0]), ys = all.map(p => p[1]), left = Math.min(...xs) - 80, top = Math.min(...ys) - 94, floor = []
+  for (let i = -24; i <= 30; i += 1.5) floor.push(line([Q(i, -26), Q(i, 26)]), line([Q(-24, i - 3), Q(30, i - 3)]))
+  const glow = (id, color) => svg('radialGradient', { id: 'glow-' + id }, svg('stop', { offset: 0, 'stop-color': color, 'stop-opacity': .42 }), svg('stop', { offset: 1, 'stop-color': color, 'stop-opacity': 0 }))
+  return svg('svg', { viewBox: `${left} ${top} ${Math.max(...xs) + 80 - left} ${Math.max(...ys) + 76 - top}`, role: 'group', 'aria-label': '玩家、入口、服务器和数据库的连接情况' }, svg('defs', {}, glow('up', '#ffc83d'), glow('wait', '#ff9040'), glow('db', '#4b8bff')), svg('path', { class: 'floor', d: floor.join('') }),
+    ...wires, ...nodes.sort((a, b) => a[0] - b[0]).map(n => n[1]), ...nodes.map(n => n[2]))
+}
 
 /** 登录页的方块地形：金色方块是正在运行的服务，其余是待机的底座。 */
 function skyline() {
@@ -462,7 +518,7 @@ function signedOut(message, good) {
   if ($('dialog').open) $('dialog').close()
   document.title = BRAND.name + BRAND.product
   const box = h('div', { class: 'form' },
-    BRAND.wordmark ? h('img', { class: 'word', src: BRAND.wordmark, alt: BRAND.name }) : h('img', { src: 'logo.png', alt: '' }),
+    BRAND.wordmark ? h('img', { class: 'word', src: wordmark(), alt: BRAND.name, 'data-word': '' }) : h('img', { src: 'logo.png', alt: '' }),
     BRAND.wordmark ? h('h1', { class: 'word' }, BRAND.product) : h('h1', {}, BRAND.name, h('br'), BRAND.product),
     BRAND.site && h('p', { class: 'soft' }, BRAND.site.note),
     message && h('p', { class: good ? 'notice' : 'notice bad', role: 'alert' }, message),
@@ -472,7 +528,8 @@ function signedOut(message, good) {
     box.append(passwordForm(r.setup))
   }, e => box.append(h('p', { class: 'notice bad', role: 'alert' }, e.message), h('button', { class: 'main', onclick: () => location.reload() }, '重试')))
   app.replaceChildren(h('main', { class: 'login' }, box,
-    h('div', { class: 'art' }, skyline())))
+    h('div', { class: 'art' }, skyline()), themeButton()))
+  paint()
 }
 
 // ---------- 总览 ----------
@@ -534,11 +591,76 @@ function nice(v) {
 let curve = 'tps' // 总览的曲线看 TPS 还是每刻耗时
 
 async function statusPage(main, page) {
+  const title = h('h1'), note = h('p'), sand = h('section', { class: 'sand' }), todo = h('section', { class: 'card todos' }), entry = h('section', { class: 'card entry' }), homes = h('div', { class: 'homes' })
+  const names = l => l.map(x => x.name).join('、')
+  let drawn = '', told = '', shown = ''
+
+  /** 需要处理的事，用平常话写：是什么、怎么办，能点一下解决的给按钮。 */
+  const problems = s => {
+    if (s.step) return []
+    const p = s.pending, tell = (bad, name, text, button, go) => ({ bad, name, text, button, go }), ask = '请到装服务器的那台电脑上打开部署器处理'
+    return [
+      ...(s.database && !s.database.up ? [tell(true, '数据库没有运行', '玩家现在可能登录不了。' + ask)] : []), ...(s.proxy && !s.proxy.up ? [tell(true, '入口没有打开', '玩家现在进不来。' + ask)] : []),
+      ...s.servers.filter(x => x.problem).map(x => tell(true, `玩家进不了${x.name}`, '在部署器里点一次“一键部署”就能接好')), ...s.servers.filter(x => !x.up && !resting(x) && !x.problem).map(x => tell(true, x.name + '没有开', '点启动就能打开', '启动', () => power('start', x.id))),
+      ...(s.proxy?.up === false ? [] : shut().map(d => d.state === 'blocked' ? tell(true, d.name + '玩家连不上', '服务器开着，是网络不通，请检查域名和端口映射') : tell(true, d.name + '玩家连不上', '重启一次入口通常就好，在线玩家会断开', '重启入口', () => power('restart-proxy')))),
+      ...s.servers.filter(x => p.servers[x.id].length && x.up).map(x => tell(false, x.name + '改过设置', '重启以后才生效', '重启', () => power('restart', x.id))), ...(p.proxy.length ? [tell(false, '入口改过设置', '点一下就生效，不影响在线玩家', '生效', reloadProxy)] : []),
+      ...s.servers.filter(x => x.up && (x.tps < 19 || x.mspt > 45)).map(x => tell(false, x.name + '有点卡', '人多或机器忙的时候会这样', '看数据', () => { location.hash = 'data' })),
+      ...(!s.launcher && Object.values(s.schedule).some(x => x.on) ? [tell(false, '定时不会执行', '部署器没有打开，请到那台电脑上打开它')] : []), ...(s.disk.used / s.disk.total > .9 ? [tell(false, '磁盘快满了', `只剩 ${gb(s.disk.total - s.disk.used)} GB，存满后存档会丢`)] : [])]
+  }
+
+  /** 一个服务器一张卡片：开没开、谁在玩、定时，再加几个大按钮。 */
+  const home = (x, s) => {
+    const busy = !!s.step && s.target === x.id, lock = !!s.step, p = s.schedule[x.id], at = phase(x.id)
+    const word = busy ? s.step : x.up ? '开着' : at === 'before' ? '还没到时间' : at === 'after' ? '今天的已经结束' : '没有开'
+    const time = { before: () => `${moment(p.from)} 自动开`, open: () => `${moment(p.to)} 自动关`, after: () => '定时已结束' }[at]?.() ?? '没有定时'
+    return h('section', { class: 'card home' + (x.up ? '' : ' shut'), id: 'server-' + x.id }, h('div', { class: 'row' }, h('h2', {}, x.name), h('span', { class: 'state ' + (busy ? 'wait' : x.up ? '' : resting(x) ? 'rest' : 'off') }, word)),
+      h('div', { class: 'count' }, h('b', { class: 'num' }, x.up ? String(x.players.length) : '–'), h('span', { class: 'soft' }, x.up && x.maxPlayers ? `/ ${x.maxPlayers} 人在玩` : '人在玩')),
+      h('div', { class: 'names' }, x.players.slice(0, 6).map(m => h('span', { class: 'tag' }, m.name)), x.players.length > 6 && h('a', { href: '#players', class: 'small' }, `还有 ${x.players.length - 6} 人`), !x.players.length && h('span', { class: 'small soft' }, x.up ? '现在没有人' : '打开以后才能进')),
+      x.id !== hub().id && h('div', { class: 'row small when-open' }, h('span', { class: 'soft' }, icon('clock'), time), at === 'open' && x.up ? h('button', { class: 'text', onclick: async () => { if (await change('/api/schedule/extend', { server: x.id, minutes: 30 }, x.name + '延长了 30 分钟')) refreshStatus().catch(() => {}) } }, '延长 30 分钟') : h('a', { href: '#schedule' }, '设置')),
+      h('div', { class: 'actions' }, x.up ? [h('button', { disabled: lock, onclick: () => power('restart', x.id) }, icon('restart'), '重启'), h('button', { class: 'danger', disabled: lock, onclick: () => power('stop', x.id) }, icon('power'), '关闭')] : h('button', { class: 'main', disabled: lock, onclick: () => power('start', x.id) }, icon('play'), '启动')))
+  }
+
+  const draw = s => {
+    const busy = !!s.step, live = s.servers.filter(x => x.up), all = everyone(), list = problems(s), bad = list.find(p => p.bad)
+    title.textContent = busy ? s.step : bad ? bad.name : live.length ? '服务器都正常' : '服务器还没有开'
+    note.textContent = busy ? '完成后这里会自动更新，不用刷新。' : `${all.length} 人在线，${live.length} / ${s.servers.length} 个服务器开着。`
+    const things = [s.servers.map(x => ({ id: x.id, name: x.name, kind: busy && s.target === x.id ? 'wait' : x.up ? '' : 'off', note: busy && s.target === x.id ? '正在处理' : x.up ? `${x.players.length} 人` : phase(x.id) === 'before' ? moment(s.schedule[x.id].from) + ' 开' : '没有开' })),
+      s.proxy && { kind: busy && s.target === 'proxy' ? 'wait' : s.proxy.up ? '' : 'off', note: s.proxy.up ? '已打开' : '没有打开' }, s.database && { kind: s.database.up ? 'db' : 'off', note: s.database.up ? '正常' : '没有运行' }, all.length]
+    // 没有变化就不重画：连线的流动不会跳，键盘焦点也不会丢
+    if (drawn !== JSON.stringify(things)) { drawn = JSON.stringify(things); sand.replaceChildren(sandbox(...things)) }
+    if (told !== JSON.stringify(list)) { told = JSON.stringify(list); todo.replaceChildren(h('h2', {}, '需要处理'), ...list.map(p => h('div', { class: 'todo' + (p.bad ? ' bad' : '') }, h('div', { class: 'grow' }, h('b', {}, p.name), h('p', { class: 'small soft' }, p.text)), p.button && h('button', { onclick: p.go }, p.button)))) }
+    todo.hidden = !list.length
+    const key = JSON.stringify([s.step, s.target, s.schedule, s.servers.map(x => [x.id, x.up, phase(x.id), x.players.map(p => p.name)]), doors()])
+    if (shown === key) return
+    shown = key
+    homes.replaceChildren(...s.servers.map(x => home(x, s)))
+    const ways = doors()
+    entry.hidden = !ways.length
+    entry.replaceChildren(h('h2', {}, '进服地址'), ...ways.map(d => { const [kind, text] = DOORS[d.state] ?? DOORS.checking; return h('div', { class: 'way' }, h('div', { class: 'row' }, h('span', { class: 'soft' }, d.name), h('span', { class: 'state small ' + kind }, text)), d.address ? h('code', {}, d.address) : h('span', { class: 'small soft' }, '还没有填地址'), d.port && h('div', { class: 'small soft' }, '端口 ', h('code', {}, String(d.port)))) }))
+  }
+  await refreshStatus()
+  if (!page.live()) return
+  main.replaceChildren(h('header', { class: 'head' }, h('div', {}, title, note)), h('div', { class: 'scene' }, sand, h('div', { class: 'beside' }, todo, entry)), homes)
+  watch(page, draw)
+}
+/** 点沙盘里的服务器：滚到它的卡片并闪一下。 */
+function showServer(id) {
+  const card = $('server-' + id)
+  if (!card) return
+  card.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' })
+  card.classList.remove('flash')
+  void card.offsetWidth
+  card.classList.add('flash')
+  card.querySelector('button')?.focus({ preventScroll: true })
+}
+
+// ---------- 运行数据 ----------
+
+async function dataPage(main, page) {
   let hovering = false, wasOpen = false
-  const title = h('h1'), note = h('p'), chain = h('ol', { class: 'chain' }), body = h('div')
+  const body = h('div')
   body.addEventListener('pointerover', e => { hovering = !!e.target.closest('.plot') })
   body.addEventListener('pointerleave', () => { hovering = false })
-  const node = (name, on, facts, kind = '', cut = false) => h('li', { class: cut ? 'cut' : '' }, cube(on ? kind : 'off'), h('b', {}, name), h('dl', { class: 'num' }, facts.map(f => h('dd', {}, f))))
   const metric = (name, value, unit, plot) => h('section', { class: 'card metric' }, h('div', { class: 'row' }, h('h2', {}, name), h('b', { class: 'num' }, value, unit && h('small', {}, unit))), plot)
   const meter = (name, used, total) => {
     const bar = h('i'), at = total ? used / total : 0
@@ -560,23 +682,13 @@ async function statusPage(main, page) {
   const facts = (...list) => list.map(([v, t]) => h('div', { class: 'fact num' }, v ? [h('div', {}, v), h('div', { class: 'small soft' }, t)] : ''))
 
   const draw = s => {
-    const busy = !!s.step, live = s.servers.filter(x => x.up), down = s.servers.filter(x => !x.up && !resting(x)), slow = live.filter(x => x.tps < 19 || x.mspt > 45), all = everyone(), names = l => l.map(x => x.name).join('、')
-    title.textContent = busy ? s.step : down.length ? names(down) + '没有运行' : shut().length ? names(shut()) + '未连接' : slow.length ? names(slow) + '有点吃力' : '全部运行正常'
-    note.textContent = busy ? '完成后这里会自动更新。' : `${live.length} / ${s.servers.length} 个子服在运行，${all.length} 人在线。` + (slow.length ? 'TPS 偏低，可以在控制台用 spark 查原因。' : '')
-    const load = l => [gb(l.reduce((n, p) => n + (p.memory ?? 0), 0)) + ' GB', l.some(p => p.cpu !== undefined) ? 'CPU ' + pct(l.reduce((n, p) => n + (p.cpu ?? 0), 0)) : 'CPU …']
-    chain.replaceChildren(node('玩家', all.length > 0, [`${all.length} 人在线`], 'people'), ...(s.proxy ? [node('代理', s.proxy.up, s.proxy.up ? load([s.proxy]) : ['没有运行'], '', !s.proxy.up)] : []),
-      node(many() ? `${live.length} 个子服` : hub().name, live.length > 0, live.length ? load(live) : ['没有运行'], busy && s.target !== 'proxy' ? 'wait' : '', !live.length || s.proxy?.up === false), ...(s.database ? [node('数据库', s.database.up, [s.database.up ? '已连通' : '没有运行'], 'db', !s.database.up)] : []))
+    const live = s.servers.filter(x => x.up), all = everyone()
     if (hovering && body.childElementCount) return
     wasOpen = body.querySelector('details')?.open ?? wasOpen
     const rows = s.history.filter((p, i, a) => i === a.length - 1 || (a.length - 1 - i) % 12 === 0).reverse()
     const lines = live.map(x => { const own = s.history.map(p => ({ time: p.time, ...p.servers[x.id] })); return curve === 'tps' ? metric(x.name + ' TPS', x.tps === undefined ? '—' : x.tps.toFixed(1), '', chart(own, 'tps', (v, tick) => tick ? String(v) : v.toFixed(1), 20))
       : metric(x.name + '每刻耗时', x.mspt === undefined ? '—' : x.mspt.toFixed(1), '毫秒', chart(own, 'mspt', (v, tick) => tick ? String(+v.toFixed(1)) : v.toFixed(1) + ' 毫秒')) })
-    const entry = doors().map(d => {
-      const [kind, text, why] = DOORS[d.state] ?? DOORS.checking, hint = d.state === 'down' && s.proxy?.up ? '代理在运行，但这个入口没有启动，重启一次代理通常能恢复' : why
-      return h('section', { class: 'card door' }, h('div', { class: 'row' }, h('h2', {}, d.name), h('span', { class: 'state ' + kind }, h('b', {}, text))),
-        d.address && h('div', {}, h('span', { class: 'soft small' }, '地址 '), h('code', {}, d.address), d.port && [h('span', { class: 'soft small' }, '　端口 '), h('code', {}, String(d.port))]), hint && h('div', { class: 'small ' + (kind === 'off' ? 'managed' : 'soft') }, hint))
-    })
-    body.replaceChildren(...(entry.length ? [h('div', { class: 'grid doors' }, entry)] : []), services(s),
+    body.replaceChildren(services(s),
       ...(live.length ? [h('div', { class: 'row lead' }, h('p', { class: 'soft' }, curve === 'tps' ? '最近 15 分钟的 TPS，满值 20' : '最近 15 分钟的每刻耗时，50 毫秒以内不掉 TPS'), seg('曲线', [['tps', 'TPS'], ['mspt', '每刻耗时']], curve, v => { curve = v; draw(now) })), h('div', { class: 'grid' }, lines)] : []),
       h('div', { class: 'grid wide' },
         metric('整机 CPU', pct(s.cpu), '', chart(s.history, 'cpu', v => pct(v), 1)),
@@ -597,7 +709,7 @@ async function statusPage(main, page) {
   }
   await Promise.all([refreshStatus(), records()])
   if (!page.live()) return
-  main.replaceChildren(h('section', { class: 'hero' }, h('div', {}, title, note, h('div', { class: 'actions' }, h('button', { onclick: announce }, icon('horn'), '发公告'), h('button', { onclick: () => { location.hash = 'schedule' } }, icon('clock'), '定时开放'))), chain), body)
+  main.replaceChildren(heading('运行数据', '占用了多少机器、卡不卡。TPS 满值 20，低于 19 玩家会感觉到卡，可以在控制台用 spark 查原因。'), body)
   watch(page, draw)
   page.every(20000, records)
 }
@@ -747,7 +859,7 @@ async function playersPage(main, page) {
   }
   const draw = () => {
     const q = search.value.trim().toLowerCase(), pick = l => l.filter(p => p.name.toLowerCase().includes(q))
-    const rows = tab === 'online' ? pick(everyone()).map(p => h('li', {}, face(p.name), h('div', { class: 'grow' }, h('div', {}, p.name, ' ', many() && h('span', { class: 'tag' }, p.server.name)), h('div', { class: 'soft uuid' }, p.uuid)),
+    const rows = tab === 'online' ? pick(everyone()).map(p => h('li', {}, face(p.name), h('div', { class: 'grow', title: p.uuid }, p.name, ' ', many() && h('span', { class: 'tag' }, p.server.name)),
       h('div', { class: 'actions' }, h('button', { onclick: () => { groupSearch = p.name; location.hash = 'groups' } }, '权限组'), h('button', { onclick: () => kick(p) }, '踢出'), h('button', { class: 'danger', onclick: () => ban(p.name) }, '封禁'))))
       : pick(bans).map(p => h('li', {}, face(p.name), h('div', { class: 'grow' }, h('div', {}, p.name, ' ', places(p.servers)), h('div', { class: 'small soft' }, [p.reason && p.reason !== 'Banned by an operator.' ? p.reason : '没有写理由', p.created?.slice(0, 16)].filter(Boolean).join('　'))),
         h('button', { onclick: async () => { const to = scope('在哪里解除', p.servers); if (!await ask('解除封禁', h('div', { class: 'stack' }, h('p', {}, `解除后 ${p.name} 可以重新进服。`), to), '解除')) return; if (await across(to.pick(), '/api/bans/remove', { name: p.name }, `已解除 ${p.name} 的封禁`)) load() } }, '解除封禁')))
@@ -1014,7 +1126,7 @@ async function opsPage(main, page) {
     const r = await gather('/api/ops'), ops = combine(r, 'ops')
     if (!page.live()) return
     failed.replaceChildren(unread(r))
-    list.replaceChildren(...ops.map(o => h('li', {}, face(o.name), h('div', { class: 'grow' }, h('div', {}, o.name, ' ', places(o.servers)), h('div', { class: 'small soft' }, `等级 ${o.level}　${o.uuid}`)), h('button', { class: 'danger', onclick: () => remove(o) }, '移除'))))
+    list.replaceChildren(...ops.map(o => h('li', {}, face(o.name), h('div', { class: 'grow' }, h('div', {}, o.name, ' ', places(o.servers)), h('div', { class: 'small soft', title: o.uuid }, `等级 ${o.level}`)), h('button', { class: 'danger', onclick: () => remove(o) }, '移除'))))
     if (!ops.length) list.append(h('li', { class: 'empty' }, '现在没有 OP。'))
   }
   await load()
@@ -1277,7 +1389,7 @@ addEventListener('pointerdown', alive)
 addEventListener('keydown', alive)
 addEventListener('keydown', e => {
   if (csrf && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette() }
-  if (e.key === 'Escape') document.querySelector('.shell')?.classList.remove('open')
+  if (e.key === 'Escape') fold()
 })
 addEventListener('beforeunload', e => { if (csrf && dirty()) e.preventDefault() })
 let skip = false

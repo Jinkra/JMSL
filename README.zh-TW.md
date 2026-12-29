@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=%E7%89%88%E6%9C%AC&color=ffda4d&labelColor=141413&style=flat-square" alt="版本"></a>
   <a href="https://github.com/Jinkra/JMSL/releases"><img src="https://img.shields.io/github/downloads/Jinkra/JMSL/total?label=%E4%B8%8B%E8%BC%89&color=63d392&labelColor=141413&style=flat-square" alt="下載"></a>
-  <a href="#授權條款"><img src="https://img.shields.io/static/v1?message=%E5%B0%88%E6%9C%89&label=%E6%8E%88%E6%AC%8A%E6%A2%9D%E6%AC%BE&color=aaa598&labelColor=141413&style=flat-square" alt="授權條款"></a>
+  <a href="#授權條款"><img src="https://img.shields.io/static/v1?message=%E5%B0%88%E6%9C%89&label=%E6%8E%88%E6%AC%8A%E6%A2%9D%E6%AC%BE&color=ff4d29&labelColor=141413&style=flat-square" alt="授權條款"></a>
 </p>
 
 JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 Velocity 代理、分配連接埠、接通跨版本和基岩版，再依序啟動。之後的啟動和停止、記憶體、定時開放和遠端管理也都用它。
@@ -69,12 +69,16 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
 
 想在總覽上看到玩家能不能連上，把玩家用的地址寫進 `deploy/address.txt`，見 [連線狀態](#連線狀態)。
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/home-dark.png"><img src="images/home.png" alt="部署器總覽"></picture>
+
+總覽畫出玩家、代理、分流和資料庫現在怎麼連著，右邊列出需要處理的事。右上角可以切換淺色和深色。
+
 > [!NOTE]
 > 建立並啟動、一鍵部署都會替你同意 [Minecraft EULA](https://www.minecraft.net/eula)，按確認前會先提示。
 
 ### 新增伺服器
 
-![新增伺服器](images/create.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/create-dark.png"><img src="images/create.png" alt="新增伺服器"></picture>
 
 - **四種用途**：大廳、生存服、創造服，或者自己決定。選了用途，遊戲模式、難度和地形會先填好，下一步可以逐項改。
 - **三種核心**：Paper、Purpur、Leaf，從 1.18.2 到最新的正式版。
@@ -97,7 +101,7 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
 
 ## 一鍵部署
 
-![一鍵部署完成](images/deploy.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/deploy-dark.png"><img src="images/deploy.png" alt="一鍵部署完成"></picture>
 
 <details open>
 <summary><b>這一下具體做了什麼</b></summary>
@@ -114,16 +118,29 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
 
 </details>
 
-- **下載只走官方來源**：代理、核心和外掛來自 PaperMC、PurpurMC、GeyserMC、Hangar 和 Leaf 的 GitHub 發行版，Java 來自 Adoptium。逐個核對 SHA-256（Purpur 官方只提供 MD5），不一致就不用。
 - **可以放心重複執行**：已經設好的不動。第一次改動 `velocity.toml`、`server.properties` 這類現有設定前，會在旁邊留一份 `.部署前` 備份。
 - **正版驗證自動選擇**：新增代理時，大廳裝了 AuthMe 這類登入外掛就允許離線玩家進，沒裝就打開正版驗證，防止有人冒用管理員的名字。
+- **多線路下載，自動選最快的**：下載前同時測官方、國內外鏡像和加速線路的速度，用最快的幾條一起分段下。哪條斷了、變慢了，就換別的線路接著下；系統代理連不上時改為直連。
+- **檔案只認官方驗證值**：版本號和驗證值只從官方來源讀，鏡像只負責傳檔案。逐個核對 SHA-256（Purpur 官方只提供 MD5），不一致就換線路，都不一致就不用。
+
+| 下載什麼 | 官方 | 鏡像和加速 |
+| --- | --- | --- |
+| Paper、Velocity | PaperMC | FastMirror |
+| Purpur | PurpurMC | FastMirror |
+| Leaf | GitHub | GitHub 加速 |
+| Minecraft 原版服務端 | Mojang | BMCLAPI |
+| Java 17、21、25 | Adoptium（GitHub） | 清華、南大鏡像，GitHub 加速 |
+| PostgreSQL | EnterpriseDB | GitHub 加速 |
+| Geyser、Floodgate | GeyserMC | Modrinth |
+| ViaVersion、ViaBackwards | GitHub、Hangar | GitHub 加速 |
+| JMSL 新版本 | GitHub | GitHub 加速 |
 
 > [!IMPORTANT]
 > 大廳用 AuthMe 登入時，代理和**所有分流**都要裝 AuthMeVelocity，否則沒登入的人能用 `/server` 去別的分流。
 
 ## 效能
 
-![效能頁](images/performance.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/performance-dark.png"><img src="images/performance.png" alt="效能頁"></picture>
 
 每個分流可以單獨選擇記憶體由誰管：
 
@@ -191,7 +208,7 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
   <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-TW/hours-3-dark.svg"><img src="images/ui/zh-TW/hours-3-light.svg" width="264" alt="先送人再關: 倒數 10 秒， 玩家回到大廳"></picture>
 </p>
 
-![定時開放](images/panel-schedule.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-schedule-dark.png"><img src="images/panel-schedule.png" alt="定時開放"></picture>
 
 1. **到點**：自動啟動，並在大廳公告。
 2. **關服前 10、5、1 分鐘**：提醒分流裡的玩家。臨時想多玩一會，按「延長 30 分鐘」。
@@ -228,36 +245,44 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
 
 ## 遠端控制面板
 
-![控制面板總覽](images/panel-status.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-status-dark.png"><img src="images/panel-status.png" alt="控制面板總覽"></picture>
 
 第一次打開時設定自己的帳號和密碼：
 
-1. 在部署器的總覽裡按「控制面板」。憑證是自動產生的，瀏覽器提示不安全時選「繼續前往」。
+1. 在部署器的總覽裡按「打開控制面板」。憑證是自動產生的，瀏覽器提示不安全時選「繼續前往」。
 2. 填帳號和密碼。設定碼會自動填好；沒有自動填的話，它在伺服器的 `console/data/setup-code.txt` 裡。
 
-![登入頁](images/panel-login.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-login-dark.png"><img src="images/panel-login.png" alt="登入頁"></picture>
 
 > [!TIP]
-> 忘記密碼時，在伺服器上刪掉 `console/data/account.json`，重新整理頁面就能重新設定。修改密碼在面板左下角的鑰匙圖示。
+> 忘記密碼時，在伺服器上刪掉 `console/data/account.json`，重新整理頁面就能重新設定。修改密碼：點面板右上角的頭像。
 
 除了主控台，每一頁都把所有分流放在一起，不用來回切換。
 
 | 伺服器設定：各分流的值並排改 | 權限群組：批次分配，可限時 |
 | --- | --- |
-| ![伺服器設定](images/panel-settings.png) | ![權限群組](images/panel-groups.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-settings-dark.png"><img src="images/panel-settings.png" alt="伺服器設定"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-groups-dark.png"><img src="images/panel-groups.png" alt="權限群組"></picture> |
 
 <details open>
 <summary><b>全部頁面</b></summary>
 
+面板給平時管理伺服器的人用，手機上也能操作。日常要用的六頁放在最上面：
+
 | 頁面 | 內容 |
 | --- | --- |
-| 總覽 | Java 版和基岩版的連線狀態，每個分流和代理的狀態、線上人數、TPS、記憶體、CPU 和曲線，直接啟動、重新啟動、關閉 |
-| 主控台 | 實時記錄檔，依文字和級別篩選，發送指令 |
-| 定時開放 | 設定開放時間，延長 30 分鐘 |
+| 總覽 | 每個分流開沒開、誰在玩、什麼時候開關，直接啟動、重新啟動、關閉；進服地址和連線狀態；需要處理的事 |
 | 玩家與封鎖 | 踢出、封鎖、解除封鎖 |
 | 白名單 | 每個分流一個開關，批次新增和移除 |
 | 權限群組 | LuckPerms 的群組，一次最多改 1000 人，可設 1 分鐘到 10 年的期限 |
 | OP | 查看、新增、移除 |
+| 定時開放 | 設定開放時間，延長 30 分鐘 |
+
+維護伺服器才用得到的，收在「更多」裡：
+
+| 頁面 | 內容 |
+| --- | --- |
+| 執行數據 | 每個分流和代理的 TPS、記憶體、CPU 和曲線，整台機器的資源 |
+| 主控台 | 實時記錄檔，依文字和級別篩選，發送指令 |
 | 遊戲規則 | 依世界修改，立即生效 |
 | 伺服器設定 | `server.properties` 常用項和代理的介紹、顯示人數，標明什麼時候生效 |
 | 外掛 | 所有分流和代理的外掛和版本 |
@@ -284,6 +309,25 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
 
 打開方式、對外開放和憑證設定見 [主控台使用說明](控制台/使用说明.md)。
 
+## 資料庫
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-TW/data-1-dark.svg"><img src="images/ui/zh-TW/data-1-light.svg" width="264" alt="用到才安裝: 有外掛要用時， 自動裝好並連上"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-TW/data-2-dark.svg"><img src="images/ui/zh-TW/data-2-light.svg" width="264" alt="只給本機用: 只監聽 127.0.0.1， 外網連不到"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-TW/data-3-dark.svg"><img src="images/ui/zh-TW/data-3-light.svg" width="264" alt="線上匯出: 按一下就備份， 玩家不受影響"></picture>
+</p>
+
+玩家的權限群組和帳號可以存在 PostgreSQL 資料庫裡，讓所有分流共用。沒有外掛用到時，JMSL 不會安裝它，介面上也不顯示這一頁。
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/database-dark.png"><img src="images/database.png" alt="資料庫頁"></picture>
+
+- **自動安裝**：有外掛設定成 PostgreSQL 時，部署會裝好 PostgreSQL 17，建好資料庫和帳號，再接上 LuckPerms、AuthMe 和 HuskHomes。開啟方法見 [常見問題](#常見問題)。
+- **匯出備份**：按「匯出資料庫」，檔案存到 `deploy/backups`。平時直接匯出，不影響線上玩家；要搬家或關機時，可以勾選先關閉分流。
+- **搬到新電腦**：把匯出的檔案改名為 `import.sql`，放進新電腦的 `deploy`，部署時會自動匯入。資料庫裡已有內容時不會覆蓋。
+
+> [!IMPORTANT]
+> 匯出的只有資料庫，不含世界存檔。存檔在各個分流的資料夾裡，要另外備份。
+
 ## 連接埠和檔案
 
 | 連接埠 | 用途 | 對外開放 |
@@ -298,7 +342,7 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
 | `deploy/tuning.json` | 哪些分流自動管理或開了動態記憶體 |
 | `deploy/schedule.json` | 定時開放 |
 | `deploy/address.txt` | 玩家用的地址，自己新增，用來檢查連線狀態 |
-| `deploy/backups/` | 「停服並匯出資料庫」匯出的檔案 |
+| `deploy/backups/` | 「停服並匯出」匯出的檔案 |
 | `deploy/java/` | 給舊版本分流單獨準備的 Java |
 | `deploy/launcher.log` | 部署器的操作記錄 |
 | `console/config.properties` | 面板設定 |
@@ -318,7 +362,7 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
   <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-TW/update-3-dark.svg"><img src="images/ui/zh-TW/update-3-light.svg" width="264" alt="不停服更新: 只重開 JMSL， 玩家不斷線"></picture>
 </p>
 
-1. 有新版時自動下載，並和 GitHub 給出的 SHA-256 核對，不一致就不用。
+1. 有新版時自動下載，也會測速選最快的線路，並和 GitHub 給出的 SHA-256 核對，不一致就不用。
 2. 左側出現「更新」按鈕，點開能看到改了什麼。**你確認後才安裝**，不會自己重新啟動。
 3. 部署器關掉再打開，控制面板有變化時斷開幾秒。分流和代理不停，玩家不會掉線。
 
@@ -382,11 +426,11 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
 
 ## 已知限制
 
-- 檢查更新要能連上 GitHub。連不上時不影響其他功能，可以手動下載更新。
+- 檢查更新要能連上 GitHub，版本號和驗證值只從那裡讀，加速線路只用來下載安裝包。連不上時不影響其他功能，可以手動下載更新。
 - 自動安裝 Java 和 PostgreSQL 還沒有在全新的機器上測試過。
 - `JMSL.exe` 沒有程式碼簽章，第一次打開時 Windows 可能提示「未知的發行者」。按「其他資訊」再按「仍要執行」，或改用 `start-all.bat`。
 - 1.18 以下的核心不會自動配 Java，可能要自己寫 `run.bat` 指定舊版。資料夾裡已有啟動腳本時，部署器會沿用。
-- CPU 分檔的界線只用一台機器校準過。雲端伺服器上如果不合適，在「效能」頁改為手動。
+- CPU 分檔的界線只用一台機器校準過。雲端伺服器上如果不合適，在「效能設定」頁改為手動。
 - 資料庫相關功能只支援本機的 PostgreSQL。
 
 ## 從原始碼編譯

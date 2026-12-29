@@ -144,7 +144,7 @@ function Get-McStatus([int]$port, [string]$to = '127.0.0.1', [int]$wait = 800) {
         $buf = New-Object byte[] $len; $got = 0
         while ($got -lt $len) { $n = $s.Read($buf, $got, $len - $got); if ($n -le 0) { throw 'eof' }; $got += $n }
         $j = [Text.Encoding]::UTF8.GetString($buf) | ConvertFrom-Json
-        [pscustomobject]@{ Online = $j.players.online; Max = $j.players.max }
+        [pscustomobject]@{ Online = $j.players.online; Max = $j.players.max; Names = @($j.players.sample | Where-Object { $_.name -match '^[\w.*-]{1,20}$' } | ForEach-Object name) }
     } catch { $null } finally { $c.Close() }
 }
 
@@ -319,7 +319,7 @@ $script:CpuLast = @{}
 function Get-Snapshot {
     $ports = Get-Listeners; $wait = Read-Waiting; $now = [DateTime]::UtcNow; $base = Get-Database; $tuning = Edit-Tuning; $plans = Edit-Schedule; $clock = Get-Beijing
     $list = foreach ($s in Get-Services) {
-        $o = [pscustomobject]@{ Id = $s.Id; Name = $s.Name; Kind = $s.Kind; Port = $s.Port; Dir = $s.Dir; State = 'down'; Online = 0; Max = 0; Memory = 0; Cpu = $null; Started = $null; Limit = 0; LimitWait = $null; ConfigWait = 0; Proc = $null; Joined = $s.Joined; Problem = $s.Problem; Blocked = $s.Blocked; Auto = $tuning.Auto -contains $s.Id; Elastic = $tuning.Elastic -contains $s.Id; ElasticNow = $false; Goal = 0; Plan = Get-TimePlan $s.Id $plans $clock; Tune = $null; Priority = '' }
+        $o = [pscustomobject]@{ Id = $s.Id; Name = $s.Name; Kind = $s.Kind; Port = $s.Port; Dir = $s.Dir; State = 'down'; Online = 0; Max = 0; Names = @(); Memory = 0; Cpu = $null; Started = $null; Limit = 0; LimitWait = $null; ConfigWait = 0; Proc = $null; Joined = $s.Joined; Problem = $s.Problem; Blocked = $s.Blocked; Auto = $tuning.Auto -contains $s.Id; Elastic = $tuning.Elastic -contains $s.Id; ElasticNow = $false; Goal = 0; Plan = Get-TimePlan $s.Id $plans $clock; Tune = $null; Priority = '' }
         if ($s.Kind -ne 'console') { $o.Limit = Get-RunMemory $s.Dir; if ($wait.ContainsKey($s.Id)) { $o.LimitWait = $wait[$s.Id] } }
         $p = if (-not $s.Blocked -and $ports.ContainsKey($s.Port)) { Get-Proc $ports[$s.Port] }
         if ($p) {
@@ -329,7 +329,7 @@ function Get-Snapshot {
                 if ($last -and $last.Pid -eq $p.Id) { $o.Cpu = [Math]::Max(0.0, ($t - $last.Cpu) / ($now - $last.At).TotalSeconds / [Environment]::ProcessorCount) }
                 $script:CpuLast[$s.Id] = @{ Pid = $p.Id; Cpu = $t; At = $now }
             } catch {}
-            if ($s.Kind -ne 'console') { $m = Get-McStatus $s.Port; if ($m) { $o.Online = [int]$m.Online; $o.Max = [int]$m.Max }; $o.ConfigWait = Get-ConfigWaiting $s.Id $o.Started }
+            if ($s.Kind -ne 'console') { $m = Get-McStatus $s.Port; if ($m) { $o.Online = [int]$m.Online; $o.Max = [int]$m.Max; $o.Names = @($m.Names) }; $o.ConfigWait = Get-ConfigWaiting $s.Id $o.Started }
             if ($s.Kind -eq 'backend') { $o.Tune = Get-Tune $s.Dir }
         } elseif (Find-Window $s) { $o.State = 'starting' }
         if ($s.Kind -eq 'backend') { $o.ElasticNow = Test-Elastic $s.Dir; if ($script:Elastic[$s.Id]) { $o.Goal = $script:Elastic[$s.Id] } }
@@ -688,6 +688,7 @@ function Start-Worker {
     }
 }
 
+. (Join-Path $Source 'lines.ps1')
 . (Join-Path $Source 'deploy.ps1')
 . (Join-Path $Source 'create.ps1')
 . (Join-Path $Source 'tune.ps1')

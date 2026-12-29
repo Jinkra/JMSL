@@ -1,5 +1,5 @@
 ﻿# 新建服务器：选好核心、版本和设置，自动下载并建好文件夹。由 core.ps1 加载。
-# 核心只从官方来源下载：Paper 用 PaperMC 接口，Purpur 用 PurpurMC 接口，Leaf 用它在 GitHub 的发行版。都核对校验值。
+# 版本和校验值只问官方：Paper 用 PaperMC 接口，Purpur 用 PurpurMC 接口，Leaf 用它在 GitHub 的发行版。文件本身走最快的线路，见 lines.ps1。
 
 # ---------- 核心 ----------
 $Oldest = [version]'1.18.2'
@@ -52,6 +52,17 @@ function Find-Core([string]$type, [string]$version) {
 function Get-CoreFile([string]$type, [string]$version) {
     $label = "$($CoreNames[$type]) $version"
     try { Set-Detail "查询 $label"; Save-Download (Find-Core $type $version) $label } catch { throw "$label 下载失败：$($_.Exception.Message)" }
+}
+# 核心第一次启动要用原版服务端，自己只会从 Mojang 慢慢下。先用最快的线路下好放进 cache，它核对后直接用。没下成不要紧，核心会自己再下
+function Add-GameFile([string]$dir, [string]$jar) {
+    $t = Read-Jar $jar 'META-INF/download-context'
+    if ($t -notmatch '^([0-9a-f]{64})\s+(https://piston-data\.mojang\.com/\S+)\s+(mojang_([\w.-]+)\.jar)\s*$') { return }
+    $hash, $url, $name, $v = $Matches[1..4]; $to = Join-Path $dir "cache\$name"
+    if ((Test-Path -LiteralPath (Join-Path $dir "versions\$v")) -or ((Test-Path -LiteralPath $to) -and (Test-Hash $to $hash))) { return }
+    try {
+        $got = Save-Download @{ File = $name; Url = $url; Hash = $hash } "Minecraft $v 服务端"
+        [void](New-Item -ItemType Directory (Split-Path $to) -Force); Copy-Item -LiteralPath $got $to -Force
+    } catch { if ($Sync.Exit) { throw }; Write-Log "Minecraft $v 服务端没有提前下好，首次启动时核心会自己下载：$($_.Exception.Message)" }
 }
 $CoreNames = @{ paper = 'Paper'; purpur = 'Purpur'; leaf = 'Leaf' }
 # 版本列表线程：界面选了哪种核心就查哪种，单独一个线程，网络慢时不影响别的
@@ -127,6 +138,7 @@ function Invoke-Create($n) {
         try {
             [void](Set-Props $dir (Get-NewProps $n $port))
             Copy-Item -LiteralPath $script:New.Jar $dir
+            Add-GameFile $dir $script:New.Jar
             # 手动定了内存就现在写好启动脚本；自动的留给一键部署去分配
             if ($n.Memory) { New-StartBat $dir $n.Name (Split-Path $script:New.Jar -Leaf) "$($n.Memory)G" $GameFlags ' nogui' $script:New.Java }
         } catch { $why = $_.Exception.Message; Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue; throw $why }

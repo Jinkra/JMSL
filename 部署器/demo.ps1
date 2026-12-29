@@ -17,7 +17,7 @@ function Find-Window($svc) { if ((Get-Fake $svc.Id).Up) { $svc.Port } }
 function Open-Window($svc) { $f = Get-Fake $svc.Id; $f.Up = $true; $f.At = (Get-Date).AddSeconds($f.Boot) }
 function Set-FakeDown([string]$id) { $f = Get-Fake $id; $f.Up = $false; $f.At = (Get-Date).AddSeconds(2) }
 function Close-Window([int]$id) { $s = Get-Services | Where-Object { $_.Port -eq $id -and -not $_.Blocked }; if ($s -and (Get-Fake $s.Id).Up) { Set-FakeDown $s.Id } }
-function Get-McStatus([int]$port) { $s = Get-Services | Where-Object { $_.Port -eq $port -and -not $_.Blocked }; if ((Get-Listeners).ContainsKey($port)) { [pscustomobject]@{ Online = $(if (((Get-Date) - (Get-Fake $s.Id).At).TotalMinutes -gt 1) { (Get-Fake $s.Id).Players } else { 0 }); Max = $(if ($s.Id -eq 'proxy') { 100 } else { 66 }) } } }
+function Get-McStatus([int]$port) { $s = Get-Services | Where-Object { $_.Port -eq $port -and -not $_.Blocked }; if ((Get-Listeners).ContainsKey($port)) { [pscustomobject]@{ Online = $(if (((Get-Date) - (Get-Fake $s.Id).At).TotalMinutes -gt 1) { (Get-Fake $s.Id).Players } else { 0 }); Max = $(if ($s.Id -eq 'proxy') { 100 } else { 66 }); Names = @('Alex_Wu', 'RedFox', 'Tea_Egg', 'BlueWhale', 'CloudCat', 'StarRiver', 'SnowLantern' | Select-Object -First ([int](Get-Fake $s.Id).Players)) } } }
 function Add-FakeLog([string]$dir, [string]$text) { [IO.File]::AppendAllText((Join-Path $dir 'logs\latest.log'), ('[{0:HH:mm:ss}] [Server thread/INFO]: {1}' -f (Get-Date), $text) + "`n", (New-Object Text.UTF8Encoding $false)) }
 function Invoke-Rcon([string]$dir, [string]$command) {
     Add-FakeLog $dir ($command -replace '^say (§.)?', '[Rcon] ' -replace '§.', '')

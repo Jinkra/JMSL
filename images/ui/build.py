@@ -31,7 +31,7 @@ ICON = {
 }
 # 功能场景和小目录：文件名 → README 里的第几节（从 0 数）
 SCENES = {'deploy': 2, 'memory': 3, 'schedule': 4, 'restart': 6, 'connection': 5, 'panel': 6}
-NAV = {'how': 1, 'ports': 7, 'update': 8, 'faq': 9, 'limits': 10, 'license': 13}
+NAV = {'how': 1, 'ports': 8, 'update': 9, 'faq': 10, 'limits': 11, 'license': 14}
 NAV_TEXT = {
     'zh-CN': '工作方式|端口和文件|更新|常见问题|已知限制|许可证',
     'zh-TW': '工作方式|連接埠和檔案|更新|常見問題|已知限制|授權條款',
@@ -59,7 +59,7 @@ T = {
     steps=[('下载并解压', '完整解压，', '不要在压缩包里运行'), ('新建服务器', '双击 JMSL.exe，', '选核心和游戏版本'), ('创建并启动', '下载、配置、启动，', '剩下的交给 JMSL')],
     btn=('下载最新版', '快速开始', '反馈问题'),
     arch=dict(java='Java 版玩家', bed='基岩版玩家', admin='管理员的浏览器', host='同一台 Windows 机器', proxy='Velocity 代理', fwd='转发密钥',
-              lobby='大厅', sub='子服', local='只监听 127.0.0.1', dep='部署器', depd='启停 · 内存 · 定时开放', pan='远程控制面板', pand='玩家 · 配置 · 备份')),
+              db='数据库', dbd='权限组 · 账号', lobby='大厅', sub='子服', local='只监听 127.0.0.1', dep='部署器', depd='启停 · 内存 · 定时开放', pan='远程控制面板', pand='玩家 · 配置 · 备份')),
  'zh-TW': dict(
     slogan=('選好核心和版本，', '按一下，', '群組伺服器就架好了。'), sub='Windows 上的 Minecraft 群組伺服器部署工具',
     alt='JMSL：選好核心和版本，按一下，群組伺服器就架好了',
@@ -67,7 +67,7 @@ T = {
     steps=[('下載並解壓縮', '完整解壓縮，', '不要在壓縮檔裡執行'), ('新增伺服器', '按兩下 JMSL.exe，', '選核心和遊戲版本'), ('建立並啟動', '下載、設定、啟動，', '剩下的交給 JMSL')],
     btn=('下載最新版', '快速開始', '回報問題'),
     arch=dict(java='Java 版玩家', bed='基岩版玩家', admin='管理員的瀏覽器', host='同一台 Windows 機器', proxy='Velocity 代理', fwd='轉發密鑰',
-              lobby='大廳', sub='分流', local='只監聽 127.0.0.1', dep='部署器', depd='啟停 · 記憶體 · 定時開放', pan='遠端控制面板', pand='玩家 · 設定 · 備份')),
+              db='資料庫', dbd='權限群組 · 帳號', lobby='大廳', sub='分流', local='只監聽 127.0.0.1', dep='部署器', depd='啟停 · 記憶體 · 定時開放', pan='遠端控制面板', pand='玩家 · 設定 · 備份')),
  'en': dict(
     slogan=('Pick your server software.', 'Click once. ', 'Your network is up.'), sub='Minecraft server network launcher for Windows',
     alt='JMSL: pick your server software, click once, and your network is up',
@@ -75,7 +75,7 @@ T = {
     steps=[('Download and unzip', 'Extract everything first.', 'Don’t run it from the zip'), ('Create a server', 'Open JMSL.exe, then choose', 'the software and version'), ('Create and start', 'Download, setup, launch:', 'JMSL does the rest')],
     btn=('Download', 'Quick start', 'Get help'),
     arch=dict(java='Java players', bed='Bedrock players', admin='Admin’s browser', host='One Windows machine', proxy='Velocity proxy', fwd='forwarding secret',
-              lobby='Lobby', sub='Server', local='127.0.0.1 only', dep='Launcher', depd='power · memory · schedule', pan='Remote panel', pand='players · settings')),
+              db='Database', dbd='ranks · accounts', lobby='Lobby', sub='Server', local='127.0.0.1 only', dep='Launcher', depd='power · memory · schedule', pan='Remote panel', pand='players · settings')),
  'ja': dict(
     slogan=('ソフトとバージョンを選んで、', 'ワンクリック。', 'これで完成。'), sub='Windows 用 Minecraft サーバーネットワーク構築ツール',
     alt='JMSL：ソフトとバージョンを選んでワンクリック。これで完成',
@@ -83,7 +83,7 @@ T = {
     steps=[('ダウンロードして展開', '必ずすべて展開する。', 'zip の中では実行しない'), ('サーバーを新規作成', 'JMSL.exe を開き、', 'ソフトとバージョンを選ぶ'), ('作成して起動', 'ダウンロードから起動まで、', 'あとは JMSL にお任せ')],
     btn=('ダウンロード', 'クイックスタート', '問題を報告'),
     arch=dict(java='Java 版プレイヤー', bed='統合版プレイヤー', admin='管理者のブラウザ', host='1 台の Windows マシン', proxy='Velocity プロキシ', fwd='転送シークレット',
-              lobby='ロビー', sub='サーバー', local='127.0.0.1 のみ', dep='ランチャー', depd='起動 · メモリ · 時間指定', pan='リモートパネル', pand='プレイヤー · 設定 · 保存')),
+              db='データベース', dbd='権限 · アカウント', lobby='ロビー', sub='サーバー', local='127.0.0.1 のみ', dep='ランチャー', depd='起動 · メモリ · 時間指定', pan='リモートパネル', pand='プレイヤー · 設定 · 保存')),
 }
 
 CSS = ('.f{animation:f 1.6s linear infinite}@keyframes f{to{stroke-dashoffset:-24}}'
@@ -111,7 +111,7 @@ def svg(lang, w, h, body, label):
             f'font-family="{FONT[lang]}"><style>{CSS}</style>{body}</svg>\n')
 
 TOOL = ('#8f8a7d', '#625e54', '#474339')
-TONE = {'gold': ('#ffe27a', '#dca62c', '#a67612'), 'white': ('#f7f4ec', '#bdb8ab', '#8a8578'), 'dark': ('#3a3833', '#292724', '#1d1c1a')}
+TONE = {'blue': ('#a9c8ff', '#4a7fe0', '#2b4f99'), 'gold': ('#ffe27a', '#dca62c', '#a67612'), 'white': ('#f7f4ec', '#bdb8ab', '#8a8578'), 'dark': ('#3a3833', '#292724', '#1d1c1a')}
 
 def cube(x, y, s, tone, h=None, cls='', style=''):
     """等距方块，(x, y) 是底面中心，s 是半宽，h 是高"""
@@ -239,6 +239,7 @@ CARDS = {
     mode=[('手动', '大小自己填，', '一直不变'), ('自动', '每次启动前，', '重新算一次'), ('动态内存', '运行中随时伸缩，', '不用重启')],
     hours=[('到点开服', '自动启动，', '并在大厅公告'), ('关服前提醒', '提前 10、5、1 分钟，', '可以延长 30 分钟'), ('先送人再关', '倒计时 10 秒，', '玩家回到大厅')],
     status=[('已连接', '能从这个地址', '找到服务器'), ('代理没有运行', '重启一次代理，', '通常能恢复'), ('外网进不来', '检查域名、安全组', '和端口映射')],
+    data=[('用到才安装', '有插件要用时，', '自动装好并连上'), ('只给本机用', '只监听 127.0.0.1，', '外网连不到'), ('在线导出', '点一下就备份，', '玩家不受影响')],
     update=[('下载并核对', 'SHA-256 不一致，', '就不用'), ('你来确认', '先看改了什么，', '点了才安装'), ('不停服更新', '只重开 JMSL，', '玩家不掉线')],
     may=('你可以', '免费使用，包括有收入的服务器', '改设置和生成的启动脚本', '查看源码，原样编译给自己用', '发截图、视频和教程'),
     not_=('你不可以', '修改、二次开发或做衍生版', '把代码和界面用到别的项目', '更换名字、标志或作者署名', '转售、转载或重新上传')),
@@ -246,6 +247,7 @@ CARDS = {
     mode=[('手動', '大小自己填，', '一直不變'), ('自動', '每次啟動前，', '重新算一次'), ('動態記憶體', '執行中隨時伸縮，', '不必重啟')],
     hours=[('時間到開服', '自動啟動，', '並在大廳公告'), ('關服前提醒', '提前 10、5、1 分鐘，', '可以延長 30 分鐘'), ('先送人再關', '倒數 10 秒，', '玩家回到大廳')],
     status=[('已連線', '能從這個地址', '找到伺服器'), ('代理沒有執行', '重啟一次代理，', '通常能恢復'), ('外網進不來', '檢查網域、安全群組', '和連接埠轉發')],
+    data=[('用到才安裝', '有外掛要用時，', '自動裝好並連上'), ('只給本機用', '只監聽 127.0.0.1，', '外網連不到'), ('線上匯出', '按一下就備份，', '玩家不受影響')],
     update=[('下載並核對', 'SHA-256 不一致，', '就不用'), ('你來確認', '先看改了什麼，', '按了才安裝'), ('不停服更新', '只重開 JMSL，', '玩家不斷線')],
     may=('你可以', '免費使用，包括有收入的伺服器', '改設定和產生的啟動腳本', '查看原始碼，原樣編譯給自己用', '發截圖、影片和教學'),
     not_=('你不可以', '修改、二次開發或做衍生版', '把程式碼和介面用到別的專案', '更換名字、標誌或作者署名', '轉售、轉載或重新上傳')),
@@ -253,6 +255,7 @@ CARDS = {
     mode=[('Manual', 'You set the size,', 'and it stays there'), ('Auto', 'Worked out again', 'before each start'), ('Dynamic', 'Grows and shrinks', 'with no restart')],
     hours=[('Opens on time', 'Starts by itself and', 'tells the lobby'), ('Warns players', '10, 5 and 1 minutes', 'before closing'), ('Closes gently', '10-second countdown,', 'then back to the lobby')],
     status=[('Connected', 'The server is found', 'at your address'), ('Proxy not running', 'Restarting the proxy', 'usually fixes it'), ('Blocked from outside', 'Check the domain, security', 'group and port forwarding')],
+    data=[('Only when needed', 'Installed and connected if', 'a plugin uses it'), ('This machine only', 'Listens on 127.0.0.1,', 'closed to the internet'), ('Export while live', 'One click to back up,', 'players aren’t affected')],
     update=[('Download and check', 'Rejected if the SHA-256', 'doesn’t match'), ('You confirm', 'See what changed', 'before it installs'), ('Servers stay up', 'Only JMSL reopens,', 'players stay connected')],
     may=('You may', 'Use it free, on paid servers too', 'Change settings and start scripts', 'Read the source, build it unchanged', 'Post screenshots, videos and guides'),
     not_=('You may not', 'Modify it or develop it further', 'Reuse its code or interface', 'Replace the name, logo or credit', 'Resell, mirror or re-upload it')),
@@ -260,6 +263,7 @@ CARDS = {
     mode=[('手動', '自分で決めた量の', 'まま変わらない'), ('自動', '起動のたびに', '計算し直す'), ('動的メモリ', '稼働中に増減し、', '再起動は不要')],
     hours=[('時刻どおりに起動', '自動で起動し、', 'ロビーに知らせる'), ('終了前に通知', '10、5、1 分前。', '30 分の延長も可能'), ('ロビーへ戻して停止', '10 秒の', 'カウントダウン後に停止')],
     status=[('接続済み', 'このアドレスで', 'サーバーが見つかる'), ('プロキシが停止中', 'プロキシの再起動で、', 'たいてい直る'), ('外から入れない', 'ドメイン、ポート転送', 'などを確認')],
+    data=[('必要な時だけ導入', 'プラグインが使う時に', '自動で入れて接続'), ('このマシン専用', '127.0.0.1 のみ。', '外からは接続できない'), ('稼働中に書き出し', 'ワンクリックで保存。', 'プレイヤーに影響なし')],
     update=[('取得して照合', 'SHA-256 が違えば', '使わない'), ('あなたが確認', '変更点を見てから', 'インストール'), ('サーバーは止まらない', 'JMSL だけ開き直し、', '切断されない')],
     may=('できること', '無料で利用（収入のあるサーバーも可）', '設定と起動スクリプトの変更', 'ソースの閲覧、自分用の無改変ビルド', '画像、動画、解説の公開'),
     not_=('できないこと', '改変や、これをもとにした開発', 'コードや画面のほかへの流用', '名前、ロゴ、作者表示の差し替え', '転売、転載、再アップロード')),
@@ -288,6 +292,11 @@ def card(lang, kind, i, theme):
         if i == 0: o += [ripple(X, Y + 3, 68), cube(X, Y, 25, 'gold', 36), badge(188, 30, GOOD, YES)]
         if i == 1: o += [cube(X, Y, 25, c['off'], 36), badge(188, 30, BAD, NO)]
         if i == 2: o += [f'<path d="M10 24L74 56" stroke="{c["wire"]}" stroke-width="2.2" stroke-dasharray="7 5"/>', cube(22, 34, 10, 'white', 12), cube(X + 14, Y, 25, 'gold', 36), badge(82, 58, BAD, NO)]
+    if kind == 'data':
+        lock = f'<g transform="translate(188 32)"><rect x="-10" y="-3" width="20" height="15" rx="3" fill="{c["gold"]}"/><path d="M-6 -3v-4a6 6 0 0 1 12 0v4" fill="none" stroke="{c["gold"]}" stroke-width="2.6"/></g>'
+        if i == 0: o += [box(X, Y, 25, 34), cube(X, Y, 25, 'blue', 34, 'd')]
+        if i == 1: o += [cube(X, Y, 25, 'blue', 34), lock]
+        if i == 2: o += [ripple(X - 16, Y - 4, 56), cube(X - 16, Y - 8, 23, 'blue', 34), flow(f'M{X-4} {Y}L{X+40} {Y+22}', c), cube(X + 38, Y + 18, 11, 'white', 13, 'u')]
     if kind == 'update':
         if i == 0: o += [box(X, Y, 25, 30), cube(X, Y, 25, 'white', 30, 'd'), badge(188, 34, GOOD, YES)]
         if i == 1: o += [cube(X, Y, 25, 'gold', 30), f'<g class="u"><path d="M146 40l0 25 6 -5 5 11 5 -2 -5 -11 8 0z" fill="{c["ink"]}" stroke="{c["top"]}" stroke-width="1.5"/></g>']
@@ -316,30 +325,32 @@ def nav(lang, i, theme):
     return svg(lang, 130, 64, icon(list(NAV)[i], 53, 6, 24, c['gold']) + text(65, 52, s, 13, c['ink'], 600, 'middle'), s)
 
 def arch(lang):
-    t, c, W, H, U = T[lang]['arch'], THEME['dark'], 1000, 436, 46
-    P = lambda a, b: (560 + (a - b) * U, 76 + (a + b) * U / 2)
+    t, c, W, H, U = T[lang]['arch'], THEME['dark'], 1000, 484, 46
+    P = lambda a, b: (548 + (a - b) * U, 76 + (a + b) * U / 2)
     way = lambda *pts: 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in (P(*p) for p in pts))
-    q, d = [P(0, 0), P(8, 0), P(8, 6), P(0, 6)], 14
+    q, d = [P(0, 0), P(9.3, 0), P(9.3, 6), P(0, 6)], 14
     poly = lambda pts, fill, e='': f'<path d="M{"L".join(f"{x:.1f} {y:.1f}" for x, y in pts)}Z" fill="{fill}" {e}/>'
     low = lambda p: (p[0], p[1] + d)
     grey = lambda *pts: f'<path d="{way(*pts)}" fill="none" stroke="#6f6b61" stroke-width="2" stroke-dasharray="4 5"/>'
     blue = dict(c, wire='#5f7fb8', dot='#cfe0ff')
-    grid = ''.join(way((k, 0), (k, 6)) for k in range(1, 8)) + ''.join(way((0, k), (8, k)) for k in range(1, 6))
+    grid = ''.join(way((k, 0), (k, 6)) for k in range(1, 10)) + ''.join(way((0, k), (9.3, k)) for k in range(1, 6))
     def node(a, b, name, sub, tone='gold', s=26, h=36, at='up'):
         x, y = P(a, b); o = cube(x, y, s, tone, h)
-        if tone == 'gold': o += f'<circle cx="{x+s/2:.1f}" cy="{y-h*.3:.1f}" r="2.8" fill="{GOOD}"/>'
+        if tone in ('gold', 'blue'): o += f'<circle cx="{x+s/2:.1f}" cy="{y-h*.3:.1f}" r="2.8" fill="{GOOD}"/>'
         if at == 'up': return o + text(round(x), round(y - h - s / 2 - 25), name, 16, INK, 700, 'middle') + text(round(x), round(y - h - s / 2 - 8), sub, 13.5, SOFT, anchor='middle')
+        if at == 'right': return o + text(round(x + s + 12), round(y + 16), name, 16, INK, 700) + text(round(x + s + 12), round(y + 35), sub, 13.5, SOFT)
         return o + text(round(x - s - 14), round(y - 8), name, 16, INK, 700, 'end') + text(round(x - s - 14), round(y + 11), sub, 13.5, LINK if sub.startswith('HTTPS') else GOLD, 600, 'end')
     o = [f'<defs><clipPath id="r"><rect width="{W}" height="{H}" rx="17"/></clipPath><radialGradient id="g" cx=".6" cy=".45" r=".55"><stop stop-color="#3a2f0c" stop-opacity=".75"/><stop offset="1" stop-color="{BG}" stop-opacity="0"/></radialGradient></defs>'
          f'<g clip-path="url(#r)"><rect width="{W}" height="{H}" fill="{BG}"/><rect width="{W}" height="{H}" fill="url(#g)"/>',
          poly([q[3], q[2], low(q[2]), low(q[3])], '#100f0e'), poly([q[2], q[1], low(q[1]), low(q[2])], '#0d0c0c'), poly(q, '#181715', f'stroke="{LINE}"'), f'<path d="{grid}" stroke="#262521" fill="none"/>',
-         grey((4.6, 5), (4.6, 2.7)), grey((6.7, 5), (6.7, 2.7)), flow(way((-1.9, 4.6), (2.2, 4.6)), c), flow(way((2.2, 8.4), (2.2, 4.6)), c), flow(way((4.6, 8.2), (4.6, 5)), blue),
+         flow(way((2.2, 1.4), (8.6, 1.4), (8.6, 3.7)), blue), grey((4.6, 5), (4.6, 2.7)), grey((6.7, 5), (6.7, 2.7)), flow(way((-1.9, 4.6), (2.2, 4.6)), c), flow(way((2.2, 8.4), (2.2, 4.6)), c), flow(way((4.6, 8.2), (4.6, 5)), blue),
          flow(way((2.2, 4.6), (2.2, 1.5)), c), flow(way((2.2, 4.6), (2.2, 2.6), (4.5, 2.6), (4.5, 1.4)), c), flow(way((2.2, 4.6), (2.2, 2.6), (6.8, 2.6), (6.8, 1.4)), c),
          node(2.2, 1.5, t['lobby'], ':30066'), node(-1.9, 4.6, t['java'], 'TCP 25565', 'white', 20, 22, 'left'), node(4.5, 1.4, t['sub'] + ' 1', ':30067', h=50), node(6.8, 1.4, t['sub'] + ' 2', ':30068', h=30),
+         node(8.6, 3.7, t['db'], t['dbd'], 'blue', 25, 28, 'right'),
          node(2.2, 4.6, t['proxy'], t['fwd'], 'white', 29, 26), node(4.6, 5, t['pan'], 'RCON', TOOL, 24, 26), node(6.7, 5, t['dep'], t['depd'].split(' · ')[0], TOOL, 24, 26),
          node(2.2, 8.4, t['bed'], '19132 TCP + UDP', 'white', 20, 22, 'left'), node(4.6, 8.2, t['admin'], 'HTTPS 8768', 'white', 20, 22, 'left'),
-         text(966, 388, t['host'], 16, INK, 700, 'end'), text(966, 409, ':30066+  ' + t['local'], 13.5, SOFT, anchor='end')]
-    return svg(lang, W, H, ''.join(o) + f'</g><rect x=".5" y=".5" width="{W-1}" height="{H-1}" rx="16.5" fill="none" stroke="{LINE}"/>', ' → '.join([t['java'] + ' / ' + t['bed'], t['proxy'], t['lobby'] + ' / ' + t['sub']]))
+         text(966, 440, t['host'], 16, INK, 700, 'end'), text(966, 461, ':30066+  ' + t['local'], 13.5, SOFT, anchor='end')]
+    return svg(lang, W, H, ''.join(o) + f'</g><rect x=".5" y=".5" width="{W-1}" height="{H-1}" rx="16.5" fill="none" stroke="{LINE}"/>', ' → '.join([t['java'] + ' / ' + t['bed'], t['proxy'], t['lobby'] + ' / ' + t['sub'], t['db']]))
 
 for lang in T:
     d = HERE / lang; d.mkdir(exist_ok=True)
@@ -349,7 +360,7 @@ for lang in T:
         out |= {f'scene-{n}-{th}': scene(lang, i, th) for i, n in enumerate(SCENES)}
         out |= {f'step-{i+1}-{th}': step(lang, i, th) for i in range(3)}
         out |= {f'btn-{n}-{th}': button(lang, i, th) for i, n in enumerate(['download', 'start', 'issue'])}
-        out |= {f'{k}-{i+1}-{th}': card(lang, k, i, th) for k in ('mode', 'hours', 'status', 'update') for i in range(3)}
+        out |= {f'{k}-{i+1}-{th}': card(lang, k, i, th) for k in ('mode', 'hours', 'status', 'data', 'update') for i in range(3)}
         out |= {'may-' + th: terms(lang, True, th), 'not-' + th: terms(lang, False, th)}
         out |= {f'nav-{n}-{th}': nav(lang, i, th) for i, n in enumerate(NAV)}
     for n, s in out.items(): (d / f'{n}.svg').write_text(s, encoding='utf-8')

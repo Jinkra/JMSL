@@ -33,9 +33,12 @@ function Get-PluginNames([string]$dir) {
     }
 }
 
-# ---------- 下载官方组件，按官方给的 SHA-256 校验 ----------
+# ---------- 下载组件，按官方给的 SHA-256 校验 ----------
 $Agent = 'server-deployer/1.0'
-function Get-Json([string]$url) { Invoke-RestMethod $url -UserAgent $Agent -TimeoutSec 30 }
+# 网络断一下就再试；接口明确回了错误（没有这个版本、次数用完）就不用试了
+function Get-Json([string]$url) {
+    foreach ($n in 1..3) { try { return Invoke-RestMethod $url -UserAgent $Agent -TimeoutSec 30 } catch { if ($n -eq 3 -or $Sync.Exit -or $_.Exception.Response) { throw }; Start-Sleep -Seconds 1 } }
+}
 function Find-Component([string]$name) {
     switch ($name) {
         'velocity' {
@@ -47,9 +50,16 @@ function Find-Component([string]$name) {
         }
         { $_ -in 'geyser', 'floodgate' } {
             $b = Get-Json "https://download.geysermc.org/v2/projects/$name/versions/latest/builds/latest"; $f = $b.downloads.velocity
-            return @{ File = $f.name; Url = "https://download.geysermc.org/v2/projects/$name/versions/$($b.version)/builds/$($b.build)/downloads/velocity"; Hash = $f.sha256 }
+            # Geyser 自己也发在 Modrinth，构建号对得上才用
+            $more = try { @(Get-Json "https://api.modrinth.com/v2/project/$name/version?loaders=%5B%22velocity%22%5D" | ForEach-Object { $_ } | Where-Object { $_.version_number -match "\b$($b.version)-b$($b.build)$" } | Select-Object -First 1 | ForEach-Object { "Modrinth|$($_.files[0].url)" }) } catch { @() }
+            return @{ File = $f.name; Url = "https://download.geysermc.org/v2/projects/$name/versions/$($b.version)/builds/$($b.build)/downloads/velocity"; Hash = $f.sha256; More = $more }
         }
         default {
+            # GitHub 的发行版能走加速线路，先用它。和 Hangar 上的同一版不是同一个文件，校验值不能混用
+            try {
+                $f = @((Get-Json "https://api.github.com/repos/ViaVersion/$name/releases/latest").assets | Where-Object { $_.name -match "^$name-[\d.]+\.jar$" -and $_.digest -match '^sha256:[0-9a-f]{64}$' })[0]
+                if ($f) { return @{ File = $f.name; Url = $f.browser_download_url; Hash = $f.digest.Substring(7) } }
+            } catch {}
             $v = (Get-Json "https://hangar.papermc.io/api/v1/projects/ViaVersion/$name/latestrelease").Trim(); $f = (Get-Json "https://hangar.papermc.io/api/v1/projects/ViaVersion/$name/versions/$v").downloads.PAPER
             return @{ File = $f.fileInfo.name; Url = $f.downloadUrl; Hash = $f.fileInfo.sha256Hash }
         }
@@ -63,25 +73,15 @@ function Get-Component([string]$name, [string]$label) {
         Save-Download (Find-Component $name) $label
     } catch { throw "$label 下载失败：$($_.Exception.Message)" }
 }
-# $c 是 @{ File; Url; Hash }。只接受官方来源；Hash 是 64 位的 SHA-256，Purpur 只给 32 位的 MD5
+# $c 是 @{ File; Url; Hash; More }。地址和校验值只认官方给的；Hash 是 64 位的 SHA-256，Purpur 只给 32 位的 MD5。More 是另外的镜像，写成“名字|地址”
 function Save-Download($c, [string]$label) {
-    if ($c.File -notmatch '^[\w.+-]+\.(jar|zip)$' -or $c.Hash -notmatch '^([0-9a-fA-F]{64}|[0-9a-fA-F]{32})$' -or $c.Url -notmatch '^https://(([\w-]+\.)*(papermc\.io|geysermc\.org|purpurmc\.org)|github\.com/(adoptium|Winds-Studio))/') { throw '官方接口返回的内容不对' }
-    $kind = if ($c.Hash.Length -eq 64) { 'SHA256' } elseif ($c.Url -match '^https://api\.purpurmc\.org/') { 'MD5' } else { throw '官方接口返回的内容不对' }
+    if ($c.File -notmatch '^[\w.+-]+\.(jar|zip)$' -or $c.Hash -notmatch '^([0-9a-fA-F]{64}|[0-9a-fA-F]{32})$' -or $c.Url -notmatch '^https://(([\w-]+\.)*(papermc\.io|geysermc\.org|purpurmc\.org)|piston-data\.mojang\.com|github\.com/(adoptium|Winds-Studio|ViaVersion))/') { throw '官方接口返回的内容不对' }
+    if ($c.Hash.Length -eq 32 -and $c.Url -notmatch '^https://api\.purpurmc\.org/') { throw '官方接口返回的内容不对' }
     $cache = Join-Path $Here 'cache'; [void](New-Item -ItemType Directory $cache -Force); $file = Join-Path $cache $c.File
-    if ((Test-Path -LiteralPath $file) -and (Get-FileHash -LiteralPath $file -Algorithm $kind).Hash -eq $c.Hash) { return $file }
-    foreach ($try in 1..3) {
-        try {
-            $q = [Net.HttpWebRequest]::Create($c.Url); $q.UserAgent = $Agent; $q.Timeout = 30000; $q.ReadWriteTimeout = 30000
-            $a = $q.GetResponse()
-            try {
-                $total = $a.ContentLength; $in = $a.GetResponseStream(); $out = [IO.File]::Create("$file.part"); $buf = New-Object byte[] 262144; $got = 0; $shown = [DateTime]::MinValue
-                try { while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) { $out.Write($buf, 0, $n); $got += $n; if (([DateTime]::Now - $shown).TotalMilliseconds -ge 200) { $shown = [DateTime]::Now; Set-Detail ("下载 $label，{0:0.0}{1} MB" -f ($got / 1MB), $(if ($total -gt 0) { ' / {0:0.0}' -f ($total / 1MB) })) } } } finally { $out.Close() }
-            } finally { $a.Close() }
-            if ((Get-FileHash -LiteralPath "$file.part" -Algorithm $kind).Hash -ne $c.Hash) { Remove-Item -LiteralPath "$file.part"; throw '文件校验不对，可能没下载完整，请再试一次' }
-            Move-Item -LiteralPath "$file.part" $file -Force
-            return $file
-        } catch { if ($try -eq 3 -or $Sync.Exit) { throw }; Set-Detail "下载 $label 断了，正在重试"; Start-Sleep -Seconds 2 }
-    }
+    if ((Test-Path -LiteralPath $file) -and (Test-Hash $file $c.Hash)) { return $file }
+    $used = Get-Fast (Get-Lines $c.Url $c.More) $file { param($f) Test-Hash $f $c.Hash } { param($t) Set-Detail "下载 $label，$t" } { $Sync.Exit }
+    Write-Log "已下载 $label（$used）"
+    $file
 }
 function Install-Plugin([string]$file, [string]$dir) { $d = Join-Path $dir 'plugins'; [void](New-Item -ItemType Directory $d -Force); Copy-Item -LiteralPath $file $d -Force }
 
@@ -263,6 +263,7 @@ function Install-Backend($s, $link, [int]$count) {
     if (-not (Test-Path -LiteralPath $f) -or [IO.File]::ReadAllText($f) -notmatch '(?m)^\s*eula\s*=\s*true') { [IO.File]::WriteAllText($f, "eula=true`r`n", $NoBom) }
     $auto = $s.New -or -not (Get-StartBat $s.Dir)
     if (-not (Get-StartBat $s.Dir)) { New-StartBat $s.Dir $s.Id $s.Core.Jar '2G' $GameFlags ' nogui' (Get-ServerJava $s.Core.Number) }
+    Add-GameFile $s.Dir (Join-Path $s.Dir $s.Core.Jar)
     if ($auto) {
         $id = $s.Id; [void](Edit-Tuning { param($t) if ($t.Auto -notcontains $id) { $t.Auto = @($t.Auto) + $id } })
         $d = Optimize-Backend $s $count ($s.Id -eq $script:Plan[0].Id); $script:Changed = $true; $said += "视距 $($d.View)，模拟距离 $($d.Simulation)"

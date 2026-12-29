@@ -66,12 +66,16 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 想在总览上看到玩家能不能连上，把玩家用的地址写进 `deploy/address.txt`，见 [连接状态](#连接状态)。
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/home-dark.png"><img src="images/home.png" alt="部署器总览"></picture>
+
+总览画出玩家、代理、子服和数据库现在怎么连着，右边列出需要处理的事。右上角可以切换浅色和深色。
+
 > [!NOTE]
 > 创建并启动、一键部署都会替你同意 [Minecraft EULA](https://www.minecraft.net/eula)，点确认前会先提示。
 
 ### 新建服务器
 
-![新建服务器](images/create.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/create-dark.png"><img src="images/create.png" alt="新建服务器"></picture>
 
 - **四种用途**：大厅、生存服、创造服，或者自己决定。选了用途，游戏模式、难度和地形会先填好，下一步可以逐项改。
 - **三种核心**：Paper、Purpur、Leaf，从 1.18.2 到最新的正式版。
@@ -94,7 +98,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 ## 一键部署
 
-![一键部署完成](images/deploy.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/deploy-dark.png"><img src="images/deploy.png" alt="一键部署完成"></picture>
 
 <details open>
 <summary><b>这一下具体做了什么</b></summary>
@@ -111,16 +115,29 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 </details>
 
-- **下载只走官方来源**：代理、核心和插件来自 PaperMC、PurpurMC、GeyserMC、Hangar 和 Leaf 的 GitHub 发行版，Java 来自 Adoptium。逐个核对 SHA-256（Purpur 官方只提供 MD5），不一致就不用。
 - **可以放心重复运行**：已经配好的不动。第一次改动 `velocity.toml`、`server.properties` 这类现有配置前，会在旁边留一份 `.部署前` 备份。
 - **正版验证自动选择**：新建代理时，大厅装了 AuthMe 这类登录插件就允许离线玩家进，没装就打开正版验证，防止有人冒用管理员的名字。
+- **多线路下载，自动选最快的**：下载前同时测官方、国内外镜像和加速线路的速度，用最快的几条一起分段下。哪条断了、变慢了，就换别的线路接着下；系统代理连不上时改为直连。
+- **文件只认官方校验值**：版本号和校验值只从官方接口读，镜像只负责传文件。逐个核对 SHA-256（Purpur 官方只提供 MD5），不一致就换线路，都不一致就不用。
+
+| 下载什么 | 官方 | 镜像和加速 |
+| --- | --- | --- |
+| Paper、Velocity | PaperMC | FastMirror |
+| Purpur | PurpurMC | FastMirror |
+| Leaf | GitHub | GitHub 加速 |
+| Minecraft 原版服务端 | Mojang | BMCLAPI |
+| Java 17、21、25 | Adoptium（GitHub） | 清华、南大镜像，GitHub 加速 |
+| PostgreSQL | EnterpriseDB | GitHub 加速 |
+| Geyser、Floodgate | GeyserMC | Modrinth |
+| ViaVersion、ViaBackwards | GitHub、Hangar | GitHub 加速 |
+| JMSL 新版本 | GitHub | GitHub 加速 |
 
 > [!IMPORTANT]
 > 大厅用 AuthMe 登录时，代理和**所有子服**都要装 AuthMeVelocity，否则没登录的人能用 `/server` 去别的子服。
 
 ## 性能
 
-![性能页](images/performance.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/performance-dark.png"><img src="images/performance.png" alt="性能页"></picture>
 
 每个子服可以单独选择内存由谁管：
 
@@ -188,7 +205,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
   <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/hours-3-dark.svg"><img src="images/ui/zh-CN/hours-3-light.svg" width="264" alt="先送人再关: 倒计时 10 秒， 玩家回到大厅"></picture>
 </p>
 
-![定时开放](images/panel-schedule.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-schedule-dark.png"><img src="images/panel-schedule.png" alt="定时开放"></picture>
 
 1. **到点**：自动启动，并在大厅公告。
 2. **关服前 10、5、1 分钟**：提醒子服里的玩家。临时想多玩一会，点“延长 30 分钟”。
@@ -225,36 +242,44 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 ## 远程控制面板
 
-![控制面板总览](images/panel-status.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-status-dark.png"><img src="images/panel-status.png" alt="控制面板总览"></picture>
 
 第一次打开时设置自己的账号和密码：
 
-1. 在部署器的总览里点“控制面板”。证书是自动生成的，浏览器提示不安全时选“继续访问”。
+1. 在部署器的总览里点“打开控制面板”。证书是自动生成的，浏览器提示不安全时选“继续访问”。
 2. 填账号和密码。设置码会自动填好；没有自动填的话，它在服务器的 `console/data/setup-code.txt` 里。
 
-![登录页](images/panel-login.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-login-dark.png"><img src="images/panel-login.png" alt="登录页"></picture>
 
 > [!TIP]
-> 忘记密码时，在服务器上删掉 `console/data/account.json`，刷新页面就能重新设置。修改密码在面板左下角的钥匙图标。
+> 忘记密码时，在服务器上删掉 `console/data/account.json`，刷新页面就能重新设置。修改密码：点面板右上角的头像。
 
 除了控制台，每一页都把所有子服放在一起，不用来回切换。
 
 | 服务器配置：各子服的值并排改 | 权限组：批量分配，可限时 |
 | --- | --- |
-| ![服务器配置](images/panel-settings.png) | ![权限组](images/panel-groups.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-settings-dark.png"><img src="images/panel-settings.png" alt="服务器配置"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-groups-dark.png"><img src="images/panel-groups.png" alt="权限组"></picture> |
 
 <details open>
 <summary><b>全部页面</b></summary>
 
+面板给平时管服的人用，手机上也能操作。日常要用的六页放在最上面：
+
 | 页面 | 内容 |
 | --- | --- |
-| 总览 | Java 版和基岩版的连接状态，每个子服和代理的状态、在线人数、TPS、内存、CPU 和曲线，直接启动、重启、关闭 |
-| 控制台 | 实时日志，按文字和级别筛选，发送命令 |
-| 定时开放 | 设置开放时间，延长 30 分钟 |
+| 总览 | 每个子服开没开、谁在玩、什么时候开关，直接启动、重启、关闭；进服地址和连接状态；需要处理的事 |
 | 玩家与封禁 | 踢出、封禁、解封 |
 | 白名单 | 每个子服一个开关，批量添加和移除 |
 | 权限组 | LuckPerms 的组，一次最多改 1000 人，可设 1 分钟到 10 年的期限 |
 | OP | 查看、添加、移除 |
+| 定时开放 | 设置开放时间，延长 30 分钟 |
+
+维护服务器才用得到的，收在“更多”里：
+
+| 页面 | 内容 |
+| --- | --- |
+| 运行数据 | 每个子服和代理的 TPS、内存、CPU 和曲线，整机资源 |
+| 控制台 | 实时日志，按文字和级别筛选，发送命令 |
 | 游戏规则 | 按世界修改，立即生效 |
 | 服务器配置 | `server.properties` 常用项和代理的介绍、显示人数，标明什么时候生效 |
 | 插件 | 所有子服和代理的插件和版本 |
@@ -281,6 +306,25 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 打开方式、对外开放和证书设置见 [控制台使用说明](控制台/使用说明.md)。
 
+## 数据库
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/data-1-dark.svg"><img src="images/ui/zh-CN/data-1-light.svg" width="264" alt="用到才安装: 有插件要用时， 自动装好并连上"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/data-2-dark.svg"><img src="images/ui/zh-CN/data-2-light.svg" width="264" alt="只给本机用: 只监听 127.0.0.1， 外网连不到"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/data-3-dark.svg"><img src="images/ui/zh-CN/data-3-light.svg" width="264" alt="在线导出: 点一下就备份， 玩家不受影响"></picture>
+</p>
+
+玩家的权限组和账号可以存在 PostgreSQL 数据库里，让所有子服共用。没有插件用到时，JMSL 不会安装它，界面上也不显示这一页。
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/database-dark.png"><img src="images/database.png" alt="数据库页"></picture>
+
+- **自动安装**：有插件配置成 PostgreSQL 时，部署会装好 PostgreSQL 17，建好数据库和账号，再接上 LuckPerms、AuthMe 和 HuskHomes。开启方法见 [常见问题](#常见问题)。
+- **导出备份**：点“导出数据库”，文件存到 `deploy/backups`。平时直接导出，不影响在线玩家；要搬家或关机时，可以勾选先关闭子服。
+- **搬到新电脑**：把导出的文件改名为 `import.sql`，放进新电脑的 `deploy`，部署时会自动导入。数据库里已有内容时不会覆盖。
+
+> [!IMPORTANT]
+> 导出的只有数据库，不含世界存档。存档在各个子服的文件夹里，要另外备份。
+
 ## 端口和文件
 
 | 端口 | 用途 | 对外开放 |
@@ -295,7 +339,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 | `deploy/tuning.json` | 哪些子服自动管理或开了动态内存 |
 | `deploy/schedule.json` | 定时开放 |
 | `deploy/address.txt` | 玩家用的地址，自己新建，用来检查连接状态 |
-| `deploy/backups/` | “停服并导出数据库”导出的文件 |
+| `deploy/backups/` | “停服并导出”导出的文件 |
 | `deploy/java/` | 给旧版本子服单独准备的 Java |
 | `deploy/launcher.log` | 部署器的操作记录 |
 | `console/config.properties` | 面板设置 |
@@ -315,7 +359,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
   <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/update-3-dark.svg"><img src="images/ui/zh-CN/update-3-light.svg" width="264" alt="不停服更新: 只重开 JMSL， 玩家不掉线"></picture>
 </p>
 
-1. 有新版时自动下载，并和 GitHub 给出的 SHA-256 核对，不一致就不用。
+1. 有新版时自动下载，也会测速选最快的线路，并和 GitHub 给出的 SHA-256 核对，不一致就不用。
 2. 左侧出现“更新”按钮，点开能看到改了什么。**你确认后才安装**，不会自己重启。
 3. 部署器关掉再打开，控制面板有变化时断开几秒。子服和代理不停，玩家不会掉线。
 
@@ -379,11 +423,11 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 ## 已知限制
 
-- 检查更新要能连上 GitHub。连不上时不影响其他功能，可以手动下载更新。
+- 检查更新要能连上 GitHub，版本号和校验值只从那里读，加速线路只用来下载安装包。连不上时不影响其他功能，可以手动下载更新。
 - 自动安装 Java 和 PostgreSQL 还没有在全新的机器上测试过。
 - `JMSL.exe` 没有代码签名，第一次打开时 Windows 可能提示“未知发布者”。点“更多信息”再点“仍要运行”，或改用 `start-all.bat`。
 - 1.18 以下的核心不会自动配 Java，可能要自己写 `run.bat` 指定旧版。文件夹里已有启动脚本时，部署器会沿用。
-- CPU 分档的界线只用一台机器校准过。云服务器上如果不合适，在“性能”页改为手动。
+- CPU 分档的界线只用一台机器校准过。云服务器上如果不合适，在“性能配置”页改为手动。
 - 数据库相关功能只支持本机的 PostgreSQL。
 
 ## 从源码编译

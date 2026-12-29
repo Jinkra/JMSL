@@ -70,6 +70,48 @@ if ($Brand.Wordmark) { foreach ($k in 'Line', 'Fill', 'Gold') { $ui["Word$k"].Da
 # 界面只用里面的时间函数、版本号和新建时的检查
 . (Join-Path $Source 'schedule.ps1'); . (Join-Path $Source 'update.ps1'); . (Join-Path $Source 'create.ps1')
 function Get-Brush([string]$key) { $ui.Root.FindResource($key) }
+# ---------- 深浅两套颜色 ----------
+$Themes = @{
+    light = @{ Bg = '#ECEEED'; Side = '#F6F7F6'; Face = '#FFFFFF'; Hover = '#E9ECEA'; Sel = '#DFE4E1'; Line = '#DFE3E1'; Edge = '#BCC4C0'; Ink = '#191C1B'; Soft = '#5C6562'; Faint = '#6D7673'; Well = '#E9ECEA'; Field = '#FFFFFF'; Track = '#DFE4E1'; Bar = '#C3CAC7'; Solid = '#1D2321'; MainHover = '#38413E'; OnMain = '#FFFFFF'; Fill = '#1D2321'; Gold = '#E0A81E'; Off = '#B4BCB8'; On = '#1F8F4E'; Good = '#1F8F4E'; Wait = '#9A5A00'; WaitBg = '#FFF0D2'; Bad = '#C23A28'; BadBg = '#FDE7E3'; Link = '#2F6FDB'; Log = '#FBFCFB'; LogText = '#2B312F'; LogHint = '#6D7673'; LogStrong = '#191C1B'; LogGlass = '#0F141A19'; LogOver = '#1C141A19'; LogPick = '#FFFFFF'; LogError = '#B5301F'; LogWarn = '#8F5400'; LogSent = '#7A5A00'; Sand = '#F7F5EF'; SandLine = '#E1DDD1'; SandInk = '#23262A'; SandNote = '#68665E'; WireOff = '#CFCABD'; Plan = '#FFFDF7'; PlanLine = '#B28A1E' }
+    dark = @{ Bg = '#121514'; Side = '#171B1A'; Face = '#1C2120'; Hover = '#272E2C'; Sel = '#2E3634'; Line = '#2B3230'; Edge = '#46504D'; Ink = '#EEF2F0'; Soft = '#A6B0AC'; Faint = '#8A9591'; Well = '#121514'; Field = '#121514'; Track = '#2E3634'; Bar = '#3C4643'; Solid = '#FFCC47'; MainHover = '#FFDA78'; OnMain = '#1C1602'; Fill = '#FFCC47'; Gold = '#FFCC47'; Off = '#46504D'; On = '#2F9E60'; Good = '#5FCB90'; Wait = '#F2AE62'; WaitBg = '#3A2C19'; Bad = '#FF8878'; BadBg = '#40231F'; Link = '#8DB8FF'; Log = '#0C0F0E'; LogText = '#D5DBD8'; LogHint = '#93A09B'; LogStrong = '#FFFFFF'; LogGlass = '#14FFFFFF'; LogOver = '#26FFFFFF'; LogPick = '#2EFFFFFF'; LogError = '#FF9A8B'; LogWarn = '#FFC27D'; LogSent = '#FFD667'; Sand = '#11110F'; SandLine = '#34322D'; SandInk = '#F5F2EA'; SandNote = '#B4AFA3'; WireOff = '#3B3934'; Plan = '#141413'; PlanLine = '#8A7427' }
+}
+$ThemeFile = Join-Path $Here 'theme.txt'; $script:Theme = ''
+# 换掉资源里的画刷，写着 DynamicResource 的地方会自己跟着变；用代码上色的由下一次刷新补上
+function Set-Theme([string]$name) {
+    $script:Theme = $name; $c = New-Object Windows.Media.BrushConverter
+    foreach ($k in $Themes[$name].Keys) { $b = $c.ConvertFromString($Themes[$name][$k]); $b.Freeze(); $ui.Root.Resources[$k] = $b }
+    $Window.Background = Get-Brush 'Bg'; $ui.ThemeToggle.ToolTip = if ($name -eq 'dark') { '换成浅色' } else { '换成深色' }
+    $ui.ThemeToggle.Tag = if ($name -eq 'dark') { 'M7.5,4 A3.5,3.5 0 1 1 7.49,4 M7.5,0 V1.4 M7.5,13.6 V15 M0,7.5 H1.4 M13.6,7.5 H15 M2.2,2.2 L3.2,3.2 M11.8,11.8 L12.8,12.8 M2.2,12.8 L3.2,11.8 M11.8,3.2 L12.8,2.2' } else { 'M13,8.6 A6,6 0 1 1 6.4,1 A4.8,4.8 0 0 0 13,8.6 Z' }
+}
+# 没选过就跟着 Windows 的设置
+function Get-FirstTheme {
+    $saved = try { [IO.File]::ReadAllText($ThemeFile).Trim() } catch { '' }
+    if ($Themes.ContainsKey($saved)) { return $saved }
+    if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction SilentlyContinue).AppsUseLightTheme -eq 0) { 'dark' } else { 'light' }
+}
+Set-Theme (Get-FirstTheme)
+# 换之前先拍一张旧画面盖在上面，再从按钮的位置把新画面圈出来
+function Switch-Theme {
+    $new = if ($Theme -eq 'dark') { 'light' } else { 'dark' }; $w = $ui.Root.ActualWidth; $h = $ui.Root.ActualHeight
+    $film = $Slide -and $w -gt 0 -and $Window.IsVisible
+    if ($film) {
+        $m = [Windows.PresentationSource]::FromVisual($Window).CompositionTarget.TransformToDevice; $k = $m.M11 * [Math]::Max(0.1, $Fit)
+        $r = New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]($w * $k)), ([int]($h * $k)), (96 * $k), (96 * $k), ([Windows.Media.PixelFormats]::Pbgra32)
+        $v = New-Object Windows.Media.DrawingVisual; $d = $v.RenderOpen(); $box = New-Object Windows.Rect 0, 0, $w, $h
+        $d.DrawRectangle((New-Object Windows.Media.VisualBrush $ui.Root -Property @{ Stretch = 'None'; AlignmentX = 'Left'; AlignmentY = 'Top'; ViewboxUnits = 'Absolute'; Viewbox = $box }), $null, $box); $d.Close(); $r.Render($v); $r.Freeze()
+        $at = $ui.ThemeToggle.TranslatePoint((New-Object Windows.Point 21, 17), $ui.Root); $hole = New-Object Windows.Media.EllipseGeometry $at, 0, 0
+        $ui.Shade.Source = $r; $ui.Shade.Clip = New-Object Windows.Media.CombinedGeometry 'Exclude', (New-Object Windows.Media.RectangleGeometry $box), $hole; $ui.Shade.Visibility = 'Visible'
+    }
+    Set-Theme $new; try { [IO.File]::WriteAllText($ThemeFile, $new) } catch {}
+    # 只在有变化时才重画的几处
+    $ui.HistoryRows.Tag = $null; $ui.Problems.Tag = $null; if ($ui.NavNew.IsChecked) { Show-New }
+    Update-Window
+    if ($film) {
+        $far = [Math]::Sqrt($w * $w + $h * $h); $a = New-Move 0 $far 0.5; $a.FillBehavior = 'HoldEnd'; $a.Add_Completed({ $ui.Shade.Visibility = 'Collapsed'; $ui.Shade.Source = $null; $ui.Shade.Clip = $null })
+        $hole.BeginAnimation([Windows.Media.EllipseGeometry]::RadiusYProperty, (New-Move 0 $far 0.5)); $hole.BeginAnimation([Windows.Media.EllipseGeometry]::RadiusXProperty, $a)
+    }
+}
+$ui.ThemeToggle.Add_Click({ Switch-Theme })
 function New-Part([string]$xaml) { [Windows.Markup.XamlReader]::Parse(($xaml -replace '^<(\w+)', '<$1 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"')) }
 function Set-Show($element, [bool]$on) { $element.Visibility = if ($on) { 'Visible' } else { 'Collapsed' } }
 function Format-Gb([double]$bytes) { '{0:0.0} GB' -f ($bytes / 1GB) }
@@ -79,7 +121,7 @@ function Get-Svc([string]$id) { $Sync.Snapshot.Services | Where-Object Id -eq $i
 # 弹窗：确认后把任务交给后台。$Then 是脚本块，用到的数据放在 $Data 里
 function Show-Dialog([string]$title, [string]$text, [string]$yes, [scriptblock]$then, $data) {
     $ui.DialogTitle.Text = $title; $ui.DialogText.Text = $text; $ui.DialogYes.Content = $yes; $ui.DialogYes.Tag = @{ Then = $then; Data = $data }
-    Set-Show $ui.DialogLink $false; Set-Show $ui.Dialog $true; [void]$ui.DialogNo.Focus()
+    Set-Show $ui.DialogLink $false; Set-Show $ui.Dialog $true; [void]$ui.DialogNo.Focus(); Move-In $ui.Dialog 0 0 0; Move-In $ui.DialogBox 0 0 14
 }
 function Open-Page([string]$url) { if ($Demo -and $Test) { $script:Opened = $url } else { try { Start-Process $url } catch { Show-Toast "打不开浏览器，请手动访问 $url" $true } } }
 $ui.Author.Add_Click({ Open-Page $Brand.Author }); $ui.DialogUrl.Add_Click({ Open-Page $ui.DialogUrl.Tag })
@@ -88,38 +130,201 @@ $ui.DialogNo.Add_Click({ Set-Show $ui.Dialog $false })
 $ui.DialogYes.Add_Click({ Set-Show $ui.Dialog $false; $t = $ui.DialogYes.Tag; & $t.Then $t.Data })
 $ui.Dialog.Add_KeyDown({ if ($_.Key -eq 'Escape') { Set-Show $ui.Dialog $false } })
 function Show-Toast([string]$text, [bool]$bad) {
-    $t = New-Part '<Border Background="#1E1D1B" BorderThickness="1" CornerRadius="10" Padding="16,11" Margin="0,8,0,0"><TextBlock TextWrapping="Wrap"/></Border>'
-    $t.Child.Text = $text; $t.BorderBrush = Get-Brush $(if ($bad) { 'Bad' } else { 'Edge' }); $t.Tag = (Get-Date).AddSeconds($(if ($bad) { 10 } else { 4 }))
-    [void]$ui.Toasts.Children.Add($t)
+    $t = New-Part '<Border Background="{DynamicResource Face}" BorderThickness="1" CornerRadius="10" Padding="16,12" Margin="0,8,0,0"><TextBlock TextWrapping="Wrap"/></Border>'
+    $t.Child.Text = $text; $t.SetResourceReference([Windows.Controls.Border]::BorderBrushProperty, $(if ($bad) { 'Bad' } else { 'Edge' })); $t.Tag = (Get-Date).AddSeconds($(if ($bad) { 10 } else { 4 }))
+    [void]$ui.Toasts.Children.Add($t); Move-In $t 0 24 0
 }
 function Add-Job($job) { if ($Sync.Job) { Show-Toast "$($Sync.Job)，请等它完成" $true; return }; $ui.StepsCard.Tag = 'open'; $Sync.Jobs.Enqueue($job) }
 
 # ---------- 页面切换 ----------
+# 换页是一次性的短动画，远程桌面上也播。只有用户在 Windows 里关掉了动画效果才不播
+$Slide = -not $Test -and ([Windows.SystemParameters]::ClientAreaAnimation -or [Windows.SystemParameters]::IsRemoteSession)
+# 从一个值到另一个值，先快后慢。$wait 秒以后才开始，等的时候停在起点
+function New-Move([double]$from, [double]$to, [double]$long, [double]$wait = 0) {
+    $a = New-Object Windows.Media.Animation.DoubleAnimationUsingKeyFrames; $a.FillBehavior = 'Stop'; $e = New-Object Windows.Media.Animation.CubicEase; $e.EasingMode = 'EaseOut'
+    [void]$a.KeyFrames.Add((New-Object Windows.Media.Animation.DiscreteDoubleKeyFrame $from, ([TimeSpan]::Zero))); [void]$a.KeyFrames.Add((New-Object Windows.Media.Animation.DiscreteDoubleKeyFrame $from, ([TimeSpan]::FromSeconds($wait))))
+    [void]$a.KeyFrames.Add((New-Object Windows.Media.Animation.EasingDoubleKeyFrame $to, ([TimeSpan]::FromSeconds($wait + $long)), $e)); $a
+}
+# 淡入，同时从旁边 $x、$y 的地方滑到原位
+function Move-In($e, [double]$wait, [double]$x, [double]$y) {
+    if (-not $Slide) { return }
+    if ($e.RenderTransform -isnot [Windows.Media.TranslateTransform] -or $e.RenderTransform.IsFrozen) { $e.RenderTransform = New-Object Windows.Media.TranslateTransform }
+    $e.BeginAnimation([Windows.UIElement]::OpacityProperty, (New-Move 0 1 0.24 $wait))
+    if ($x) { $e.RenderTransform.BeginAnimation([Windows.Media.TranslateTransform]::XProperty, (New-Move $x 0 0.32 $wait)) }
+    if ($y) { $e.RenderTransform.BeginAnimation([Windows.Media.TranslateTransform]::YProperty, (New-Move $y 0 0.32 $wait)) }
+}
+# 新的一页按导航的上下顺序滑进来，页里的几块依次跟上
+$script:PageAt = 0
+function Show-Page($page) {
+    $at = @($Pages.Values).IndexOf($page.Name); $dy = if ($at -lt $script:PageAt) { -22 } else { 22 }; $script:PageAt = $at
+    if (-not $Slide) { return }
+    $parts = if ($page -is [Windows.Controls.ScrollViewer]) { $page.ScrollToTop(); $page.Content.Children } else { $page.Children }
+    $i = 0; foreach ($p in @($parts | Where-Object Visibility -eq 'Visible')) { Move-In $p ([Math]::Min(5, $i++) * 0.04) 0 $dy }
+}
 $Pages = [ordered]@{ NavHome = 'PageHome'; NavNew = 'PageNew'; NavLog = 'PageLog'; NavMemory = 'PageMemory'; NavTime = 'PageTime'; NavDb = 'PageDb'; NavHistory = 'PageHistory' }
-foreach ($n in $Pages.Keys) { $ui[$n].Add_Checked({ foreach ($k in $Pages.Keys) { Set-Show $ui[$Pages[$k]] $ui[$k].IsChecked }; Update-Window }) }
+foreach ($n in $Pages.Keys) { $ui[$n].Add_Checked({ foreach ($k in $Pages.Keys) { Set-Show $ui[$Pages[$k]] $ui[$k].IsChecked }; Update-Window; Show-Page $ui[$Pages[$this.Name]] }) }
+# 左边列表里点一个服务器：看它的日志和状态
+function Open-Server([string]$id) {
+    $was = $ui.NavLog.IsChecked; $change = $Log.Id -ne $id; Select-Log $id
+    if (-not $was) { $ui.NavLog.IsChecked = $true } else { Update-Window; if ($change) { Move-In $ui.LogTitle 0 0 14; Move-In $ui.LogBody 0 0 14; Move-In $ui.LogSide 0.05 0 14 } }
+}
 
 # ---------- 总览 ----------
-$CubeXaml = '<StackPanel Width="104"><Viewbox Width="62" Height="66"><Canvas Width="84" Height="88"><Path x:Name="T" Data="M42,4 L76.6,24 L42,44 L7.4,24 Z"/><Path x:Name="L" Data="M7.4,24 L42,44 V84 L7.4,64 Z"/><Path x:Name="R" Data="M76.600,24 L42,44 V84 L76.600,64 Z"/><Path x:Name="E" Data="M7.4,24 L42,44 L76.600,24 M42,44 V84" StrokeThickness="1.4"/></Canvas></Viewbox><TextBlock x:Name="N" HorizontalAlignment="Center" FontWeight="SemiBold" Margin="0,10,0,0" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="D" HorizontalAlignment="Center" FontSize="12.5" Foreground="#AAA598" Margin="0,2,0,0"/></StackPanel>'
-# 顶面、左面、右面、棱线
-$CubeColors = @{ db = '#9CC4FF', '#4B80DC', '#294B92', '#E2EDFF'; up = '#FFE27A', '#D8A92A', '#9A7114', '#FFF3BF'; people = '#F5F2EA', '#B9B4A7', '#7F7A6D', '#FFFFFF'; starting = '#FFC08E', '#D9793A', '#8F4A1E', '#FFE3CC'; down = '#262522', '#1C1B19', '#151413', '#403E39' }
-function New-Cube([string]$name) {
-    $c = New-Part $CubeXaml; $c.FindName('N').Text = $name; $c
+# 沙盘：玩家、代理、子服、数据库摆在等距的地板上，颜色和连线跟着真实状态变
+# 地板坐标 u 往右下，v 往右上
+$CubeColors = @{ db = '#A9CCFF', '#4B80DC', '#2A4E98', '#E2EDFF'; up = '#FFE27A', '#D8A92A', '#94690F', '#FFF3BF'; people = '#F5F2EA', '#B9B4A7', '#7F7A6D', '#FFFFFF'; starting = '#FFC08E', '#D9793A', '#8F4A1E', '#FFE3CC'; down = '#33322E', '#262521', '#1B1A18', '#56534B' }
+# 浅色底上，停着的和玩家要换一套灰
+$LightCubes = @{ people = '#FFFFFF', '#CFCBC0', '#A5A093', '#FFFFFF'; down = '#E6E3DA', '#CDC9BD', '#B5B0A3', '#F7F5EF' }
+$CubeGlow = @{ db = '#4B80DC'; up = '#FFC93C'; people = '#B9B4A7'; starting = '#FF8A3C' }
+# 能流畅画动画才动：远程桌面和没有显卡的服务器上不动，免得占 CPU
+$Moving = -not $Test -and ([Windows.Media.RenderCapability]::Tier -shr 16) -ge 2 -and [Windows.SystemParameters]::ClientAreaAnimation -and -not [Windows.SystemParameters]::IsRemoteSession
+function Get-Spot([double]$u, [double]$v) { [pscustomobject]@{ X = ($u + $v) * 58; Y = ($u - $v) * 33.5 } }
+function Join-Points($points, [bool]$close) { ('M' + (($points | ForEach-Object { [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0:0.##},{1:0.##}', $_[0], $_[1]) }) -join ' L')) + $(if ($close) { ' Z' }) }
+# 一个方块的三个面和棱线。$s 是半边长，$h 是高，$lift 是离地高度
+function Get-BlockXaml([double]$x, [double]$y, [double]$s, [double]$h, [double]$lift, [string]$tag, [string]$look) {
+    $a = 58 * $s; $b = 33.5 * $s; $y -= $lift
+    $top = Join-Points @(@($x, ($y - $b - $h)), @(($x + $a), ($y - $h)), @($x, ($y + $b - $h)), @(($x - $a), ($y - $h))) $true
+    $left = Join-Points @(@(($x - $a), ($y - $h)), @($x, ($y + $b - $h)), @($x, ($y + $b)), @(($x - $a), $y)) $true
+    $right = Join-Points @(@(($x + $a), ($y - $h)), @($x, ($y + $b - $h)), @($x, ($y + $b)), @(($x + $a), $y)) $true
+    $edge = "$(Join-Points @(@(($x - $a), ($y - $h)), @($x, ($y + $b - $h)), @(($x + $a), ($y - $h))) $false) $(Join-Points @(@($x, ($y + $b - $h)), @($x, ($y + $b))) $false)"
+    "<Path Tag=`"L$tag`" Data=`"$left`" $look/><Path Tag=`"R$tag`" Data=`"$right`" $look/><Path Tag=`"T$tag`" Data=`"$top`" $look/><Path Tag=`"E$tag`" Data=`"$edge`" StrokeThickness=`"1.2`" StrokeLineJoin=`"Round`" $look/>"
 }
-function Set-Cube($c, [string]$state, [string]$detail) {
+# 每种东西的样子：代理是高塔，子服是方块，数据库是三层盘，玩家是四个小人块
+function Get-ShapeXaml([string]$kind, [string]$look) {
+    switch ($kind) {
+        'proxy' { Get-BlockXaml 0 0 0.5 80 0 '0' $look }
+        'db' { foreach ($i in 0..2) { Get-BlockXaml 0 0 0.5 13 ($i * 18) '0' $look } }
+        'people' { $n = 0; foreach ($p in @(-0.3, 0.3), @(-0.3, -0.3), @(0.3, 0.3), @(0.3, -0.3)) { $at = Get-Spot $p[0] $p[1]; Get-BlockXaml $at.X $at.Y 0.2 24 0 "$n" $look; $n++ } }
+        default { Get-BlockXaml 0 0 0.5 48 0 '0' $look }
+    }
+}
+function New-Cube([string]$name, [string]$kind) {
+    $c = New-Part ('<Canvas><Ellipse Tag="G" Canvas.Left="-88" Canvas.Top="-51" Width="176" Height="102" IsHitTestVisible="False"/>' + ((Get-ShapeXaml $kind '') -join '') + '<StackPanel Canvas.Left="-70" Canvas.Top="24" Width="140"><TextBlock x:Name="N" HorizontalAlignment="Center" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="D" HorizontalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource SandNote}" Margin="0,1,0,0"/></StackPanel></Canvas>')
+    $c.FindName('N').Text = $name; $c
+}
+# $lit 只对玩家有用：亮几个
+function Set-Cube($c, [string]$state, [string]$detail, [int]$lit = 9) {
     $c.FindName('D').Text = $detail
-    if ($c.Tag -eq $state) { return }
-    $c.Tag = $state; $colors = $CubeColors[$state]
-    foreach ($i in 0..2) { $c.FindName(('T', 'L', 'R')[$i]).Fill = $colors[$i] }
-    $c.FindName('E').Stroke = $colors[3]
+    if ($c.Tag -eq "$state$lit$Theme") { return }
+    $c.Tag = "$state$lit$Theme"
+    foreach ($p in $c.Children) {
+        $t = "$($p.Tag)"; if (-not $t) { continue }
+        if ($t -eq 'G') { $p.Fill = if ($CubeGlow[$state]) { New-Part "<RadialGradientBrush Opacity=`"0.3`"><GradientStop Color=`"$($CubeGlow[$state])`" Offset=`"0`"/><GradientStop Color=`"$($CubeGlow[$state].Replace('#', '#00'))`" Offset=`"1`"/></RadialGradientBrush>" } else { $null }; continue }
+        $look = if ([int]"$($t[1])" -lt $lit) { $state } else { 'down' }; $colors = if ($Theme -eq 'light' -and $LightCubes[$look]) { $LightCubes[$look] } else { $CubeColors[$look] }
+        if ($t[0] -eq 'E') { $p.Stroke = $colors[3] } else { $p.Fill = $colors['TLR'.IndexOf($t[0])] }
+    }
 }
-function New-Wire { New-Part '<Line X1="0" X2="26" Y1="0" Y2="0" StrokeThickness="2" StrokeDashArray="2 2" VerticalAlignment="Top" Margin="-13,33,-13,0"/>' }
+# 地上的连线：底下一条暗线，通的时候上面亮起金色
+function New-Wire($routes, [switch]$Back) {
+    $d = ($routes | ForEach-Object { Join-Points @($_ | ForEach-Object { $p = Get-Spot $_[0] $_[1]; , @($p.X, $p.Y) }) $false }) -join ' '
+    $w = New-Part "<Canvas><Path Data=`"$d`" Stroke=`"{DynamicResource WireOff}`" StrokeThickness=`"2.5`" StrokeLineJoin=`"Round`"/><Path Data=`"$d`" StrokeThickness=`"2.5`" StrokeLineJoin=`"Round`" StrokeDashArray=`"3 4`" StrokeDashCap=`"Round`"/></Canvas>"
+    if ($Moving) { $a = New-Object Windows.Media.Animation.DoubleAnimation -ArgumentList $(if ($Back) { 0.0 } else { 7.0 }), $(if ($Back) { 7.0 } else { 0.0 }), ([Windows.Duration][TimeSpan]'0:0:1.1'); $a.RepeatBehavior = 'Forever'; [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 24); $w.Children[1].BeginAnimation([Windows.Shapes.Shape]::StrokeDashOffsetProperty, $a) }
+    $w
+}
+function Set-Wire($w, [string]$state) { if ($w.Tag -ne $state) { $w.Tag = $state; $w.Children[1].Stroke = switch ($state) { 'up' { '#E0B02E' } 'db' { '#5B8FE8' } 'starting' { '#D9793A' } default { 'Transparent' } } } }
+# 摆好所有东西。$nodes 每项是 名字, 种类, u, v
+function Show-Scene($canvas, $nodes, $wires, [scriptblock]$make) {
+    $spots = @($nodes | ForEach-Object { Get-Spot $_[2] $_[3] }); $x = $spots | Measure-Object X -Minimum -Maximum; $y = $spots | Measure-Object Y -Minimum -Maximum
+    $left = $x.Minimum - 74; $top = $y.Minimum - 104; $canvas.Width = [Math]::Max(480, $x.Maximum - $x.Minimum + 148); $canvas.Height = [Math]::Max(300, $y.Maximum - $y.Minimum + 178)
+    # 比最小尺寸小时放在中间
+    $left -= ($canvas.Width - ($x.Maximum - $x.Minimum + 148)) / 2; $top -= ($canvas.Height - ($y.Maximum - $y.Minimum + 178)) / 2
+    $zoom = [Math]::Min(1, [Math]::Min(880 / $canvas.Width, 296 / $canvas.Height)); $canvas.Children.Clear(); $u1 = -3; $u2 = [int]($nodes | ForEach-Object { $_[2] } | Measure-Object -Maximum).Maximum + 3; $far = [int][Math]::Ceiling(($nodes | ForEach-Object { [Math]::Abs($_[3]) } | Measure-Object -Maximum).Maximum) + 3
+    $grid = @(foreach ($i in $u1..$u2) { $a = Get-Spot $i (-$far); $b = Get-Spot $i $far; Join-Points @(@($a.X, $a.Y), @($b.X, $b.Y)) $false }; foreach ($i in (-$far)..$far) { $a = Get-Spot $u1 $i; $b = Get-Spot $u2 $i; Join-Points @(@($a.X, $a.Y), @($b.X, $b.Y)) $false }) -join ' '
+    $all = @(New-Part "<Path Data=`"$grid`" Stroke=`"{DynamicResource SandLine}`" StrokeThickness=`"1`" IsHitTestVisible=`"False`"><Path.OpacityMask><RadialGradientBrush><GradientStop Color=`"#FF000000`" Offset=`"0.25`"/><GradientStop Color=`"#00000000`" Offset=`"0.85`"/></RadialGradientBrush></Path.OpacityMask></Path>") + @($wires)
+    foreach ($e in $all) { [Windows.Controls.Canvas]::SetLeft($e, -$left); [Windows.Controls.Canvas]::SetTop($e, -$top); [void]$canvas.Children.Add($e) }
+    # 靠后的先画
+    foreach ($n in $nodes | Sort-Object { $_[2] - $_[3] }) { $c = & $make $n; $p = Get-Spot $n[2] $n[3]; [Windows.Controls.Canvas]::SetLeft($c, $p.X - $left); [Windows.Controls.Canvas]::SetTop($c, $p.Y - $top); [void]$canvas.Children.Add($c)
+        # 东西多了整张图会缩小，字相应放大，免得看不清；太挤时不写端口
+        if ($c.FindName('D')) { $c.FindName('N').FontSize = [Math]::Max(14, [Math]::Min(19, 13.5 / $zoom)); $c.FindName('D').FontSize = [Math]::Max(12.5, [Math]::Min(16.5, 12 / $zoom)); Set-Show $c.FindName('D') ($nodes.Count -le 7 -or $n[1] -eq 'people') }
+    }
+}
+# 新项目：用虚线画出部署后会有的东西
+function Show-Blueprint {
+    $nodes = @('玩家', 'people', 0, 0), @('代理', 'proxy', 2.1, 0), @('大厅', 'backend', 4.3, 0.9), @('子服', 'backend', 4.3, -0.9)
+    $wire = New-Wire @(@(@(0, 0), @(3.2, 0)), @(@(4.3, 0.9), @(3.2, 0.9), @(3.2, -0.9), @(4.3, -0.9))); $wire.Children[0].StrokeDashArray = '3 4'; $wire.Children[0].SetResourceReference([Windows.Shapes.Shape]::StrokeProperty, 'PlanLine'); $wire.Children[1].Visibility = 'Collapsed'
+    Show-Scene $ui.BlueprintPlan $nodes $wire { param($n) $c = New-Part ('<Canvas>' + ((Get-ShapeXaml $n[1] 'Fill="{DynamicResource Plan}" Stroke="{DynamicResource PlanLine}" StrokeDashArray="4 3"') -join '') + '<TextBlock x:Name="N" Canvas.Left="-60" Canvas.Top="28" Width="120" TextAlignment="Center" FontSize="13.5" Foreground="{DynamicResource SandInk}"/></Canvas>'); $c.FindName('N').Text = $n[0]; $c }
+}
 
-$RowXaml = '<Border BorderBrush="#2B2A27" Padding="0,12"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.5*" MinWidth="168"/><ColumnDefinition Width="0.8*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-<StackPanel Orientation="Horizontal"><Ellipse x:Name="Dot" Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel><TextBlock x:Name="Name" FontWeight="SemiBold"/><TextBlock x:Name="State" FontSize="12.5" TextWrapping="Wrap" MaxWidth="260"/></StackPanel></StackPanel>
-<StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock x:Name="Players"/><TextBlock x:Name="PlayersNote" FontSize="12.5" Foreground="#AAA598"/></StackPanel>
-<StackPanel Grid.Column="2" VerticalAlignment="Center"><TextBlock x:Name="Memory"/><TextBlock x:Name="Cpu" FontSize="12.5" Foreground="#AAA598"/></StackPanel>
-<StackPanel Grid.Column="3" VerticalAlignment="Center"><TextBlock x:Name="Uptime"/><TextBlock x:Name="Since" FontSize="12.5" Foreground="#AAA598"/><Border x:Name="Wait" Background="#FFA05C" CornerRadius="6" Padding="7,1" HorizontalAlignment="Left" Visibility="Collapsed"><TextBlock x:Name="WaitText" FontSize="12" FontWeight="SemiBold" Foreground="#241102"/></Border></StackPanel>
-<StackPanel Grid.Column="4" MinWidth="168" FlowDirection="LeftToRight" VerticalAlignment="Center"><StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="Log" Style="{DynamicResource Small}" Content="日志"/><Button x:Name="Start" Style="{DynamicResource Small}" Content="启动"/><Button x:Name="Restart" Style="{DynamicResource Small}" Content="重启"/><Button x:Name="Stop" Style="{DynamicResource SmallDanger}" Content="关闭"/></StackPanel></StackPanel></Grid></Border>'
+$RowXaml = '<Border CornerRadius="8" Padding="12,9"><Border.Style><Style TargetType="Border"><Setter Property="Background" Value="Transparent"/><Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource Hover}"/></Trigger></Style.Triggers></Style></Border.Style><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.7*" MinWidth="190"/><ColumnDefinition Width="0.7*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="0.6*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width="176"/></Grid.ColumnDefinitions>
+<DockPanel><Ellipse x:Name="Dot" Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel VerticalAlignment="Center" Margin="0,0,12,0"><TextBlock x:Name="Name" FontWeight="SemiBold"/><TextBlock x:Name="State" FontSize="12.5" TextWrapping="Wrap" Margin="0,1,0,0"/></StackPanel></DockPanel>
+<TextBlock x:Name="Players" Grid.Column="1" VerticalAlignment="Center" FontFamily="Bahnschrift, Segoe UI" FontSize="16"/>
+<StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,26,0"><TextBlock x:Name="Memory" FontFamily="Bahnschrift, Segoe UI" FontSize="16"/><ProgressBar x:Name="Use" Style="{DynamicResource Meter}" Height="4" Margin="0,5,0,0"/></StackPanel>
+<TextBlock x:Name="Cpu" Grid.Column="3" VerticalAlignment="Center" FontFamily="Bahnschrift, Segoe UI" FontSize="16"/>
+<StackPanel Grid.Column="4" VerticalAlignment="Center"><TextBlock x:Name="Uptime"/><TextBlock x:Name="Since" FontSize="12.5" Foreground="{DynamicResource Soft}"/><Border x:Name="Wait" Background="{DynamicResource WaitBg}" CornerRadius="6" Padding="7,1" Margin="0,2,8,0" HorizontalAlignment="Left" Visibility="Collapsed"><TextBlock x:Name="WaitText" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Wait}"/></Border></StackPanel>
+<StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"><Button x:Name="Log" Style="{DynamicResource Ghost}" Margin="0" Content="日志"/><Button x:Name="Start" Style="{DynamicResource Small}" Content="启动"/><Button x:Name="Restart" Style="{DynamicResource Ghost}" Margin="0" Content="重启"/><Button x:Name="Stop" Style="{DynamicResource GhostDanger}" Margin="0" Content="关闭"/></StackPanel></Grid></Border>'
+# 左边列表的一行
+$SideXaml = '<Grid Margin="0,0,0,2"><Button x:Name="Go" Style="{DynamicResource SideRow}"><DockPanel><Ellipse x:Name="Dot" Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,13,0"/><StackPanel><TextBlock x:Name="Name" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="Note" FontSize="12.5" Foreground="{DynamicResource Soft}" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Button><Button x:Name="Power" Style="{DynamicResource Power}"/></Grid>'
+$Icons = @{ On = 'M2,1 L11,6.5 L2,12 Z'; Off = 'M7,0 V6 M3.6,2.6 A5.6,5.6 0 1 0 10.4,2.6' }
+$Sides = @{}
+# 分四组：服务器、代理、数据库、面板
+function Initialize-Sides($list) {
+    $ui.SideList.Children.Clear(); $Sides.Clear()
+    $groups = @('服务器', @($list | Where-Object Kind -eq 'backend')), @('代理', @($list | Where-Object Kind -eq 'proxy')), @('数据库', @(if ($Sync.Snapshot.Db.Used) { [pscustomobject]@{ Id = 'db'; Name = 'PostgreSQL'; Kind = 'db' } })), @('面板', @($list | Where-Object Kind -eq 'console'))
+    foreach ($g in $groups) {
+        if (-not $g[1].Count) { continue }
+        $h = New-Part '<TextBlock Style="{DynamicResource Group}"/>'; $h.Text = $g[0]; [void]$ui.SideList.Children.Add($h)
+        foreach ($s in $g[1]) {
+            $r = New-Part $SideXaml; $r.FindName('Name').Text = if ($s.Kind -eq 'proxy') { 'Velocity' } else { $s.Name }; $r.FindName('Go').Tag = $s.Id; $r.FindName('Power').Tag = $s.Id; [Windows.Automation.AutomationProperties]::SetName($r.FindName('Go'), $s.Name)
+            $r.FindName('Go').Add_Click({ $id = $this.Tag; if ($id -eq 'db') { $ui.NavDb.IsChecked = $true } elseif ($id -ne 'console') { Open-Server $id } elseif ((Get-Svc $id).State -eq 'up') { Open-Panel } else { Show-Toast '远程控制面板没有运行，点右边的三角启动' $false } })
+            $r.FindName('Power').Add_Click({ $id = $this.Tag; if ($id -eq 'db') { if ($Sync.Snapshot.Db.Up) { Stop-Db } else { Add-Job @{ Kind = 'db-start' } } } elseif ((Get-Svc $id).State -eq 'down') { Add-Job @{ Kind = 'start'; Id = $id } } else { Confirm-Stop $id 'stop' } })
+            $Sides[$s.Id] = $r; [void]$ui.SideList.Children.Add($r)
+        }
+    }
+}
+function Get-StateBrush($s) { Get-Brush $(if ($s.State -eq 'up') { 'Good' } elseif ($s.State -eq 'starting' -or $s.Problem) { 'Wait' } elseif ($s.Plan.Rest) { 'Off' } else { 'Bad' }) }
+function Update-Sides($snap) {
+    $all = @($snap.Services) + @(if ($snap.Db.Used) { [pscustomobject]@{ Id = 'db'; Name = '数据库'; Kind = 'db'; State = $(if ($snap.Db.Up) { 'up' } else { 'down' }) } })
+    foreach ($s in $all) {
+        $r = $Sides[$s.Id]; if (-not $r) { continue }
+        $r.FindName('Dot').Fill = Get-StateBrush $s
+        $r.FindName('Note').Text = if ($s.Problem) { $s.Problem } elseif ($s.State -eq 'starting') { '正在启动' } elseif ($s.State -eq 'down') { if ($s.Plan.Next) { "$(Format-When $s.Plan.Next (Get-Beijing)) 开放" } else { '没有运行' } } elseif ($s.Kind -eq 'console') { '点一下打开网页' } elseif ($s.Kind -eq 'db') { "运行中，端口 $($snap.Db.Port)" } else { "$($s.Online) 人，$(Format-Gb $s.Memory)" }
+        $r.FindName('Go').ToolTip = if ($s.Problem) { $s.Problem }
+        if (($ui.NavLog.IsChecked -and $Log.Id -eq $s.Id) -or ($ui.NavDb.IsChecked -and $s.Kind -eq 'db')) { $r.FindName('Go').SetResourceReference([Windows.Controls.Control]::BackgroundProperty, 'Sel') } else { $r.FindName('Go').ClearValue([Windows.Controls.Control]::BackgroundProperty) }
+        $b = $r.FindName('Power'); $down = $s.State -eq 'down'; $b.Content = $Icons[$(if ($down) { 'On' } else { 'Off' })]; $b.Foreground = Get-Brush $(if ($down) { 'Good' } else { 'Soft' }); $b.ToolTip = "$(if ($down) { '启动' } else { '关闭' })$($s.Name)"
+        [Windows.Automation.AutomationProperties]::SetName($b, $b.ToolTip); $b.IsEnabled = -not $Sync.Job; Set-Show $b ($s.State -ne 'starting' -and -not ($down -and $s.Blocked))
+    }
+}
+# 总览右边“需要处理”：每条写清楚是什么、怎么办，能点一下解决的就给按钮
+function Get-Problems($snap) {
+    $list = $snap.Services; $new = [bool]$snap.Fresh; $first = -not ($list | Where-Object Kind -eq 'proxy')
+    # 新项目：这里变成三步引导
+    if ($first -and ($new -or -not ($list | Where-Object Kind -eq 'backend'))) {
+        @{ Guide = $true; Title = '1. 放进子服'; Text = '新建一个，或把已有的整个文件夹放进 servers'; Button = '新建'; Do = { $New.Named = $false; $New.Page = 1; $ui.NavNew.IsChecked = $true } }
+        @{ Guide = $true; Title = '2. 一键部署'; Text = '自动接好代理、端口、跨版本和基岩版'; Button = $(if ($new) { '部署' }); Do = { Click-Deploy } }
+        @{ Guide = $true; Title = '3. 叫朋友进来'; Text = '部署好以后，下面会出现进服地址，点复制发给朋友' }
+        return
+    }
+    if ($snap.Db.Used -and -not $snap.Db.Up) { @{ Bad = $true; Title = '数据库没有运行'; Text = '登录和权限组都要用它，现在新玩家进不来'; Button = '启动'; Do = { Add-Job @{ Kind = 'db-start' } } } }
+    foreach ($s in $list | Where-Object { $_.Problem }) { @{ Bad = $true; Title = "玩家进不了$($s.Name)"; Text = $s.Problem; Button = $(if ($new) { '自动处理' }); Do = { Click-Deploy } } }
+    $down = @($list | Where-Object { $_.State -eq 'down' -and -not $_.Plan.Rest -and -not $_.Problem })
+    if ($down.Count -eq 1) { @{ Bad = $true; Title = "$($down[0].Name)没有运行"; Text = "端口 $($down[0].Port)"; Button = '启动'; Do = { param($d) Add-Job @{ Kind = 'start'; Id = $d } }; Data = $down[0].Id } }
+    elseif ($down) { @{ Bad = $true; Title = "$($down.Count) 个没有运行"; Text = $down.Name -join '、'; Button = '全部启动'; Do = { Add-Job @{ Kind = 'start-all' } } } }
+    foreach ($k in @('Java', 'Java 版'), @('Bedrock', '基岩版')) {
+        if ($k[0] -eq 'Bedrock' -and -not $snap.Bedrock -or ($list | Where-Object Kind -eq 'proxy').State -ne 'up') { continue }
+        switch ($Sync.Doors.($k[0])) {
+            'blocked' { @{ Bad = $true; Title = "$($k[1])从外网连不上"; Text = '服务器在运行，请检查域名和端口映射' } }
+            'down' { @{ Bad = $true; Title = "$($k[1])的入口没有启动"; Text = '重启一次代理通常能恢复'; Button = '重启代理'; Do = { Confirm-Stop 'proxy' 'restart' } } }
+        }
+    }
+    foreach ($s in $list | Where-Object { $_.State -eq 'up' -and ($_.ConfigWait -or $null -ne $_.LimitWait) }) { @{ Title = "$($s.Name)有改动等待重启"; Text = "$(@(if ($s.ConfigWait) { "$($s.ConfigWait) 项配置" }; if ($null -ne $s.LimitWait) { "内存改为 $($s.LimitWait) GB" }) -join '，')，重启后生效"; Button = '重启'; Do = { param($d) Confirm-Stop $d 'restart' }; Data = $s.Id } }
+    foreach ($s in $list | Where-Object { $_.State -eq 'up' -and $_.Tune -and $_.Tune.mspt -ge 45 }) { @{ Title = "$($s.Name)有点卡"; Text = "每刻 $([int]$s.Tune.mspt) 毫秒，超过 50 毫秒玩家会感觉到"; Button = '看性能'; Do = { $ui.NavMemory.IsChecked = $true } } }
+    if ($snap.Host.DiskTotal -and $snap.Host.DiskUsed / $snap.Host.DiskTotal -gt 0.9) { @{ Title = '磁盘快满了'; Text = "$($snap.Host.Drive) 盘还剩 $(Format-Gb ($snap.Host.DiskTotal - $snap.Host.DiskUsed))，存满后存档会写不进去" } }
+}
+function Click-Deploy { $ui.Deploy.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+function Update-Problems($snap) {
+    # 做任务时状态一直在变，等做完再说
+    $all = @(if (-not $Sync.Job) { Get-Problems $snap }); $key = ($all | ForEach-Object { "$($_.Title)|$($_.Text)|$($_.Button)" }) -join "`n"
+    $count = @($all | Where-Object { -not $_.Guide }).Count; $script:Todo = $count
+    Set-Show $ui.HomeBadge ($count -gt 0); $ui.HomeCount.Text = "$count"; Set-Show $ui.TodoNone (-not $all); $ui.TodoTitle.Text = if ($all -and -not $count) { '三步开服' } elseif ($count) { "需要处理 $count" } else { '需要处理' }
+    if ($ui.Problems.Tag -eq "k$key") { return }
+    $ui.Problems.Tag = "k$key"; $ui.Problems.Children.Clear()
+    foreach ($p in $all) {
+        $r = New-Part '<Border CornerRadius="8" Padding="12,9,9,9" Margin="0,0,0,7"><DockPanel><Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Height="30" Padding="10,0" Margin="10,0,0,0" VerticalAlignment="Center"/><StackPanel VerticalAlignment="Center"><TextBlock FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock FontSize="12.5" Foreground="{DynamicResource Soft}" TextWrapping="Wrap"/></StackPanel></DockPanel></Border>'
+        $r.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, $(if ($p.Guide) { 'Well' } elseif ($p.Bad) { 'BadBg' } else { 'WaitBg' }))
+        $b = $r.Child.Children[0]; $b.Content = $p.Button; $b.Tag = $p; Set-Show $b ([bool]$p.Button); $b.Add_Click({ $t = $this.Tag; & $t.Do $t.Data }); $r.Child.Children[1].Children[0].Text = $p.Title; $r.Child.Children[1].Children[1].Text = $p.Text
+        [void]$ui.Problems.Children.Add($r)
+    }
+}
 $Rows = @{}; $Cubes = @{}; $Wires = @{}
 function Get-OnlineText($s) { if ($s.Online -gt 0) { "现在有 $($s.Online) 人在线，会先公告倒计时 10 秒，然后断开连接。" } else { '现在没有人在线。' } }
 function Get-PlayerCount { [int](($Sync.Snapshot.Services | Where-Object Kind -eq 'backend' | Measure-Object Online -Sum).Sum) }
@@ -136,34 +341,43 @@ function Confirm-Stop([string]$id, [string]$kind) {
     Show-Dialog "$verb$($s.Name)" $text $verb { param($d) Add-Job $d } @{ Kind = $kind; Id = $id }
 }
 function Initialize-Services($list) {
-    $ui.Services.Children.Clear(); $ui.Chain.Children.Clear(); $Rows.Clear(); $Cubes.Clear(); $Wires.Clear()
-    $first = $true
+    $ui.Services.Children.Clear(); $ui.Chain.Children.Clear(); $Rows.Clear(); $Cubes.Clear(); $Wires.Clear(); Initialize-Sides $list
     foreach ($s in $list) {
         $r = New-Part $RowXaml; $r.FindName('Name').Text = $s.Name
-        if (-not $first) { $r.BorderThickness = '0,1,0,0' }; $first = $false
         foreach ($b in 'Log', 'Start', 'Restart', 'Stop') { $r.FindName($b).Tag = $s.Id }
-        $r.FindName('Log').Add_Click({ Select-Log $this.Tag; $ui.NavLog.IsChecked = $true })
+        $r.FindName('Log').Add_Click({ Open-Server $this.Tag })
         $r.FindName('Start').Add_Click({ Add-Job @{ Kind = 'start'; Id = $this.Tag } })
         $r.FindName('Restart').Add_Click({ Confirm-Stop $this.Tag 'restart' })
         $r.FindName('Stop').Add_Click({ Confirm-Stop $this.Tag 'stop' })
         if ($s.Kind -eq 'console') { Set-Show $r.FindName('Log') $false }
         $Rows[$s.Id] = $r; [void]$ui.Services.Children.Add($r)
     }
-    # 链路：玩家 → 代理 → 子服 → 数据库。子服多于两个时合成一个方块
-    $backends = @($list | Where-Object Kind -eq 'backend')
-    $nodes = New-Object Collections.ArrayList
-    [void]$nodes.Add(@('people', '玩家')); if ($list | Where-Object Kind -eq 'proxy') { [void]$nodes.Add(@('proxy', '代理')) }
-    if ($backends.Count -le $(if ($Sync.Snapshot.Db.Used) { 2 } else { 3 })) { foreach ($b in $backends) { [void]$nodes.Add(@($b.Id, $b.Name)) } } else { [void]$nodes.Add(@('backends', "$($backends.Count) 个子服")) }
-    if ($Sync.Snapshot.Db.Used) { [void]$nodes.Add(@('db', '数据库')) }
-    foreach ($n in $nodes) {
-        if ($ui.Chain.Children.Count) { $w = New-Wire; $Wires[$n[0]] = $w; [void]$ui.Chain.Children.Add($w) }
-        $Cubes[$n[0]] = New-Cube $n[1]; [void]$ui.Chain.Children.Add($Cubes[$n[0]])
+    # 沙盘：玩家 → 代理 → 子服 → 数据库。子服多于四个时排两排，多于八个时合成一个
+    $backends = @($list | Where-Object Kind -eq 'backend'); $start = @(0, 0); $keys = @{}; $nodes = @(, @('people', 'people', 0, 0))
+    if ($list | Where-Object Kind -eq 'proxy') { $nodes += , @('proxy', 'proxy', 2.1, 0); $keys.proxy = '代理'; $Wires.proxy = New-Wire @(, @(@(0, 0), @(2.1, 0))); $start = @(2.1, 0) }
+    $keys.people = '玩家'; $show = @(if ($backends.Count -gt 8) { , @('backends', "$($backends.Count) 个子服") } else { foreach ($b in $backends) { , @($b.Id, $b.Name) } })
+    $per = if ($show.Count -gt 4) { [int][Math]::Ceiling($show.Count / 2) } else { [Math]::Max(1, $show.Count) }; $gap = if ($show.Count -gt 4) { 2.1 } else { 1.75 }; $bus = $start[0] + 1.1; $end = $bus; $back = @()
+    for ($i = 0; $i -lt $show.Count; $i++) {
+        $row = [int][Math]::Floor($i / $per); $u = $bus + 1.1 + 2.4 * $row; $v = (($per - 1) / 2 - ($i % $per)) * $gap - $gap / 2 * $row; $end = [Math]::Max($end, $u); $k = $show[$i][0]
+        $nodes += , @($k, 'backend', $u, $v); $keys[$k] = $show[$i][1]; $Wires[$k] = New-Wire @(, @($start, @($bus, 0), @($bus, $v), @($u, $v))); $back += , @(@($u, $v), @(-1, $v), @(-1, 0))
+    }
+    if ($Sync.Snapshot.Db.Used -and $show) {
+        $join = $end + 1.1; $nodes += , @('db', 'db', ($join + 1.2), 0); $keys.db = '数据库'
+        # 都从数据库那头画起，重合的一段虚线才对得齐；流动方向再反过来
+        $Wires.db = New-Wire -Back @(foreach ($r in $back) { , @(@(($join + 1.2), 0), @($join, 0), @($join, $r[0][1]), $r[0]) })
+    }
+    Show-Scene $ui.Chain $nodes @(@($Wires.db) + @($Wires.Keys | Where-Object { $_ -ne 'db' } | ForEach-Object { $Wires[$_] }) | Where-Object { $_ }) {
+        param($n) $c = New-Cube $keys[$n[0]] $n[1]; $Cubes[$n[0]] = $c
+        # 点方块直接去看它
+        if ($n[0] -eq 'db') { $c.Cursor = 'Hand'; $c.Add_MouseLeftButtonUp({ $ui.NavDb.IsChecked = $true }) }
+        elseif ($n[0] -notin 'people', 'backends') { $c.Cursor = 'Hand'; $c.Uid = $n[0]; $c.ToolTip = '看它的日志'; $c.Add_MouseLeftButtonUp({ Open-Server $this.Uid }) }
+        $c
     }
     # 日志页和内存页也按服务生成
     $ui.LogTargets.Children.Clear(); $ui.MemoryRows.Children.Clear(); $MemoryRows.Clear(); $first = $true
     Initialize-Times $list
     foreach ($s in $list | Where-Object Kind -ne 'console') {
-        $t = New-Part '<RadioButton GroupName="log" Style="{DynamicResource Seg}"/>'; $t.Content = $s.Name; $t.Tag = $s.Id
+        $t = New-Part '<RadioButton GroupName="log" Style="{DynamicResource DarkSeg}"/>'; $t.Content = $s.Name; $t.Tag = $s.Id
         $t.Add_Checked({ Open-Log $this.Tag }); [void]$ui.LogTargets.Children.Add($t)
         $m = New-Part $MemoryXaml; $m.FindName('Name').Text = $s.Name; $m.FindName('Save').Tag = $s.Id; $m.FindName('Restart').Tag = $s.Id; $m.FindName('Value').Tag = '16'; $m.FindName('Auto').Tag = $s.Id
         $m.FindName('Auto').Add_Click({ Switch-Auto $this.Tag }); $m.FindName('Elastic').Tag = $s.Id; $m.FindName('Elastic').Add_Click({ Switch-Elastic $this.Tag }); Set-Show $m.FindName('Elastic') ($s.Kind -eq 'backend')
@@ -172,8 +386,8 @@ function Initialize-Services($list) {
         $MemoryRows[$s.Id] = $m; [void]$ui.MemoryRows.Children.Add($m)
     }
 }
-$MemoryXaml = '<Border BorderBrush="#2B2A27" Padding="0,14"><DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="Elastic" Style="{DynamicResource Small}" Height="38"/><Button x:Name="Auto" Style="{DynamicResource Small}" Height="38"/><TextBox x:Name="Value" Style="{DynamicResource Input}" Width="86" Margin="12,0,0,0"/><TextBlock x:Name="Unit" Text="GB" Foreground="#AAA598" VerticalAlignment="Center" Margin="9,0,8,0"/><Button x:Name="Save" Style="{DynamicResource Small}" Height="38" Content="保存"/><Button x:Name="Restart" Style="{DynamicResource Small}" Height="38" Content="现在重启"/></StackPanel>
-<StackPanel VerticalAlignment="Center"><StackPanel Orientation="Horizontal"><TextBlock x:Name="Name" FontWeight="SemiBold"/><Border x:Name="Tag" CornerRadius="6" Padding="7,1" Margin="10,0,0,0"><TextBlock x:Name="TagText" FontSize="12"/></Border></StackPanel><TextBlock x:Name="Now" FontSize="13" Foreground="#AAA598" Margin="0,3,0,0" TextWrapping="Wrap"/><TextBlock x:Name="Load" FontSize="13" Foreground="#AAA598" Margin="0,2,0,0" TextWrapping="Wrap"/></StackPanel></DockPanel></Border>'
+$MemoryXaml = '<Border BorderBrush="{DynamicResource Line}" Padding="0,14"><DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="Elastic" Style="{DynamicResource Small}" Height="38"/><Button x:Name="Auto" Style="{DynamicResource Small}" Height="38"/><TextBox x:Name="Value" Style="{DynamicResource Input}" Width="86" Margin="12,0,0,0"/><TextBlock x:Name="Unit" Text="GB" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" Margin="9,0,8,0"/><Button x:Name="Save" Style="{DynamicResource Small}" Height="38" Content="保存"/><Button x:Name="Restart" Style="{DynamicResource Small}" Height="38" Content="现在重启"/></StackPanel>
+<StackPanel VerticalAlignment="Center"><StackPanel Orientation="Horizontal"><TextBlock x:Name="Name" FontSize="15" FontWeight="SemiBold"/><Border x:Name="Tag" CornerRadius="6" Padding="7,1" Margin="10,0,0,0"><TextBlock x:Name="TagText" FontSize="12"/></Border></StackPanel><TextBlock x:Name="Now" FontSize="13" Foreground="{DynamicResource Soft}" Margin="0,3,0,0" TextWrapping="Wrap"/><TextBlock x:Name="Load" FontSize="13" Foreground="{DynamicResource Soft}" Margin="0,2,0,0" TextWrapping="Wrap"/></StackPanel></DockPanel></Border>'
 $MemoryRows = @{}
 function Switch-Auto([string]$id) {
     $s = Get-Svc $id
@@ -188,17 +402,17 @@ function Switch-Elastic([string]$id) {
 }
 
 # ---------- 定时开放 ----------
-$TimeXaml = '<Border BorderBrush="#2B2A27" Padding="0,16"><DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="More" Style="{DynamicResource Small}" Height="38" Content="延长 30 分钟"/><Button x:Name="Save" Style="{DynamicResource Small}" Height="38" Content="保存"/></StackPanel>
-<StackPanel><StackPanel Orientation="Horizontal"><CheckBox x:Name="On" Style="{DynamicResource Check}" Margin="0,0,2,0" VerticalAlignment="Center"/><TextBlock x:Name="Name" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock x:Name="Now" FontSize="13" Foreground="#AAA598" VerticalAlignment="Center" Margin="14,0,0,0"/></StackPanel>
-<StackPanel x:Name="From" Orientation="Horizontal" Margin="0,12,0,0"/><StackPanel Orientation="Horizontal" Margin="0,8,0,0"><StackPanel x:Name="To" Orientation="Horizontal"/><TextBlock x:Name="Next" Foreground="#AAA598" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0"/></StackPanel></StackPanel></DockPanel></Border>'
+$TimeXaml = '<Border BorderBrush="{DynamicResource Line}" Padding="0,16"><DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="More" Style="{DynamicResource Small}" Height="38" Content="延长 30 分钟"/><Button x:Name="Save" Style="{DynamicResource Small}" Height="38" Content="保存"/></StackPanel>
+<StackPanel><StackPanel Orientation="Horizontal"><CheckBox x:Name="On" Style="{DynamicResource Switch}" Margin="0,0,13,0" VerticalAlignment="Center"/><TextBlock x:Name="Name" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock x:Name="Now" FontSize="13" Foreground="{DynamicResource Soft}" VerticalAlignment="Center" Margin="14,0,0,0"/></StackPanel>
+<StackPanel x:Name="From" Orientation="Horizontal" Margin="0,12,0,0"/><StackPanel Orientation="Horizontal" Margin="0,8,0,0"><StackPanel x:Name="To" Orientation="Horizontal"/><TextBlock x:Name="Next" Foreground="{DynamicResource Soft}" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0"/></StackPanel></StackPanel></DockPanel></Border>'
 $TimeRows = @{}; $TimeSeen = @{}
 # 一行“X 年 X 月 X 日 X 点 X 分”的输入框
 function Add-TimeBoxes($panel, [string]$title) {
-    $l = New-Part '<TextBlock Width="42" Foreground="#AAA598" VerticalAlignment="Center"/>'; $l.Text = $title; [void]$panel.Children.Add($l)
+    $l = New-Part '<TextBlock Width="42" Foreground="{DynamicResource Soft}" VerticalAlignment="Center"/>'; $l.Text = $title; [void]$panel.Children.Add($l)
     foreach ($u in '年', '月', '日', '点', '分') {
         $b = New-Part '<TextBox Style="{DynamicResource Input}" MaxLength="2" Width="52"/>'; if ($u -eq '年') { $b.MaxLength = 4; $b.Width = 72 }
         $b.Add_GotKeyboardFocus({ $this.SelectAll() }); [void]$panel.Children.Add($b)
-        $l = New-Part '<TextBlock Foreground="#AAA598" VerticalAlignment="Center" Margin="7,0,10,0"/>'; $l.Text = $u; [void]$panel.Children.Add($l)
+        $l = New-Part '<TextBlock Foreground="{DynamicResource Soft}" VerticalAlignment="Center" Margin="7,0,10,0"/>'; $l.Text = $u; [void]$panel.Children.Add($l)
     }
 }
 function Get-TimeBoxes($panel) { $panel.Children | Where-Object { $_ -is [Windows.Controls.TextBox] } }
@@ -211,7 +425,7 @@ function Get-TimeText($panel) {
 function Set-TimeRow([string]$id, $p) { $r = $TimeRows[$id]; $r.FindName('On').IsChecked = $p.On; Set-TimeText $r.FindName('From') $p.From; Set-TimeText $r.FindName('To') $p.To; $TimeSeen[$id] = "$($p.On)|$($p.From)|$($p.To)" }
 function Initialize-Times($list) {
     $ui.TimeRows.Children.Clear(); $TimeRows.Clear(); $TimeSeen.Clear(); $game = @($list | Where-Object Kind -eq 'backend' | Select-Object -Skip 1)
-    if (-not $game) { $t = New-Part '<TextBlock Foreground="#AAA598" Margin="0,12" TextWrapping="Wrap"/>'; $t.Text = '除了大厅还没有别的子服。'; [void]$ui.TimeRows.Children.Add($t) }
+    if (-not $game) { $t = New-Part '<TextBlock Foreground="{DynamicResource Soft}" Margin="0,12" TextWrapping="Wrap"/>'; $t.Text = '除了大厅还没有别的子服。'; [void]$ui.TimeRows.Children.Add($t) }
     $day = (Get-Beijing).ToString('yyyy-MM-dd')
     foreach ($s in $game) {
         $r = New-Part $TimeXaml; $r.FindName('Name').Text = $s.Name; if ($TimeRows.Count) { $r.BorderThickness = '0,1,0,0' }
@@ -224,17 +438,21 @@ function Initialize-Times($list) {
 }
 function Get-TimeInput([string]$id) { $r = $TimeRows[$id]; @{ On = [bool]$r.FindName('On').IsChecked; From = Get-TimeText $r.FindName('From'); To = Get-TimeText $r.FindName('To') } }
 function Save-Time([string]$id) { $Sync.Commands.Enqueue(@{ Kind = 'schedule'; Id = $id; Value = Get-TimeInput $id }) }
+function Get-TimeNote($s) {
+    $p = $s.Plan; $now = Get-Beijing
+    if (-not $p.On) { "没有定时，$(if ($s.State -eq 'up') { '一直开着' } else { '没有运行' })" } elseif ($p.Until) { "$(if ($s.State -eq 'down') { '在开放时间里，但没有运行' } else { '开放中' })，$(Format-When $p.Until $now) 关服" } else { "$(if ($s.State -eq 'up') { '手动开着，' })$(if ($p.Next) { "$(Format-When $p.Next $now) 开放" } else { '开放时间已结束' })" }
+}
 function Update-Times($snap) {
     foreach ($id in @($TimeRows.Keys)) {
-        $s = Get-Svc $id; $r = $TimeRows[$id]; $p = $s.Plan; $now = Get-Beijing
+        $s = Get-Svc $id; $r = $TimeRows[$id]; $p = $s.Plan
         # 已保存的设置变了（保存、延长），输入框跟着变
         if ($p -and $TimeSeen[$id] -ne "$($p.On)|$($p.From)|$($p.To)") { Set-TimeRow $id $p }
         $v = Get-TimeInput $id
-        $r.FindName('Now').Text = if (-not $p.On) { "没有定时，$(if ($s.State -eq 'up') { '一直开着' } else { '没有运行' })" } elseif ($p.Until) { "$(if ($s.State -eq 'down') { '在开放时间里，但没有运行' } else { '开放中' })，$(Format-When $p.Until $now) 关服" } else { "$(if ($s.State -eq 'up') { '手动开着，' })$(if ($p.Next) { "$(Format-When $p.Next $now) 开放" } else { '开放时间已结束' })" }
+        $r.FindName('Now').Text = Get-TimeNote $s
         $r.FindName('Next').Text = if (-not $v.From -or -not $v.To) { '日期或时间不对' } elseif ((Read-Time $v.To) -le (Read-Time $v.From)) { '结束要晚于开始' } else { '北京时间' }
         # 和已保存的不一样时，保存按钮变成金色
         $changed = "$($v.On)|$($v.From)|$($v.To)" -ne $TimeSeen[$id]
-        $b = $r.FindName('Save'); $b.IsEnabled = $changed; $b.Foreground = Get-Brush $(if ($changed) { 'Gold' } else { 'Faint' })
+        $b = $r.FindName('Save'); $b.IsEnabled = $changed; $b.Style = Get-Brush $(if ($changed) { 'SmallMain' } else { 'Small' })
         Set-Show $r.FindName('More') ([bool]$p.Until)
     }
 }
@@ -245,6 +463,7 @@ function Save-Memory([string]$id) {
     $Sync.Commands.Enqueue(@{ Kind = 'memory'; Id = $id; Value = $v })
 }
 
+$PlotFill = New-Part '<LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#40FFC83D" Offset="0"/><GradientStop Color="#00FFC83D" Offset="1"/></LinearGradientBrush>'
 $CpuHistory = New-Object Collections.Generic.List[double]; $MemHistory = New-Object Collections.Generic.List[double]
 function Update-Plot($canvas, $values) {
     $w = $canvas.ActualWidth; $h = $canvas.ActualHeight; $canvas.Children.Clear()
@@ -254,7 +473,7 @@ function Update-Plot($canvas, $values) {
     $span = [Math]::Max(30, $values.Count)
     for ($i = 0; $i -lt $values.Count; $i++) { $p = New-Object Windows.Point (($w * ($span - $values.Count + $i) / ($span - 1)), (2 + ($h - 4) * (1 - $values[$i]))); $line.Points.Add($p); $area.Points.Add($p) }
     $area.Points.Add((New-Object Windows.Point $w, $h)); $area.Points.Add((New-Object Windows.Point $line.Points[0].X, $h))
-    $line.Stroke = Get-Brush 'Gold'; $line.StrokeThickness = 2; $line.StrokeLineJoin = 'Round'; $area.Fill = '#26FFDA4D'
+    $line.Stroke = Get-Brush 'Gold'; $line.StrokeThickness = 1.8; $line.StrokeLineJoin = 'Round'; $area.Fill = $PlotFill
     [void]$canvas.Children.Add($area); [void]$canvas.Children.Add($line)
 }
 
@@ -270,10 +489,10 @@ function Update-Home($snap) {
     $ui.Subtitle.Text = if ($busy) { '进度在下面，完成前先不要关这个窗口。' } elseif ($empty) { '点“新建服务器”，选好核心和版本，剩下的自动完成。已经有子服的话，把整个文件夹放进 servers。' } elseif ($snap.Fresh) { "$($snap.Fresh -join '、')还没有部署。点`“一键部署`”会自动接好代理、端口、跨版本和基岩版。" } elseif ($down) { '点“一键启动”会按顺序启动没在运行的服务，已经在运行的不受影响。' } elseif ($up) { "$players 人在线，已连续运行 $(Format-Span $up.Started)。" } else { '' }
     $ui.StartAll.IsEnabled = -not $busy; Set-Show $ui.StartAll (-not $empty -and -not ($snap.Fresh -and $first) -and ([bool]$down -or [bool]($list | Where-Object { $_.State -eq 'down' -and $_.Kind -eq 'console' })))
     $ui.Deploy.IsEnabled = -not $busy; Set-Show $ui.Deploy ([bool]$snap.Fresh); Set-Show $ui.OpenServers ($empty -or ($first -and [bool]$snap.Fresh))
-    $ui.NewServer.IsEnabled = -not $busy; $ui.NewServer.Style = Get-Brush $(if ($empty) { 'Main' } else { 'Btn' })
+    $ui.NewServer.IsEnabled = -not $busy; $ui.NewServer.Style = Get-Brush $(if ($empty) { 'SmallMain' } else { 'Small' })
     $ui.StartAll.Style = Get-Brush $(if ($snap.Fresh) { 'Btn' } else { 'Main' })
     # 新项目部署前，方块、子服和地址都还没有意义，只留说明和按钮
-    $raw = $first -and ($empty -or [bool]$snap.Fresh); Set-Show $ui.Chain (-not $raw); Set-Show $ui.AddressCard (-not $raw)
+    $raw = $first -and ($empty -or [bool]$snap.Fresh); Set-Show $ui.Stage (-not $raw); if ($raw -and -not $ui.BlueprintPlan.Children.Count) { Show-Blueprint }; Set-Show $ui.Blueprint $raw; Set-Show $ui.AddressCard (-not $raw)
     $ui.StopAll.IsEnabled = -not $busy; Set-Show $ui.StopAll ([bool]($game | Where-Object State -eq 'up'))
     $ui.StopExport.IsEnabled = -not $busy; Set-Show $ui.StopExport $snap.Db.Used
     Set-Show $ui.OpenPanel ([bool]($list | Where-Object { $_.Kind -eq 'console' -and $_.State -eq 'up' }))
@@ -281,27 +500,26 @@ function Update-Home($snap) {
     $ui.LiveDot.Fill = Get-Brush $(if ($Sync.MonitorError) { 'Bad' } elseif ($busy -or $starting) { 'Wait' } elseif ($down -or $shut) { 'Bad' } else { 'Good' })
     $ui.Clock.Text = '更新于 {0:HH:mm:ss}' -f $snap.Time
 
-    # 方块
     $proxy = $list | Where-Object Kind -eq 'proxy'
-    Set-Cube $Cubes.people $(if ($players) { 'people' } else { 'down' }) "$players 人在线"
+    Set-Cube $Cubes.people $(if ($players) { 'people' } else { 'down' }) "$players 人在线" ([Math]::Min(4, $players))
     if ($proxy) { Set-Cube $Cubes.proxy $proxy.State ":$($proxy.Port)" }
     foreach ($b in $list | Where-Object Kind -eq 'backend') { if ($Cubes[$b.Id]) { Set-Cube $Cubes[$b.Id] $b.State ":$($b.Port)" } }
     if ($Cubes.backends) { $bs = @($list | Where-Object Kind -eq 'backend'); $n = @($bs | Where-Object State -eq 'up').Count; Set-Cube $Cubes.backends $(if ($n -eq $bs.Count) { 'up' } elseif ($n) { 'starting' } else { 'down' }) "$n 个在运行" }
     if ($Cubes.db) { Set-Cube $Cubes.db $(if ($snap.Db.Up) { 'db' } else { 'down' }) ":$($snap.Db.Port)" }
-    foreach ($k in $Wires.Keys) { $Wires[$k].Stroke = if ($Cubes[$k].Tag -in 'up', 'db') { '#C89A1C' } else { '#403E39' } }
+    foreach ($k in $Wires.Keys) { Set-Wire $Wires[$k] ($Cubes[$k].Tag -replace '\d+\w*$') }
 
     foreach ($s in $list) {
-        $r = $Rows[$s.Id]; $on = $s.State -eq 'up'; Set-Show $r (-not ($raw -and $s.Kind -eq 'backend')); if ($raw) { $r.BorderThickness = '0' }
+        $r = $Rows[$s.Id]; $on = $s.State -eq 'up'; Set-Show $r (-not ($raw -and $s.Kind -eq 'backend'))
         $r.FindName('Dot').Fill = Get-Brush $(switch ($s.State) { 'up' { 'Good' } 'starting' { 'Wait' } default { 'Bad' } })
         $r.FindName('State').Text = $(switch ($s.State) { 'up' { '运行中' } 'starting' { '正在启动' } default { '没有运行' } }) + "，端口 $($s.Port)"
         if ($s.Plan.On) { $r.FindName('State').Text += if ($s.Plan.Until) { "，$(Format-When $s.Plan.Until (Get-Beijing)) 关服" } elseif ($s.Plan.Next) { "，$(Format-When $s.Plan.Next (Get-Beijing)) 开放" } else { '，开放时间已结束' } }
-        if ($s.Plan.Rest -and -not $on -and $s.State -ne 'starting') { $r.FindName('Dot').Fill = Get-Brush 'Faint' }
+        if ($s.Plan.Rest -and -not $on -and $s.State -ne 'starting') { $r.FindName('Dot').Fill = Get-Brush 'Off' }
         if ($s.Problem) { $r.FindName('State').Text = $s.Problem; if (-not $on) { $r.FindName('Dot').Fill = Get-Brush 'Wait' } }
         $r.FindName('State').Foreground = Get-Brush $(if ($s.Problem) { 'Wait' } else { 'Soft' })
         $r.FindName('Players').Text = if ($on -and $s.Kind -ne 'console') { "$($s.Online) / $($s.Max)" } else { '' }
-        $r.FindName('PlayersNote').Text = if ($on -and $s.Kind -ne 'console') { '在线' } else { '' }
         $r.FindName('Memory').Text = if ($on) { Format-Gb $s.Memory } else { '' }
-        $r.FindName('Cpu').Text = if ($on -and $null -ne $s.Cpu) { 'CPU {0:0}%' -f ($s.Cpu * 100) } else { '' }
+        $r.FindName('Cpu').Text = if ($on -and $null -ne $s.Cpu) { '{0:0}%' -f ($s.Cpu * 100) } else { '' }
+        Set-Show $r.FindName('Use') $on; if ($on) { $u = [Math]::Min(1.0, $s.Memory / $snap.Host.MemTotal); $r.FindName('Use').Value = $u; $r.FindName('Use').ToolTip = '占整机内存的 {0:0}%' -f ($u * 100) }
         $r.FindName('Uptime').Text = if ($on -and $s.Started) { Format-Span $s.Started } else { '' }
         # 有改动等着重启时，用标签代替启动时间
         $why = @(if ($s.ConfigWait) { "$($s.ConfigWait) 项配置" }; if ($null -ne $s.LimitWait) { '内存' })
@@ -313,13 +531,16 @@ function Update-Home($snap) {
     $h = $snap.Host; $m = $h.MemUsed / $h.MemTotal; $d = $h.DiskUsed / $h.DiskTotal
     $ui.CpuText.Text = '{0:0}%' -f ($h.Cpu * 100); $ui.MemText.Text = '{0:0}%' -f ($m * 100); $ui.MemNote.Text = "$(Format-Gb $h.MemUsed) / $(Format-Gb $h.MemTotal)"
     $ui.DiskName.Text = "$($h.Drive) 盘".Replace(':', ''); $ui.DiskText.Text = '{0:0}%' -f ($d * 100); $ui.DiskBar.Value = $d; $ui.DiskNote.Text = "还剩 $(Format-Gb ($h.DiskTotal - $h.DiskUsed))"
-    $ui.DiskBar.Foreground = Get-Brush $(if ($d -gt 0.9) { 'Bad' } else { 'Gold' })
+    $ui.DiskBar.Foreground = Get-Brush $(if ($d -gt 0.9) { 'Bad' } else { 'Fill' })
     if ($script:LastTime -ne $snap.Time) {
         $script:LastTime = $snap.Time
         foreach ($p in @($CpuHistory, $h.Cpu), @($MemHistory, $m)) { $p[0].Add($p[1]); if ($p[0].Count -gt 150) { $p[0].RemoveAt(0) } }
     }
     Update-Plot $ui.CpuPlot $CpuHistory; Update-Plot $ui.MemPlot $MemHistory
     Update-Addresses $list
+    $bs = @($list | Where-Object Kind -eq 'backend'); $live = @($bs | Where-Object State -eq 'up'); $most = ($live | Measure-Object Max -Maximum).Maximum
+    $ui.SumPlayers.Text = "$players"; $ui.SumPlayersNote.Text = if ($proxy.State -eq 'up' -and $proxy.Max) { "最多 $($proxy.Max) 人" } elseif ($most) { "最多 $most 人" } else { '没有服务器在运行' }
+    $ui.SumUp.Text = "$($live.Count) / $($bs.Count)"; $ui.SumUpNote.Text = if ($up) { "最久 $(Format-Span $up.Started)" } else { '都没有运行' }; $ui.CpuNoteHome.Text = "$($snap.Machine.Cores) 线程"
 }
 
 $DoorText = @{}
@@ -332,8 +553,8 @@ function Update-Addresses($list) {
     if ($be) { $items += , @('基岩版', "$(if ($play) { ($play -split ':')[0] } else { $Sync.Address }):$be", 'Bedrock') }
     if ($PanelUrl) { $items += , @('控制面板', $PanelUrl) }
     foreach ($i in $items) {
-        $r = New-Part '<DockPanel Margin="0,5"><TextBlock Width="110" Foreground="#AAA598" VerticalAlignment="Center"/><Button DockPanel.Dock="Right" Style="{DynamicResource Small}" Content="复制"/><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,16,0"><Ellipse Width="8" Height="8" Margin="0,1,8,0"/><TextBlock/></StackPanel><TextBlock FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center"/></DockPanel>'
-        $r.Children[0].Text = $i[0]; $r.Children[1].Tag = $i[1]; $r.Children[3].Text = $i[1]
+        $r = New-Part '<Grid Margin="0,0,28,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions><TextBlock Foreground="{DynamicResource Soft}" FontSize="13"/><Button Grid.Column="1" Grid.RowSpan="2" Style="{DynamicResource Small}" Margin="12,0,0,0" VerticalAlignment="Center" Content="复制"/><StackPanel Orientation="Horizontal" Margin="72,0,0,0"><Ellipse Width="7" Height="7" Margin="0,1,7,0"/><TextBlock FontSize="13"/></StackPanel><TextBlock Grid.Row="1" FontFamily="Cascadia Mono, Consolas" FontSize="14.5" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/></Grid>'
+        $r.Children[0].Text = $i[0]; $r.Children[1].Tag = $i[1]; $r.Children[3].Text = $i[1]; $r.Children[3].ToolTip = $i[1]
         if ($i[2]) { $DoorText[$i[2]] = $r.Children[2] } else { Set-Show $r.Children[2] $false }
         $r.Children[1].Add_Click({ try { [Windows.Clipboard]::SetText($this.Tag); Show-Toast "已复制 $($this.Tag)" $false } catch { Show-Toast '剪贴板正被别的程序占用，请再点一次' $true } })
         [void]$ui.Addresses.Children.Add($r)
@@ -397,8 +618,8 @@ function Reset-New {
 function Show-New {
     foreach ($i in 1..3) {
         Set-Show $ui["New$i"] ($i -eq $New.Page); $now = $i -eq $New.Page; $done = $i -lt $New.Page
-        $ui["NewDot$i"].Background = if ($now) { Get-Brush 'Gold' } else { 'Transparent' }; $ui["NewDot$i"].BorderBrush = Get-Brush $(if ($now -or $done) { 'Gold' } else { 'Edge' })
-        $ui["NewNum$i"].Foreground = Get-Brush $(if ($now) { 'OnGold' } elseif ($done) { 'Gold' } else { 'Faint' }); $ui["NewTab$i"].Foreground = Get-Brush $(if ($now) { 'Ink' } else { 'Faint' })
+        $ui["NewDot$i"].Background = if ($now) { Get-Brush 'Solid' } else { 'Transparent' }; $ui["NewDot$i"].BorderBrush = Get-Brush $(if ($now -or $done) { 'Solid' } else { 'Edge' })
+        $ui["NewNum$i"].Foreground = Get-Brush $(if ($now) { 'OnMain' } elseif ($done) { 'Ink' } else { 'Faint' }); $ui["NewTab$i"].Foreground = Get-Brush $(if ($now) { 'Ink' } else { 'Faint' })
     }
     Set-Show $ui.NewBack ($New.Page -gt 1); Set-Show $ui.NewImport ($New.Page -eq 1); Set-Show $ui.NewKeep ($New.Page -eq 3)
     $ui.NewNext.Content = if ($New.Page -eq 3) { '创建并启动' } else { '下一步' }
@@ -428,7 +649,7 @@ function Show-Summary {
     $more = @(if ($n.Fly) { '允许飞行' }; if ($n.White) { '开启白名单' })
     $rows = @('名字', "$($n.Name)$(if ($n.Name -eq 'lobby') { '（大厅）' })"), @('核心', "$($CoreNames[$n.Core]) $($n.Version)"), @('Java', $(if ($java) { "Java $java，自动下载，只给它用" } else { 'Java 25，没有时自动安装' })),
         @('玩法', "$(Get-PickText $ui.NewMode)，$(Get-PickText $ui.NewHard)，$(Get-PickText $ui.NewWorld)地形$(if ($more) { '，' + ($more -join '，') })"), @('种子', $(if ($n.Seed) { $n.Seed } else { '随机' })), @('人数上限', "$($n.Players) 人"), @('内存', $(if ($n.Memory) { "$($n.Memory) GB" } else { '自动分配，卡顿时自动降视距' })), @('位置', "servers\$($n.Name)")
-    foreach ($r in $rows) { $p = New-Part '<DockPanel Margin="0,8"><TextBlock Width="112" Foreground="#AAA598"/><TextBlock TextWrapping="Wrap"/></DockPanel>'; $p.Children[0].Text = $r[0]; $p.Children[1].Text = $r[1]; [void]$ui.NewSummary.Children.Add($p) }
+    foreach ($r in $rows) { $p = New-Part '<DockPanel Margin="0,8"><TextBlock Width="112" Foreground="{DynamicResource Soft}"/><TextBlock TextWrapping="Wrap"/></DockPanel>'; $p.Children[0].Text = $r[0]; $p.Children[1].Text = $r[1]; [void]$ui.NewSummary.Children.Add($p) }
     $first = -not ($Sync.Snapshot.Services | Where-Object Kind -eq 'proxy')
     $ui.NewPlan.Text = if ($first) { '创建后会接着部署：下载代理 Velocity，装好跨版本和基岩版互通，放行防火墙，然后启动。缺 Java 25 时会弹一次管理员授权。' } else { '创建后会接到现在的代理上并启动。已经在运行的子服不受影响。' }
 }
@@ -473,11 +694,11 @@ foreach ($p in $ui.NewCore, $ui.NewMemory) { foreach ($b in $p.Children) { $b.Ad
 $ui.NewRetry.Add_Click({ $Sync.Cores.Remove((Get-Pick $ui.NewCore)); Update-New })
 $ui.NewImport.Add_Click({ $d = Join-Path $Root 'servers'; [void](New-Item -ItemType Directory $d -Force); if (-not ($Demo -and $Test)) { Start-Process explorer.exe "`"$d`"" }; Show-Toast '把整个子服文件夹放进来，再回总览点“一键部署”。放之前先把它关掉' $false })
 $ui.NewEula.Add_Click({ Open-Page 'https://aka.ms/MinecraftEULA' })
-$ui.NewBack.Add_Click({ $New.Page--; Show-New })
+$ui.NewBack.Add_Click({ $New.Page--; Show-New; Move-In $ui["New$($New.Page)"] 0 -36 0 })
 $ui.NewNext.Add_Click({
     if ($New.Page -eq 3) { Start-New $true; return }
     $ui.NewError.Text = "$(Test-NewPage)"; if ($ui.NewError.Text) { return }
-    $New.Page++; Show-New
+    $New.Page++; Show-New; Move-In $ui["New$($New.Page)"] 0 36 0
 })
 $ui.NewKeep.Add_Click({ Start-New $false })
 
@@ -489,9 +710,9 @@ function Update-Steps {
     if ($ui.StepsCard.Visibility -ne 'Visible') { return }
     $done = @($steps | Where-Object State -in 'ok', 'skip', 'warn').Count
     $ui.StepsTitle.Text = if ($busy) { "$($Sync.Job)，第 $([Math]::Min($done + 1, $steps.Count)) 步，共 $($steps.Count) 步" } elseif ($Sync.JobFailed) { '没有完成' } else { "已完成$($script:JobTitle -replace '^正在', '：')" }
-    $ui.StepsBar.Value = $done / $steps.Count; $ui.StepsBar.Foreground = Get-Brush $(if ($Sync.JobFailed -and -not $busy) { 'Bad' } else { 'Gold' })
+    $ui.StepsBar.Value = $done / $steps.Count; $ui.StepsBar.Foreground = Get-Brush $(if ($Sync.JobFailed -and -not $busy) { 'Bad' } else { 'Fill' })
     while ($ui.StepsList.Children.Count -gt $steps.Count) { $ui.StepsList.Children.RemoveAt($steps.Count) }
-    while ($ui.StepsList.Children.Count -lt $steps.Count) { [void]$ui.StepsList.Children.Add((New-Part '<DockPanel Margin="0,4"><Grid Width="26"><Path x:Name="I" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Left" VerticalAlignment="Center"/></Grid><TextBlock x:Name="N" Width="150" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="T" DockPanel.Dock="Right" Foreground="#8B867A" FontSize="12.5" VerticalAlignment="Center"/><TextBlock x:Name="D" Foreground="#AAA598" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/></DockPanel>')) }
+    while ($ui.StepsList.Children.Count -lt $steps.Count) { [void]$ui.StepsList.Children.Add((New-Part '<DockPanel Margin="0,4"><Grid Width="26"><Path x:Name="I" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Left" VerticalAlignment="Center"/></Grid><TextBlock x:Name="N" Width="150" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="T" DockPanel.Dock="Right" Foreground="{DynamicResource Faint}" FontSize="12.5" VerticalAlignment="Center"/><TextBlock x:Name="D" Foreground="{DynamicResource Soft}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/></DockPanel>')) }
     for ($i = 0; $i -lt $steps.Count; $i++) {
         $s = $steps[$i]; $r = $ui.StepsList.Children[$i]
         $look = switch ($s.State) { 'ok' { 'M1,6 L5,10 L12,2', 'Good' } 'skip' { 'M1,6 H11', 'Faint' } 'run' { 'M6,1 V6 L9,8 M6,0 A6,6 0 1 1 5.900,0', 'Gold' } 'fail' { 'M1,1 L10,10 M10,1 L1,10', 'Bad' } 'warn' { 'M6,0 V7 M6,10.5 V11', 'Wait' } default { 'M5,5.5 H6', 'Edge' } }
@@ -514,10 +735,10 @@ function Open-Log([string]$id) {
     $Log.Id = $id; $Log.File = Join-Path $s.Dir 'logs\latest.log'; $Log.Pos = [long]-1; $Log.Level = 'info'; $Log.Rest = ''; $Log.Created = $null
     $ui.CommandText.Tag = "向$($s.Name)发送命令，回车发送，上下键翻历史"
     $ui.Quick.Children.Clear()
-    foreach ($q in $(if ($Quick[$id]) { $Quick[$id] } else { $Quick.other })) { $b = New-Part '<Button Style="{DynamicResource Small}"/>'; $b.Content = $q[0]; $b.Tag = $q[1]; $b.ToolTip = $q[1]; $b.Add_Click({ Send-Line $this.Tag }); [void]$ui.Quick.Children.Add($b) }
+    foreach ($q in $(if ($Quick[$id]) { $Quick[$id] } else { $Quick.other })) { $b = New-Part '<Button Style="{DynamicResource Dark}"/>'; $b.Content = $q[0]; $b.Tag = $q[1]; $b.ToolTip = $q[1]; $b.Add_Click({ Send-Line $this.Tag }); [void]$ui.Quick.Children.Add($b) }
     Update-Log
 }
-function Add-Line([string]$text, [string]$level) { $LogItems.Add([pscustomobject]@{ Text = $text; Level = $level; Color = Get-Brush $(switch ($level) { 'error' { 'Bad' } 'warn' { 'Wait' } 'sent' { 'Gold' } default { 'Ink' } }) }) }
+function Add-Line([string]$text, [string]$level) { $LogItems.Add([pscustomobject]@{ Text = $text; Level = $level }) }
 function Update-Log {
     if (-not $Log.Id) { return }
     $end = $false; $sv = $null
@@ -576,6 +797,35 @@ $ui.CommandText.Add_PreviewKeyDown({
     if ($_.Key -eq 'Up' -or $_.Key -eq 'Down') { $script:HistoryAt = [Math]::Max(0, [Math]::Min($History.Count, $script:HistoryAt + $(if ($_.Key -eq 'Up') { -1 } else { 1 }))); $ui.CommandText.Text = if ($script:HistoryAt -lt $History.Count) { $History[$script:HistoryAt] } else { '' }; $ui.CommandText.CaretIndex = $ui.CommandText.Text.Length; $_.Handled = $true }
 })
 
+# 日志页的标题和右边一列：正在看的这个服务器
+$OpenFolder = { param($d) if ($Demo -and $Test) { $script:Opened = $d } else { Start-Process explorer.exe "`"$d`"" } }
+$ui.LogFolder.Add_Click({ & $OpenFolder (Get-Svc $Log.Id).Dir }); $ui.LogStart.Add_Click({ Add-Job @{ Kind = 'start'; Id = $Log.Id } }); $ui.LogRestart.Add_Click({ Confirm-Stop $Log.Id 'restart' }); $ui.LogStop.Add_Click({ Confirm-Stop $Log.Id 'stop' })
+$ui.OneAuto.Add_Click({ Switch-Auto $Log.Id; Update-One }); $ui.OneElastic.Add_Click({ Switch-Elastic $Log.Id; Update-One })
+$ui.OneMemoryMore.Add_Click({ $ui.NavMemory.IsChecked = $true }); $ui.OneTimeSet.Add_Click({ $ui.NavTime.IsChecked = $true }); $ui.OneTimeMore.Add_Click({ $Sync.Commands.Enqueue(@{ Kind = 'extend'; Id = $Log.Id; Value = 30 }) })
+function Update-One {
+    $s = Get-Svc $Log.Id; if (-not $s) { return }
+    $up = $s.State -eq 'up'; $busy = [bool]$Sync.Job; $game = $s.Kind -eq 'backend'
+    $ui.LogTitle.Text = $s.Name; $ui.LogState.Text = "$(if ($s.Problem) { $s.Problem } else { switch ($s.State) { 'up' { '运行中' } 'starting' { '正在启动' } default { '没有运行' } } })，端口 $($s.Port)$(if ($up -and $s.Started) { "，已运行 $(Format-Span $s.Started)" })"
+    Set-Show $ui.LogStart ($s.State -eq 'down' -and -not $s.Blocked); Set-Show $ui.LogRestart $up; Set-Show $ui.LogStop $up; foreach ($b in 'LogStart', 'LogRestart', 'LogStop') { $ui[$b].IsEnabled = -not $busy }
+    $ui.OneOnline.Text = if ($up) { "$($s.Online)" } else { '–' }; $ui.OneMax.Text = if ($up) { "在线，上限 $($s.Max)" } else { '在线' }; $ui.OneTps.Text = if ($up -and $s.Tune) { "$($s.Tune.tps)" } else { '–' }; $ui.OneCpu.Text = if ($up -and $null -ne $s.Cpu) { '{0:0}%' -f ($s.Cpu * 100) } else { '–' }
+    $ui.OneMemory.Text = if ($up) { "$(Format-Gb $s.Memory) / $($s.Limit) GB" } elseif ($s.Limit) { "上限 $($s.Limit) GB" } else { '' }; $ui.OneMemoryBar.Value = if ($up -and $s.Limit) { [Math]::Min(1.0, $s.Memory / 1GB / $s.Limit) } else { 0 }
+    $ui.OneAuto.IsChecked = [bool]$s.Auto; $ui.OneElastic.IsChecked = [bool]$s.Elastic; Set-Show $ui.OneElasticRow $game
+    $timed = [bool]$TimeRows[$s.Id]; Set-Show $ui.OneTimeCard $timed; if ($timed) { $ui.OneTime.Text = Get-TimeNote $s; Set-Show $ui.OneTimeMore ([bool]$s.Plan.Until) }
+    $names = @($s.Names | Where-Object { $_ }); Set-Show $ui.OnePlayersCard ($up -and [bool]$names)
+    if ($ui.OnePlayers.Tag -ne "$names") {
+        $ui.OnePlayers.Tag = "$names"; $ui.OnePlayers.Children.Clear()
+        foreach ($n in $names) { $r = New-Part '<TextBlock Margin="0,3"/>'; $r.Text = $n; [void]$ui.OnePlayers.Children.Add($r) }
+        if ($s.Online -gt $names.Count) { $r = New-Part '<TextBlock Margin="0,3" Foreground="{DynamicResource Soft}"/>'; $r.Text = "还有 $($s.Online - $names.Count) 人"; [void]$ui.OnePlayers.Children.Add($r) }
+    }
+}
+# 不在总览时，任务进度显示在右下角
+$ui.JobFloat.Add_Click({ $ui.NavHome.IsChecked = $true })
+function Update-Float {
+    $on = [bool]$Sync.Job -and -not $ui.NavHome.IsChecked; $was = $ui.JobFloat.Visibility -eq 'Visible'; Set-Show $ui.JobFloat $on; if (-not $on) { return }
+    $steps = $Sync.Steps.ToArray(); $done = @($steps | Where-Object State -in 'ok', 'skip', 'warn').Count; $ui.JobName.Text = $Sync.Job; $ui.JobStep.Text = "$(($steps | Where-Object State -eq 'run' | Select-Object -First 1).Name)"; $ui.JobBar.Value = $done / [Math]::Max(1, $steps.Count)
+    if (-not $was) { Move-In $ui.JobFloat 0 0 20 }
+}
+
 # ---------- 内存、数据库、运行记录 ----------
 function Update-Memory($snap) {
     $sum = 0
@@ -585,13 +835,13 @@ function Update-Memory($snap) {
         if ($s.ElasticNow) { $m.FindName('Now').Text = $(if ($live -and $s.Goal) { "现在分到 $($s.Goal) GB，" }) + "上限 $($s.Limit) GB" + $(if ($wait) { "，重启后改为 $($s.LimitWait) GB" }) }
         $box = $m.FindName('Value'); if ($m.Tag -ne "$goal") { $m.Tag = "$goal"; $box.Text = "$goal" }
         $m.FindName('TagText').Text = if ($wait) { '等待重启' } elseif ($on) { "需重启$($s.Name)" } else { '下次启动生效' }
-        $m.FindName('Tag').Background = if ($wait) { Get-Brush 'Wait' } elseif ($on) { Get-Brush 'WaitBg' } else { Get-Brush 'Hover' }
-        $m.FindName('TagText').Foreground = if ($wait) { '#241102' } elseif ($on) { Get-Brush 'Wait' } else { Get-Brush 'Soft' }
+        $m.FindName('Tag').Background = Get-Brush $(if ($wait) { 'WaitBg' } else { 'Hover' })
+        $m.FindName('TagText').Foreground = Get-Brush $(if ($wait) { 'Wait' } else { 'Soft' })
         Set-Show $m.FindName('Tag') ($wait -or ($s.Elastic -ne $s.ElasticNow -and $on) -or (-not $s.Auto -and -not $s.Elastic))
         foreach ($n in 'Value', 'Unit', 'Save') { Set-Show $m.FindName($n) ($s.Elastic -or -not $s.Auto) }
         $m.FindName('Auto').Content = if ($s.Auto) { '改为手动' } else { '改为自动' }
         $m.FindName('Now').Text += if ($s.Elastic -and $s.ElasticNow) { '，动态内存' } elseif ($s.Elastic) { '，启动后改用动态内存' } elseif ($s.ElasticNow) { '，启动后改回固定内存' } elseif ($s.Auto) { '，自动分配' } else { '，手动设置' }
-        $m.FindName('Elastic').Content = if ($s.Elastic) { '关闭动态内存' } else { '动态内存' }; $turn = $s.Elastic -ne $s.ElasticNow; if ($turn -and $on) { $m.FindName('TagText').Text = '等待重启'; $m.FindName('Tag').Background = Get-Brush 'Wait'; $m.FindName('TagText').Foreground = '#241102' }
+        $m.FindName('Elastic').Content = if ($s.Elastic) { '关闭动态内存' } else { '动态内存' }; $turn = $s.Elastic -ne $s.ElasticNow; if ($turn -and $on) { $m.FindName('TagText').Text = '等待重启'; $m.FindName('Tag').Background = Get-Brush 'WaitBg'; $m.FindName('TagText').Foreground = Get-Brush 'Wait' }
         $level = switch ($s.Priority) { 'AboveNormal' { '优先级高' } 'BelowNormal' { '优先级低，给忙的子服让路' } 'Normal' { '优先级正常' } default { '' } }
         $t = $s.Tune; $m.FindName('Load').Text = (@(if ($s.State -eq 'up' -and $t) { "TPS $($t.tps)，每刻 $($t.mspt) 毫秒，视距 $($t.view)，模拟距离 $($t.simulation)$(if ($t.view -lt $t.fullView -or $t.simulation -lt $t.fullSimulation) { '（正在降低以缓解卡顿）' })" }) + @($level | Where-Object { $_ })) -join '，'
         $m.FindName('Load').Foreground = Get-Brush $(if ($t -and $t.mspt -ge 45) { 'Wait' } else { 'Soft' }); Set-Show $m.FindName('Load') ([bool]$m.FindName('Load').Text)
@@ -599,7 +849,7 @@ function Update-Memory($snap) {
         Set-Show $m.FindName('Restart') (($wait -or $turn) -and $s.State -eq 'up'); $m.FindName('Restart').IsEnabled = -not $Sync.Job
     }
     $total = $snap.Host.MemTotal / 1GB; $tight = $sum -gt $total - 4
-    $ui.PlanText.Text = '{0:0.#} / {1:0} GB' -f $sum, $total; $ui.PlanBar.Value = [Math]::Min(1.0, $sum / $total); $ui.PlanBar.Foreground = Get-Brush $(if ($tight) { 'Bad' } else { 'Gold' })
+    $ui.PlanText.Text = '{0:0.#} / {1:0} GB' -f $sum, $total; $ui.PlanBar.Value = [Math]::Min(1.0, $sum / $total); $ui.PlanBar.Foreground = Get-Brush $(if ($tight) { 'Bad' } else { 'Fill' })
     $c = $snap.Machine; $ui.CpuNote.Text = "$($c.Name)，$($c.Cores) 线程，单核速度$(@('', '偏慢', '中等', '较快')[$c.Grade])。Minecraft 主要吃单核。"
     $ui.PlanNote.Text = if ($tight) { '占用太多了。至少给系统和数据库留 4 GB，不然整机会变卡。' } else { '给系统和数据库留 {0:0.#} GB，够用。' -f ($total - $sum) }
 }
@@ -609,11 +859,12 @@ function Update-Db($snap) {
     $key = "n$($snap.Backups.Name -join '|')"
     if ($ui.BackupRows.Tag -eq $key) { return }
     $ui.BackupRows.Tag = $key; $ui.BackupRows.Children.Clear()
-    if (-not $snap.Backups.Count) { $t = New-Part '<TextBlock Foreground="#AAA598" Margin="0,10"/>'; $t.Text = '还没有备份。活动前建议导出一份。'; [void]$ui.BackupRows.Children.Add($t) }
-    foreach ($b in $snap.Backups) { $r = New-Part '<DockPanel Margin="0,7"><TextBlock DockPanel.Dock="Right" Foreground="#AAA598"/><TextBlock Width="170"/><TextBlock Foreground="#AAA598" FontFamily="Cascadia Mono, Consolas" FontSize="13"/></DockPanel>'; $r.Children[0].Text = '{0:0.0} MB' -f ($b.Size / 1MB); $r.Children[1].Text = '{0:M月d日 HH:mm:ss}' -f $b.Time; $r.Children[2].Text = $b.Name; [void]$ui.BackupRows.Children.Add($r) }
+    if (-not $snap.Backups.Count) { $t = New-Part '<TextBlock Foreground="{DynamicResource Soft}" Margin="0,10"/>'; $t.Text = '还没有备份。活动前建议导出一份。'; [void]$ui.BackupRows.Children.Add($t) }
+    foreach ($b in $snap.Backups) { $r = New-Part '<DockPanel Margin="0,7"><TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource Soft}"/><TextBlock Width="170"/><TextBlock Foreground="{DynamicResource Soft}" FontFamily="Cascadia Mono, Consolas" FontSize="13"/></DockPanel>'; $r.Children[0].Text = '{0:0.0} MB' -f ($b.Size / 1MB); $r.Children[1].Text = '{0:M月d日 HH:mm:ss}' -f $b.Time; $r.Children[2].Text = $b.Name; [void]$ui.BackupRows.Children.Add($r) }
 }
 $ui.DbStart.Add_Click({ Add-Job @{ Kind = 'db-start' } })
-$ui.DbStop.Add_Click({ Show-Dialog '停止数据库' '登录、权限组都要用数据库。停止后新玩家进不来，权限也会失效。只在搬家或关机前停止。' '停止' { Add-Job @{ Kind = 'db-stop' } } })
+function Stop-Db { Show-Dialog '停止数据库' '登录、权限组都要用数据库。停止后新玩家进不来，权限也会失效。只在搬家或关机前停止。' '停止' { Add-Job @{ Kind = 'db-stop' } } }
+$ui.DbStop.Add_Click({ Stop-Db })
 $ui.Export.Add_Click({
     $job = @{ Kind = 'export'; Close = [bool]$ui.ExportClose.IsChecked; StopDb = [bool]$ui.ExportStop.IsChecked }
     if (-not $job.Close -and -not $job.StopDb) { Add-Job $job; $ui.NavHome.IsChecked = $true; return }
@@ -625,8 +876,8 @@ function Update-History {
     $all = $Sync.Log.ToArray()
     if ($ui.HistoryRows.Tag -eq $all.Count -and $ui.HistoryRows.Children.Count) { return }
     $ui.HistoryRows.Tag = $all.Count; $ui.HistoryRows.Children.Clear()
-    if (-not $all.Count) { $t = New-Part '<TextBlock Foreground="#AAA598" Margin="0,12"/>'; $t.Text = '还没有做过操作。'; [void]$ui.HistoryRows.Children.Add($t) }
-    foreach ($l in $all | Select-Object -Last 200 | Sort-Object Time -Descending) { $r = New-Part '<DockPanel Margin="0,7"><TextBlock Width="92" Foreground="#AAA598"/><TextBlock TextWrapping="Wrap"/></DockPanel>'; $r.Children[0].Text = '{0:HH:mm:ss}' -f $l.Time; $r.Children[1].Text = $l.Text; if ($l.Level -eq 'error') { $r.Children[1].Foreground = Get-Brush 'Bad' }; [void]$ui.HistoryRows.Children.Add($r) }
+    if (-not $all.Count) { $t = New-Part '<TextBlock Foreground="{DynamicResource Soft}" Margin="0,12"/>'; $t.Text = '还没有做过操作。'; [void]$ui.HistoryRows.Children.Add($t) }
+    foreach ($l in $all | Select-Object -Last 200 | Sort-Object Time -Descending) { $r = New-Part '<DockPanel Margin="0,7"><TextBlock Width="92" Foreground="{DynamicResource Soft}"/><TextBlock TextWrapping="Wrap"/></DockPanel>'; $r.Children[0].Text = '{0:HH:mm:ss}' -f $l.Time; $r.Children[1].Text = $l.Text; if ($l.Level -eq 'error') { $r.Children[1].SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'Bad') }; [void]$ui.HistoryRows.Children.Add($r) }
 }
 
 # ---------- 更新 ----------
@@ -641,7 +892,7 @@ function Show-Update {
 function Update-Version {
     $u = $Sync.Update; $ready = $u.State -eq 'ready' -and -not $Sync.Restart
     Set-Show $ui.UpdateCard $ready; if ($ready) { $ui.UpdateText.Text = "新版 $($u.Version) 已经下载好"; $ui.UpdateGo.IsEnabled = -not $Sync.Job }
-    $say = if ($Sync.CheckNow -and $u.State -ne 'loading') { '正在检查' } elseif ($u.State -eq 'loading') { "正在下载 $($u.Version)" } else { '检查更新' }
+    $say = if ($Sync.CheckNow -and $u.State -ne 'loading') { '正在检查' } elseif ($u.State -eq 'loading') { "正在下载 $($u.Version)$(if ($u.Text) { "：$($u.Text)" })" } else { '检查更新' }
     if ($ui.CheckUpdate.Tag -ne $say) { $ui.CheckUpdate.Tag = $say; $ui.CheckUpdate.Inlines.Clear(); [void]$ui.CheckUpdate.Inlines.Add($say) }
 }
 # 更新装好后，等手上的任务都做完再换新窗口。连着两次都空闲才算，免得漏掉刚取出来的任务
@@ -671,9 +922,9 @@ function Update-Window {
     if ($shape -ne $script:Shape) { $script:Shape = $shape; Initialize-Services $snap.Services; if ($snap.Services.Count) { Select-Log ($snap.Services[0].Id) }; Set-Show $ui.NavDb $snap.Db.Used }
     Update-Taskbar $snap
     if ($ui.NavHome.IsChecked) { Update-Home $snap; Update-Steps }
-    else { $ui.LiveText.Text = if ($Sync.Job) { $Sync.Job } else { "$(Get-PlayerCount) 人在线" }; $ui.Clock.Text = '更新于 {0:HH:mm:ss}' -f $snap.Time }
+    else { $ui.LiveText.Text = if ($Sync.Job) { $Sync.Job } else { "$(Get-PlayerCount) 人在线$(if ($script:Todo) { "，$($script:Todo) 个问题" })" }; $ui.LiveDot.Fill = Get-Brush $(if ($Sync.Job) { 'Wait' } elseif ($script:Todo) { 'Bad' } else { 'Good' }); $ui.Clock.Text = '更新于 {0:HH:mm:ss}' -f $snap.Time }
     if ($ui.NavNew.IsChecked) { Update-New }
-    if ($ui.NavLog.IsChecked) { Update-Log }
+    Update-Problems $snap; Update-Sides $snap; Update-Float; if ($ui.NavLog.IsChecked) { Update-Log; Update-One }
     if ($ui.NavMemory.IsChecked) { Update-Memory $snap }
     if ($ui.NavTime.IsChecked) { Update-Times $snap }
     if ($ui.NavDb.IsChecked) { Update-Db $snap }
@@ -698,7 +949,7 @@ function Set-Fit([double]$w, [double]$h) {
     $ui.Root.LayoutTransform = New-Object Windows.Media.ScaleTransform $s, $s
     # Display 模式只适合原尺寸，缩放后字距会乱
     [Windows.Media.TextOptions]::SetTextFormattingMode($ui.Root, $(if ($s -eq 1) { 'Display' } else { 'Ideal' }))
-    [Windows.Shell.WindowChrome]::GetWindowChrome($Window).CaptionHeight = 56 * $s
+    [Windows.Shell.WindowChrome]::GetWindowChrome($Window).CaptionHeight = 42 * $s
 }
 # 窗口不超过屏幕去掉任务栏以后的部分，居中。打开时和分辨率变化时调用
 function Set-WindowSize($area) {
