@@ -184,12 +184,18 @@ function Open-Server([string]$id) {
 # ---------- 总览 ----------
 # 沙盘：玩家、代理、子服、数据库摆在等距的地板上，颜色和连线跟着真实状态变
 # 地板坐标 u 往右下，v 往右上
-$CubeColors = @{ db = '#A9CCFF', '#4B80DC', '#2A4E98', '#E2EDFF'; up = '#FFE27A', '#D8A92A', '#94690F', '#FFF3BF'; people = '#F5F2EA', '#B9B4A7', '#7F7A6D', '#FFFFFF'; starting = '#FFC08E', '#D9793A', '#8F4A1E', '#FFE3CC'; down = '#33322E', '#262521', '#1B1A18', '#56534B' }
+# 每组依次是顶面、左面、右面、棱线。proxy 是代理运行中，gate 是代理正在启动
+$CubeColors = @{
+    up = '#8FE3AE', '#35B06A', '#1C7443', '#D3F7DF'; starting = '#FFE68A', '#E6B422', '#9A710F', '#FFF6CC'; bad = '#FF9C8C', '#DB4A37', '#8E2619', '#FFD8D1'; down = '#5C5A54', '#45433E', '#302F2B', '#807D74'
+    proxy = '#8C7BD8', '#5D4BB0', '#3F2F86', '#CFC4FF'; gate = '#4A4658', '#37344A', '#262336', '#8A83AD'; db = '#A9CCFF', '#4B80DC', '#2A4E98', '#E2EDFF'; people = '#F5F2EA', '#B9B4A7', '#7F7A6D', '#FFFFFF'
+}
 # 浅色底上，停着的和玩家要换一套灰
-$LightCubes = @{ people = '#FFFFFF', '#CFCBC0', '#A5A093', '#FFFFFF'; down = '#E6E3DA', '#CDC9BD', '#B5B0A3', '#F7F5EF' }
-$CubeGlow = @{ db = '#4B80DC'; up = '#FFC93C'; people = '#B9B4A7'; starting = '#FF8A3C' }
-# 能流畅画动画才动：远程桌面和没有显卡的服务器上不动，免得占 CPU
-$Moving = -not $Test -and ([Windows.Media.RenderCapability]::Tier -shr 16) -ge 2 -and [Windows.SystemParameters]::ClientAreaAnimation -and -not [Windows.SystemParameters]::IsRemoteSession
+$LightCubes = @{ people = '#FFFFFF', '#CFCBC0', '#A5A093', '#FFFFFF'; down = '#E6E3DA', '#CDC9BD', '#B5B0A3', '#F7F5EF'; gate = '#D9D4E8', '#B9B2D2', '#9A92BC', '#F3F0FF' }
+$CubeGlow = @{ db = '#4B80DC'; up = '#35B06A'; people = '#B9B4A7'; starting = '#FFC93C'; bad = '#FF4B35'; proxy = '#9B5CFF'; gate = '#9B5CFF' }
+$WireColors = @{ up = '#35B06A'; proxy = '#9B6BFF'; gate = '#9B6BFF'; db = '#5B8FE8'; starting = '#E6B422'; bad = '#DB4A37' }
+# 沙盘的动画是状态的一部分，远程桌面和没有显卡的服务器上也播，只是少画几帧。Windows 服务器版默认关着动画效果，不算用户自己关的
+$Moving = -not $Test -and ($Slide -or (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\ProductOptions' -ErrorAction SilentlyContinue).ProductType -ne 'WinNT')
+$Frames = if (([Windows.Media.RenderCapability]::Tier -shr 16) -ge 2 -and -not [Windows.SystemParameters]::IsRemoteSession) { 24 } else { 12 }
 function Get-Spot([double]$u, [double]$v) { [pscustomobject]@{ X = ($u + $v) * 58; Y = ($u - $v) * 33.5 } }
 function Join-Points($points, [bool]$close) { ('M' + (($points | ForEach-Object { [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0:0.##},{1:0.##}', $_[0], $_[1]) }) -join ' L')) + $(if ($close) { ' Z' }) }
 # 一个方块的三个面和棱线。$s 是半边长，$h 是高，$lift 是离地高度
@@ -201,19 +207,74 @@ function Get-BlockXaml([double]$x, [double]$y, [double]$s, [double]$h, [double]$
     $edge = "$(Join-Points @(@(($x - $a), ($y - $h)), @($x, ($y + $b - $h)), @(($x + $a), ($y - $h))) $false) $(Join-Points @(@($x, ($y + $b - $h)), @($x, ($y + $b))) $false)"
     "<Path Tag=`"L$tag`" Data=`"$left`" $look/><Path Tag=`"R$tag`" Data=`"$right`" $look/><Path Tag=`"T$tag`" Data=`"$top`" $look/><Path Tag=`"E$tag`" Data=`"$edge`" StrokeThickness=`"1.2`" StrokeLineJoin=`"Round`" $look/>"
 }
-# 每种东西的样子：代理是高塔，子服是方块，数据库是三层盘，玩家是四个小人块
+# 长宽可以不一样的方块，中心在 $u、$v
+function Get-BoxXaml([double]$u, [double]$v, [double]$su, [double]$sv, [double]$h, [double]$lift, [string]$look) {
+    $c = foreach ($k in @(-1, 1), @(1, 1), @(1, -1), @(-1, -1)) { $p = Get-Spot ($u + $k[0] * $su) ($v + $k[1] * $sv); , @($p.X, ($p.Y - $lift)) }
+    $t = foreach ($k in $c) { , @($k[0], ($k[1] - $h)) }
+    "<Path Tag=`"L0`" Data=`"$(Join-Points @($t[3], $t[2], $c[2], $c[3]) $true)`" $look/><Path Tag=`"R0`" Data=`"$(Join-Points @($t[1], $t[2], $c[2], $c[1]) $true)`" $look/><Path Tag=`"T0`" Data=`"$(Join-Points $t $true)`" $look/><Path Tag=`"E0`" Data=`"$(Join-Points @($t[3], $t[2], $t[1]) $false) $(Join-Points @($t[2], $c[2]) $false)`" StrokeThickness=`"1`" StrokeLineJoin=`"Round`" $look/>"
+}
+# 竖着立在 u=0 上的一片，从 $v1 到 $v2，离地 $low 到 $high
+function Get-SheetData([double]$v1, [double]$v2, [double]$low, [double]$high) { $a = Get-Spot 0 $v1; $b = Get-Spot 0 $v2; Join-Points @(@($a.X, ($a.Y - $low)), @($b.X, ($b.Y - $low)), @($b.X, ($b.Y - $high)), @($a.X, ($a.Y - $high))) $true }
+# 左面上的指示灯：一小段和底边平行的亮线
+function Get-LampXaml([double]$lift) { "<Path Tag=`"S`" Data=`"$(Join-Points @(@(-23, (3.5 - $lift)), @(-13, (9.3 - $lift))) $false)`" StrokeThickness=`"3`" StrokeStartLineCap=`"Round`" StrokeEndLineCap=`"Round`" IsHitTestVisible=`"False`"/>" }
+# 每种东西的样子：代理是传送门，子服是方块，数据库是三层盘，玩家是四个小人块
 function Get-ShapeXaml([string]$kind, [string]$look) {
     switch ($kind) {
-        'proxy' { Get-BlockXaml 0 0 0.5 80 0 '0' $look }
-        'db' { foreach ($i in 0..2) { Get-BlockXaml 0 0 0.5 13 ($i * 18) '0' $look } }
+        'proxy' {
+            Get-BoxXaml 0 0 0.34 0.78 8 0 $look; Get-BoxXaml 0 0.56 0.17 0.17 62 8 $look
+            "<Path Tag=`"F`" Data=`"$(Get-SheetData -0.4 0.4 8 71)`" $look/>"
+            if (-not $look) { foreach ($k in @(-0.28, 14), @(0.16, 26), @(-0.06, 40), @(0.26, 8)) { "<Path Tag=`"P`" Data=`"$(Get-SheetData $k[0] ($k[0] + 0.08) $k[1] ($k[1] + 6))`" Fill=`"#F6EAFF`" IsHitTestVisible=`"False`"/>" } }
+            Get-BoxXaml 0 -0.56 0.17 0.17 62 8 $look; Get-BoxXaml 0 0 0.17 0.73 15 70 $look
+        }
+        'db' { foreach ($i in 0..2) { Get-BlockXaml 0 0 0.5 13 ($i * 18) '0' $look; if (-not $look) { Get-LampXaml ($i * 18 + 6.5) } } }
         'people' { $n = 0; foreach ($p in @(-0.3, 0.3), @(-0.3, -0.3), @(0.3, 0.3), @(0.3, -0.3)) { $at = Get-Spot $p[0] $p[1]; Get-BlockXaml $at.X $at.Y 0.2 24 0 "$n" $look; $n++ } }
-        default { Get-BlockXaml 0 0 0.5 48 0 '0' $look }
+        default { Get-BlockXaml 0 0 0.5 48 0 '0' $look; if (-not $look) { foreach ($i in 0..2) { Get-LampXaml ($i * 9 + 15) } } }
+    }
+}
+# ---------- 沙盘的动画 ----------
+# 每个方块和每条连线把自己的动画记在 Resources 里，看不见沙盘时一起停掉，不白占 CPU
+$script:Playing = $false
+function New-Swing([double]$from, [double]$to, [double]$long, [double]$wait = 0, [bool]$back = $true) {
+    $a = New-Object Windows.Media.Animation.DoubleAnimation $from, $to, ([Windows.Duration][TimeSpan]::FromSeconds($long)); $a.AutoReverse = $back; $a.RepeatBehavior = 'Forever'
+    # 开始时间放到过去，各个方块就不会同时亮灭
+    $a.BeginTime = [TimeSpan]::FromSeconds(-$wait); if ($back) { $a.EasingFunction = New-Object Windows.Media.Animation.SineEase -Property @{ EasingMode = 'EaseInOut' } }
+    [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, $Frames); $a
+}
+function Add-Move($c, $e, $prop, $a) {
+    if (-not $c.Resources.Contains('moves')) { $c.Resources['moves'] = New-Object Collections.ArrayList }
+    [void]$c.Resources['moves'].Add(@($e, $prop, $a)); if ($script:Playing) { $e.BeginAnimation($prop, $a) }
+}
+function Clear-Moves($c) { if ($c.Resources.Contains('moves')) { foreach ($m in $c.Resources['moves'].ToArray()) { $m[0].BeginAnimation($m[1], $null) }; $c.Resources['moves'].Clear() } }
+function Switch-Motion {
+    $on = $Moving -and $ui.NavHome.IsChecked -and $Window.IsVisible -and $Window.WindowState -ne 'Minimized'
+    if ($on -eq $script:Playing) { return }; $script:Playing = $on
+    foreach ($c in @($Cubes.Values) + @($Wires.Values)) { if ($c.Resources.Contains('moves')) { foreach ($m in $c.Resources['moves'].ToArray()) { $m[0].BeginAnimation($m[1], $(if ($on) { $m[2] } else { $null })) } } }
+}
+# 运行中：指示灯轮流亮，地上荡开一圈。代理的光幕缓亮缓灭，启动时从全暗到全亮。启动和重启的方块明暗起伏，出问题的急闪
+function Start-Cube($c, [string]$state, [int]$lit) {
+    Clear-Moves $c; if (-not $Moving -or $state -eq 'down') { return }
+    $op = [Windows.UIElement]::OpacityProperty; $n = 0; $shift = ([Math]::Abs($c.FindName('N').Text.GetHashCode()) % 30) / 10
+    foreach ($p in $c.Children) {
+        $t = "$($p.Tag)"; if (-not $t) { continue }
+        switch ($t[0]) {
+            'G' { $a = switch ($state) { 'proxy' { New-Swing 1 0.35 2.4 } 'gate' { New-Swing 0 1 1.8 } 'starting' { New-Swing 1 0.2 0.8 } 'bad' { New-Swing 1 0.1 0.4 } default { New-Swing 1 0.55 2.2 $shift } }; Add-Move $c $p $op $a }
+            'F' { if ($state -eq 'proxy') { Add-Move $c $p $op (New-Swing 1 0.4 2.4) } elseif ($state -eq 'gate') { Add-Move $c $p $op (New-Swing 0.05 1 1.8) } }
+            'P' { if ($state -eq 'proxy') { if (-not ($p.RenderTransform -is [Windows.Media.TranslateTransform]) -or $p.RenderTransform.IsFrozen) { $p.RenderTransform = New-Object Windows.Media.TranslateTransform }; $long = 2.6 + 0.5 * ($n % 3); Add-Move $c $p.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) (New-Swing 0 -22 $long ($n * 0.9) $false); Add-Move $c $p $op (New-Swing 0.9 0 $long ($n * 0.9) $false); $n++ } }
+            'S' { if ($state -in 'up', 'db') { Add-Move $c $p $op (New-Swing 1 0.15 0.7 ($shift + 0.45 * (2 - $n))); $n++ } }
+            'O' { if ($state -in 'up', 'db', 'proxy') { $long = 3.2; Add-Move $c $p $op (New-Swing 0.7 0 $long $shift $false); foreach ($q in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { Add-Move $c $p.RenderTransform $q (New-Swing 0.95 1.7 $long $shift $false) } } }
+            default {
+                if ($state -eq 'starting') { Add-Move $c $p $op (New-Swing 1 0.55 0.8) }
+                # 在线的小人轻轻跳
+                elseif ($state -eq 'people' -and [int]"$($t[1])" -lt $lit) { if (-not ($p.RenderTransform -is [Windows.Media.TranslateTransform]) -or $p.RenderTransform.IsFrozen) { $p.RenderTransform = New-Object Windows.Media.TranslateTransform }; Add-Move $c $p.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) (New-Swing 0 -5 0.7 (0.35 * [int]"$($t[1])")) }
+            }
+        }
     }
 }
 function New-Cube([string]$name, [string]$kind) {
-    $c = New-Part ('<Canvas><Ellipse Tag="G" Canvas.Left="-88" Canvas.Top="-51" Width="176" Height="102" IsHitTestVisible="False"/>' + ((Get-ShapeXaml $kind '') -join '') + '<StackPanel Canvas.Left="-70" Canvas.Top="24" Width="140"><TextBlock x:Name="N" HorizontalAlignment="Center" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="D" HorizontalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource SandNote}" Margin="0,1,0,0"/></StackPanel></Canvas>')
-    $c.FindName('N').Text = $name; $c
+    $c = New-Part ('<Canvas><Ellipse Tag="G" Canvas.Left="-88" Canvas.Top="-51" Width="176" Height="102" IsHitTestVisible="False"/>' + $(if ($kind -ne 'people') { "<Path Tag=`"O`" Data=`"$(Join-Points @(@(0, -20.1), @(34.8, 0), @(0, 20.1), @(-34.8, 0)) $true)`" StrokeThickness=`"2`" Opacity=`"0`" IsHitTestVisible=`"False`"><Path.RenderTransform><ScaleTransform/></Path.RenderTransform></Path>" }) + ((Get-ShapeXaml $kind '') -join '') + '<StackPanel Canvas.Left="-70" Canvas.Top="24" Width="140"><TextBlock x:Name="N" HorizontalAlignment="Center" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="D" HorizontalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource SandNote}" Margin="0,1,0,0"/></StackPanel></Canvas>')
+    $c.FindName('N').Text = $name; if ($kind -eq 'proxy') { [Windows.Controls.Canvas]::SetTop($c.FindName('N').Parent, 40) }; $c
 }
+$GateFill = New-Part '<LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1"><GradientStop Color="#E3C8FF" Offset="0"/><GradientStop Color="#A855F7" Offset="0.45"/><GradientStop Color="#6D28D9" Offset="1"/></LinearGradientBrush>'
 # $lit 只对玩家有用：亮几个
 function Set-Cube($c, [string]$state, [string]$detail, [int]$lit = 9) {
     $c.FindName('D').Text = $detail
@@ -222,18 +283,24 @@ function Set-Cube($c, [string]$state, [string]$detail, [int]$lit = 9) {
     foreach ($p in $c.Children) {
         $t = "$($p.Tag)"; if (-not $t) { continue }
         if ($t -eq 'G') { $p.Fill = if ($CubeGlow[$state]) { New-Part "<RadialGradientBrush Opacity=`"0.3`"><GradientStop Color=`"$($CubeGlow[$state])`" Offset=`"0`"/><GradientStop Color=`"$($CubeGlow[$state].Replace('#', '#00'))`" Offset=`"1`"/></RadialGradientBrush>" } else { $null }; continue }
+        $own = $CubeColors[$state]
+        if ($t -eq 'O') { $p.Stroke = if ($CubeGlow[$state]) { $CubeGlow[$state] }; continue }
+        if ($t -eq 'S') { $p.Stroke = $own[3]; Set-Show $p ($state -ne 'down'); continue }
+        if ($t -eq 'P') { Set-Show $p ($state -eq 'proxy'); continue }
+        if ($t -eq 'F') { if ($state -in 'proxy', 'gate') { $p.Fill = $GateFill } else { $p.Fill = $(if ($state -eq 'down') { if ($Theme -eq 'light') { '#C4C0B4' } else { '#38362F' } } else { $own[1] }) }; continue }
         $look = if ([int]"$($t[1])" -lt $lit) { $state } else { 'down' }; $colors = if ($Theme -eq 'light' -and $LightCubes[$look]) { $LightCubes[$look] } else { $CubeColors[$look] }
         if ($t[0] -eq 'E') { $p.Stroke = $colors[3] } else { $p.Fill = $colors['TLR'.IndexOf($t[0])] }
     }
+    Start-Cube $c $state $lit
 }
-# 地上的连线：底下一条暗线，通的时候上面亮起金色
+# 地上的连线：底下一条暗线，通的时候上面亮起那一头的颜色
 function New-Wire($routes, [switch]$Back) {
     $d = ($routes | ForEach-Object { Join-Points @($_ | ForEach-Object { $p = Get-Spot $_[0] $_[1]; , @($p.X, $p.Y) }) $false }) -join ' '
     $w = New-Part "<Canvas><Path Data=`"$d`" Stroke=`"{DynamicResource WireOff}`" StrokeThickness=`"2.5`" StrokeLineJoin=`"Round`"/><Path Data=`"$d`" StrokeThickness=`"2.5`" StrokeLineJoin=`"Round`" StrokeDashArray=`"3 4`" StrokeDashCap=`"Round`"/></Canvas>"
-    if ($Moving) { $a = New-Object Windows.Media.Animation.DoubleAnimation -ArgumentList $(if ($Back) { 0.0 } else { 7.0 }), $(if ($Back) { 7.0 } else { 0.0 }), ([Windows.Duration][TimeSpan]'0:0:1.1'); $a.RepeatBehavior = 'Forever'; [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 24); $w.Children[1].BeginAnimation([Windows.Shapes.Shape]::StrokeDashOffsetProperty, $a) }
+    if ($Moving) { Add-Move $w $w.Children[1] ([Windows.Shapes.Shape]::StrokeDashOffsetProperty) $(if ($Back) { New-Swing 0 7 1.1 0 $false } else { New-Swing 7 0 1.1 0 $false }) }
     $w
 }
-function Set-Wire($w, [string]$state) { if ($w.Tag -ne $state) { $w.Tag = $state; $w.Children[1].Stroke = switch ($state) { 'up' { '#E0B02E' } 'db' { '#5B8FE8' } 'starting' { '#D9793A' } default { 'Transparent' } } } }
+function Set-Wire($w, [string]$state) { if ($w.Tag -ne $state) { $w.Tag = $state; $w.Children[1].Stroke = if ($WireColors[$state]) { $WireColors[$state] } else { 'Transparent' } } }
 # 摆好所有东西。$nodes 每项是 名字, 种类, u, v
 function Show-Scene($canvas, $nodes, $wires, [scriptblock]$make) {
     $spots = @($nodes | ForEach-Object { Get-Spot $_[2] $_[3] }); $x = $spots | Measure-Object X -Minimum -Maximum; $y = $spots | Measure-Object Y -Minimum -Maximum
@@ -283,7 +350,37 @@ function Initialize-Sides($list) {
         }
     }
 }
-function Get-StateBrush($s) { Get-Brush $(if ($s.State -eq 'up') { 'Good' } elseif ($s.State -eq 'starting' -or $s.Problem) { 'Wait' } elseif ($s.Plan.Rest) { 'Off' } else { 'Bad' }) }
+# ---------- 每个服务现在的样子 ----------
+# up 运行，down 停着，starting 正在启动或重启，bad 出了问题。沙盘、列表和左边栏都用它
+$Looks = @{}; $LookNotes = @{}; $SeenUp = @{}; $Crashed = @{}
+# 日志末尾有没有正常关闭的记录
+function Test-CleanStop([string]$dir) {
+    try {
+        $f = New-Object IO.FileStream (Join-Path $dir 'logs\latest.log'), 'Open', 'Read', 'ReadWrite, Delete'
+        try { $n = [int][Math]::Min($f.Length, 32768); [void]$f.Seek(-$n, 'End'); $b = New-Object byte[] $n; $n = $f.Read($b, 0, $n); [Text.Encoding]::UTF8.GetString($b, 0, $n) -match 'Stopping (the )?server|Shutting down the proxy' } finally { $f.Close() }
+    } catch { $true }
+}
+function Update-Looks($snap) {
+    $steps = $Sync.Steps.ToArray(); $busy = [bool]$Sync.Job
+    foreach ($s in $snap.Services) {
+        $id = $s.Id; $open = $steps | Where-Object Name -in $s.Name, "启动$($s.Name)" | Select-Object -Last 1; $shut = $steps | Where-Object Name -eq "关闭$($s.Name)" | Select-Object -Last 1
+        $look = $s.State; $note = ''
+        if ($busy -and $shut -and $open -and $shut.State -ne 'wait' -and $open.State -in 'wait', 'run') { $look = 'starting'; $note = '正在重启' }
+        elseif ($s.State -eq 'starting' -or ($busy -and $open.State -eq 'run')) { $look = 'starting'; $note = '正在启动' }
+        elseif ($s.State -eq 'up') {
+            $SeenUp[$id] = $true; $Crashed.Remove($id)
+            if ($s.Problem) { $look = 'bad'; $note = '需要处理' } elseif ($s.Kind -eq 'proxy' -and $Sync.Doors.Java -in 'blocked', 'down') { $look = 'bad'; $note = '玩家连不上' }
+        }
+        else {
+            # 刚才还在运行，没有人关它，日志里也没有正常关闭的记录，就是崩了
+            if ($SeenUp[$id]) { $SeenUp.Remove($id); if (-not $busy -and $s.Kind -ne 'console' -and -not $s.Plan.Rest -and -not (Test-CleanStop $s.Dir)) { $Crashed[$id] = $true } }
+            if ($Crashed[$id]) { $look = 'bad'; $note = '意外停止' } elseif ($open.State -eq 'fail') { $look = 'bad'; $note = '启动失败' } elseif ($s.Problem) { $look = 'bad'; $note = '需要处理' }
+        }
+        $Looks[$id] = $look; $LookNotes[$id] = $note
+    }
+    $Looks.db = if ($busy -and ($steps | Where-Object { $_.Name -in '数据库', '启动数据库' -and $_.State -eq 'run' }) -and -not $snap.Db.Up) { 'starting' } elseif ($snap.Db.Up) { 'up' } else { 'down' }
+}
+function Get-StateBrush($s) { Get-Brush $(switch ($Looks[$s.Id]) { 'up' { 'Good' } 'starting' { 'Wait' } 'bad' { 'Bad' } default { 'Off' } }) }
 function Update-Sides($snap) {
     $all = @($snap.Services) + @(if ($snap.Db.Used) { [pscustomobject]@{ Id = 'db'; Name = '数据库'; Kind = 'db'; State = $(if ($snap.Db.Up) { 'up' } else { 'down' }) } })
     foreach ($s in $all) {
@@ -525,19 +622,18 @@ function Update-Home($snap) {
 
     $proxy = $list | Where-Object Kind -eq 'proxy'
     Set-Cube $Cubes.people $(if ($players) { 'people' } else { 'down' }) "$players 人在线" ([Math]::Min(4, $players))
-    if ($proxy) { Set-Cube $Cubes.proxy $proxy.State ":$($proxy.Port)" }
-    foreach ($b in $list | Where-Object Kind -eq 'backend') { if ($Cubes[$b.Id]) { Set-Cube $Cubes[$b.Id] $b.State ":$($b.Port)" } }
-    if ($Cubes.backends) { $bs = @($list | Where-Object Kind -eq 'backend'); $n = @($bs | Where-Object State -eq 'up').Count; Set-Cube $Cubes.backends $(if ($n -eq $bs.Count) { 'up' } elseif ($n) { 'starting' } else { 'down' }) "$n 个在运行" }
-    if ($Cubes.db) { Set-Cube $Cubes.db $(if ($snap.Db.Up) { 'db' } else { 'down' }) ":$($snap.Db.Port)" }
+    if ($proxy) { $k = $Looks[$proxy.Id]; Set-Cube $Cubes.proxy $(switch ($k) { 'up' { 'proxy' } 'starting' { 'gate' } default { $k } }) $(if ($LookNotes[$proxy.Id]) { $LookNotes[$proxy.Id] } else { ":$($proxy.Port)" }) }
+    foreach ($b in $list | Where-Object Kind -eq 'backend') { if ($Cubes[$b.Id]) { Set-Cube $Cubes[$b.Id] $Looks[$b.Id] $(if ($LookNotes[$b.Id]) { $LookNotes[$b.Id] } else { ":$($b.Port)" }) } }
+    if ($Cubes.backends) { $bs = @($list | Where-Object Kind -eq 'backend'); $n = @($bs | Where-Object State -eq 'up').Count; Set-Cube $Cubes.backends $($all = @($bs | ForEach-Object { $Looks[$_.Id] }); if ($all -contains 'bad') { 'bad' } elseif ($all -contains 'starting') { 'starting' } elseif ($n) { 'up' } else { 'down' }) "$n 个在运行" }
+    if ($Cubes.db) { Set-Cube $Cubes.db $(if ($Looks.db -eq 'up') { 'db' } else { $Looks.db }) ":$($snap.Db.Port)" }
     foreach ($k in @($Wires.Keys)) { Set-Wire $Wires[$k] ($Cubes[$k].Tag -replace '\d+\w*$') }
 
     foreach ($s in $list) {
         $r = $Rows[$s.Id]; $on = $s.State -eq 'up'; Set-Show $r (-not ($raw -and $s.Kind -eq 'backend'))
-        $r.FindName('Dot').Fill = Get-Brush $(switch ($s.State) { 'up' { 'Good' } 'starting' { 'Wait' } default { 'Bad' } })
+        $r.FindName('Dot').Fill = Get-StateBrush $s
         $r.FindName('State').Text = $(switch ($s.State) { 'up' { '运行中' } 'starting' { '正在启动' } default { '没有运行' } }) + "，端口 $($s.Port)"
         if ($s.Plan.On) { $r.FindName('State').Text += if ($s.Plan.Until) { "，$(Format-When $s.Plan.Until (Get-Beijing)) 关服" } elseif ($s.Plan.Next) { "，$(Format-When $s.Plan.Next (Get-Beijing)) 开放" } else { '，开放时间已结束' } }
-        if ($s.Plan.Rest -and -not $on -and $s.State -ne 'starting') { $r.FindName('Dot').Fill = Get-Brush 'Off' }
-        if ($s.Problem) { $r.FindName('State').Text = $s.Problem; if (-not $on) { $r.FindName('Dot').Fill = Get-Brush 'Wait' } }
+        if ($s.Problem) { $r.FindName('State').Text = $s.Problem }
         $r.FindName('State').Foreground = Get-Brush $(if ($s.Problem) { 'Wait' } else { 'Soft' })
         $r.FindName('Players').Text = if ($on -and $s.Kind -ne 'console') { "$($s.Online) / $($s.Max)" } else { '' }
         $r.FindName('Memory').Text = if ($on) { Format-Gb $s.Memory } else { '' }
@@ -948,7 +1044,7 @@ function Update-All {
     # velocity.toml 增删子服后重新生成
     $shape = "$($snap.Db.Used)|" + (($snap.Services | ForEach-Object { "$($_.Id):$($_.Port)" }) -join ',')
     if ($shape -ne $script:Shape) { $script:Shape = $shape; Initialize-Services $snap.Services; if ($snap.Services.Count) { Select-Log ($snap.Services[0].Id) }; Set-Show $ui.NavDb $snap.Db.Used }
-    Update-Taskbar $snap
+    Update-Looks $snap; Switch-Motion; Update-Taskbar $snap
     if ($ui.NavHome.IsChecked) { Update-Home $snap; Update-Steps }
     else { $ui.LiveText.Text = if ($Sync.Job) { $Sync.Job } else { "$(Get-PlayerCount) 人在线$(if ($script:Todo) { "，$($script:Todo) 个问题" })" }; $ui.LiveDot.Fill = Get-Brush $(if ($Sync.Job) { 'Wait' } elseif ($script:Todo) { 'Bad' } else { 'Good' }); $ui.Clock.Text = '更新于 {0:HH:mm:ss}' -f $snap.Time }
     if ($ui.NavNew.IsChecked) { Update-New }
