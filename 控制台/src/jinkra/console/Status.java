@@ -30,6 +30,7 @@ final class Status {
     private final Map<Long, long[]> cpu = new HashMap<>();
     private final Deque<Map<String, Object>> history = new ArrayDeque<>();
     private static final Pattern LOAD = Pattern.compile("memory=([\\d.]+)/([\\d.]+) cpu=([\\d.]+) upload=([\\d.]+) tps=([\\d.]+) mspt=([\\d.]+)");
+    private static final Pattern CLOSED = Pattern.compile("Stopping (the )?server|Shutting down the proxy");
     private final Object loadLock = new Object();
     private Map<String, Object> load;
     private long loadAt;
@@ -152,6 +153,7 @@ final class Status {
             m.put("joined", s.joined());
             m.put("problem", s.problem());
             m.put("players", List.of());
+            if (!(boolean) m.get("up") && !s.blocked()) m.put("state", halted(s.dir()));
             list.add(m);
         }
         // 一个子服卡住不拖慢其他的
@@ -177,7 +179,11 @@ final class Status {
         history.add(point);
         while ((long) history.peek().get("time") < now - KEEP) history.poll();
         all.put("time", now);
-        if (layout.proxy() != null) all.put("proxy", process(ports.get(layout.proxyPort()), memory));
+        if (layout.proxy() != null) {
+            Map<String, Object> m = process(ports.get(layout.proxyPort()), memory);
+            if (!(boolean) m.get("up")) m.put("state", halted(layout.proxy()));
+            all.put("proxy", m);
+        }
         all.put("servers", list);
         if (layout.proxy() != null) all.put("entrance", entrance.get(ports.containsKey(layout.proxyPort())));
         Layout.Database db = layout.database();
@@ -188,6 +194,20 @@ final class Status {
         all.put("disk", Map.of("used", disk.getTotalSpace() - disk.getUsableSpace(), "total", disk.getTotalSpace()));
         all.put("history", List.copyOf(history));
         last = all;
+    }
+
+    /** 端口没开的服务是什么情况：stopped 正常关着，starting 正在启动，crashed 意外停止。只看日志末尾。 */
+    static String halted(Path dir) {
+        Path file = dir.resolve("logs/latest.log");
+        try (var in = Files.newByteChannel(file)) {
+            in.position(Math.max(0, in.size() - 32768));
+            String tail = new String(java.nio.channels.Channels.newInputStream(in).readAllBytes(), StandardCharsets.UTF_8);
+            if (tail.isBlank() || CLOSED.matcher(tail).find()) return "stopped";
+            // 启动时插件可能几十秒不写日志，多等一会儿再算出问题
+            return System.currentTimeMillis() - Files.getLastModifiedTime(file).toMillis() < 90_000 ? "starting" : "crashed";
+        } catch (IOException e) {
+            return "stopped";
+        }
     }
 
     /** 向一个子服问在线玩家、TPS 和每刻耗时。 */

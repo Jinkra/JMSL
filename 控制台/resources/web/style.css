@@ -162,13 +162,34 @@ main.page { width: 100%; max-width: 1280px; margin: 0 auto; padding: 26px 28px 8
 .sand svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .sand text { paint-order: stroke; stroke: var(--sand); stroke-width: 4; stroke-linejoin: round; fill: var(--sand-ink); font-size: 15px; font-weight: 600; text-anchor: middle; } .sand .note { fill: var(--sand-note); font-size: 13px; font-weight: 400; } .sand .name { pointer-events: none; }
 .sand .floor { fill: none; stroke: var(--sand-line); }
-.wire { fill: none; stroke: #e0ad36; stroke-width: 2.2; stroke-linejoin: round; stroke-dasharray: 7 5; animation: flow 1.1s linear infinite; }
-.wire.wait { stroke: #dc7a3c; } .wire.db { stroke: #5b8fe6; } .wire.off { stroke: var(--wire-off); animation: none; } .wire.back { animation-direction: reverse; }
+.wire { fill: none; stroke: #35b06a; stroke-width: 2.2; stroke-linejoin: round; stroke-dasharray: 7 5; animation: flow 1.1s linear infinite; }
+.wire.wait { stroke: #e6b422; } .wire.bad { stroke: #db4a37; } .wire:is(.proxy, .gate) { stroke: #9b6bff; } .wire.db { stroke: #5b8fe6; } .wire.off { stroke: var(--wire-off); animation: none; } .wire.back { animation-direction: reverse; }
 @keyframes flow { from { stroke-dashoffset: 12; } }
 .node .cube { transition: transform .22s cubic-bezier(.2, .8, .3, 1); } .node[role=button] { cursor: pointer; } .node[role=button]:is(:hover, :focus-visible) .cube { transform: translateY(-7px); } .node:focus { outline: none; }
 .cube .t { fill: #ffe27a; } .cube .l { fill: #d9a92a; } .cube .r { fill: #9a7213; } .cube .e { fill: none; stroke: #fff6d3; stroke-width: 1.2; }
-.cube.off .t { fill: #33322e; } .cube.off .l { fill: #262521; } .cube.off .r { fill: #1b1a18; } .cube.off .e { stroke: #56534b; }
-.cube.wait .t { fill: #ffc08f; } .cube.wait .l { fill: #d2773a; } .cube.wait .r { fill: #8c4a1e; }
+.cube.up .t { fill: #8fe3ae; } .cube.up .l { fill: #35b06a; } .cube.up .r { fill: #1c7443; } .cube.up .e { stroke: #d3f7df; }
+.cube.off .t { fill: #5c5a54; } .cube.off .l { fill: #45433e; } .cube.off .r { fill: #302f2b; } .cube.off .e { stroke: #807d74; }
+.cube.wait .t { fill: #ffe68a; } .cube.wait .l { fill: #e6b422; } .cube.wait .r { fill: #9a710f; } .cube.wait .e { stroke: #fff6cc; }
+.cube.bad .t { fill: #ff9c8c; } .cube.bad .l { fill: #db4a37; } .cube.bad .r { fill: #8e2619; } .cube.bad .e { stroke: #ffd8d1; }
+.cube.proxy .t { fill: #8c7bd8; } .cube.proxy .l { fill: #5d4bb0; } .cube.proxy .r { fill: #3f2f86; } .cube.proxy .e { stroke: #cfc4ff; }
+.cube.gate .t { fill: #4a4658; } .cube.gate .l { fill: #37344a; } .cube.gate .r { fill: #262336; } .cube.gate .e { stroke: #8a83ad; }
+/* 指示灯、传送门的光幕和光点、地上荡开的圈 */
+.cube .s { fill: none; stroke: #d3f7df; stroke-width: 2.4; stroke-linecap: round; } .cube.db .s { stroke: #e2edff; } .cube.wait .s { stroke: #fff6cc; } .cube.bad .s { stroke: #ffd8d1; } .cube.off .s { display: none; }
+.cube .veil { fill: #a855f7; } .cube.off .veil { fill: #38362f; } .cube.bad .veil { fill: #db4a37; } .cube .spark { display: none; fill: #f6eaff; } .cube.proxy .spark { display: inline; }
+.ring { fill: none; stroke: #35b06a; stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; } .ring.db { stroke: #4b80dc; } .ring.proxy { stroke: #9b5cff; }
+.cube:is(.up, .db) .s { animation: dim .7s ease-in-out infinite alternate; --low: .15; }
+.ring { animation: spread 3.2s linear var(--shift) infinite; }
+.node .glow { animation: dim 2.2s ease-in-out var(--shift) infinite alternate; --low: .55; }
+.node.proxy .glow, .cube.proxy .veil { animation: dim 2.4s ease-in-out infinite alternate; --low: .4; }
+.node.gate .glow, .cube.gate .veil { animation: dim 1.8s ease-in-out infinite alternate-reverse; --low: .05; }
+.node.wait .glow, .cube.wait { animation: dim .8s ease-in-out infinite alternate; --low: .5; }
+.node.bad .glow { animation: dim .4s ease-in-out infinite alternate; --low: .1; }
+.cube.proxy .spark { animation: rise-up 2.6s linear infinite; }
+.cube.people .hop { animation: hop .7s ease-in-out infinite alternate; }
+@keyframes dim { to { opacity: var(--low); } }
+@keyframes spread { from { opacity: .7; transform: scale(.95); } to { opacity: 0; transform: scale(1.6); } }
+@keyframes rise-up { from { opacity: .9; } to { opacity: 0; transform: translateY(-19px); } }
+@keyframes hop { to { transform: translateY(-5px); } }
 .cube.people .t { fill: #f5f2ea; } .cube.people .l { fill: #b9b4a6; } .cube.people .r { fill: #7c776b; }
 .cube.db .t { fill: #9cc4ff; } .cube.db .l { fill: #4b80dc; } .cube.db .r { fill: #294b92; } .cube.db .e { stroke: #e2edff; }
 .metric .row { align-items: baseline; }
@@ -368,7 +389,8 @@ dialog[open] { animation: pop .24s cubic-bezier(.2, .75, .25, 1); } dialog[open]
   .top button { padding-inline: 11px; } .metric .row { white-space: nowrap; } .metric h2 { overflow: hidden; text-overflow: ellipsis; }
 }
 /* 浅底上，停着的、玩家和登录页的底座换一套灰 */
-:root:not([data-theme=dark]) .cube.off .t { fill: #e6e3da; } :root:not([data-theme=dark]) .cube.off .l { fill: #cdc9bd; } :root:not([data-theme=dark]) .cube.off .r { fill: #b5b0a3; } :root:not([data-theme=dark]) .cube.off .e { stroke: #f7f5ef; }
+:root:not([data-theme=dark]) .cube.off .t { fill: #e6e3da; } :root:not([data-theme=dark]) .cube.off .l { fill: #cdc9bd; } :root:not([data-theme=dark]) .cube.off .r { fill: #b5b0a3; } :root:not([data-theme=dark]) .cube.off .e { stroke: #f7f5ef; } :root:not([data-theme=dark]) .cube.off .veil { fill: #c4c0b4; }
+:root:not([data-theme=dark]) .cube.gate .t { fill: #d9d4e8; } :root:not([data-theme=dark]) .cube.gate .l { fill: #b9b2d2; } :root:not([data-theme=dark]) .cube.gate .r { fill: #9a92bc; } :root:not([data-theme=dark]) .cube.gate .e { stroke: #f3f0ff; }
 :root:not([data-theme=dark]) .cube.people .t { fill: #ffffff; } :root:not([data-theme=dark]) .cube.people .l { fill: #cfcbc0; } :root:not([data-theme=dark]) .cube.people .r { fill: #a5a093; } :root:not([data-theme=dark]) .cube.people .e { stroke: #ffffff; }
 :root:not([data-theme=dark]) .login .mid .t { fill: #ddd9ce; } :root:not([data-theme=dark]) .login .mid .l { fill: #c9c5b8; } :root:not([data-theme=dark]) .login .mid .r { fill: #b3ae9f; } :root:not([data-theme=dark]) .login .mid .e { stroke: #f2efe6; }
 :root:not([data-theme=dark]) .login .base .t { fill: #eeebe2; } :root:not([data-theme=dark]) .login .base .l { fill: #e2dfd4; } :root:not([data-theme=dark]) .login .base .r { fill: #d5d1c5; } :root:not([data-theme=dark]) .login .base .e { stroke: #ccc7b9; }
