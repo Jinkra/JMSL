@@ -1,40 +1,50 @@
 <p align="center">
-  <img src="images/banner.png" alt="JMSL：把子服放进文件夹，点一次，群组服就搭好了">
+  <img src="images/ui/zh-CN/hero.svg" width="100%" alt="JMSL：把子服放进文件夹，点一次，群组服就搭好了">
 </p>
 
 <p align="center">
-  <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=%E7%89%88%E6%9C%AC&color=ffda4d&labelColor=141413" alt="最新版本"></a>
-  <a href="https://github.com/Jinkra/JMSL/releases"><img src="https://img.shields.io/github/downloads/Jinkra/JMSL/total?label=%E4%B8%8B%E8%BD%BD&color=63d392&labelColor=141413" alt="下载次数"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server-9cc0ff?labelColor=141413" alt="Windows 10、11、Server">
-  <img src="https://img.shields.io/badge/Java-25%2B-ffa05c?labelColor=141413" alt="Java 25 以上">
-  <img src="https://img.shields.io/badge/Velocity-Paper%20%7C%20Purpur%20%7C%20Leaf-aaa598?labelColor=141413" alt="Velocity 代理，Paper 系子服">
+  <b>简体中文</b> · <a href="README.en.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a>
 </p>
 
 <p align="center">
-  <a href="#快速开始"><b>快速开始</b></a> ·
-  <a href="#一键部署">一键部署</a> ·
-  <a href="#性能">性能</a> ·
-  <a href="#定时开放">定时开放</a> ·
-  <a href="#连接状态">连接状态</a> ·
-  <a href="#远程控制面板">远程控制面板</a> ·
-  <a href="#常见问题">常见问题</a> ·
-  <a href="#从源码编译">从源码编译</a>
+  <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="images/ui/zh-CN/btn-download.svg" width="200" alt="下载最新版"></a>
+  <a href="#快速开始"><img src="images/ui/zh-CN/btn-start.svg" width="200" alt="快速开始"></a>
+  <a href="https://github.com/Jinkra/JMSL/issues"><img src="images/ui/zh-CN/btn-issue.svg" width="200" alt="反馈问题"></a>
 </p>
 
-JMSL 是 Windows 上的 Minecraft 群组服部署器。把几个子服的文件夹放在一起，点“一键部署”，它会搭好 Velocity 代理、分配端口、接通跨版本和基岩版，再按顺序启动。之后的启停、内存、定时开放和远程管理也都用它。
+<p align="center">
+  <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=%E7%89%88%E6%9C%AC&color=ffda4d&labelColor=141413&style=flat-square" alt="版本"></a>
+  <a href="https://github.com/Jinkra/JMSL/releases"><img src="https://img.shields.io/github/downloads/Jinkra/JMSL/total?label=%E4%B8%8B%E8%BD%BD&color=63d392&labelColor=141413&style=flat-square" alt="下载"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server-9cc0ff?color=9cc0ff&labelColor=141413&style=flat-square" alt="Windows 10, 11, Server">
+  <img src="https://img.shields.io/badge/Java-25%2B-ffa05c?color=ffa05c&labelColor=141413&style=flat-square" alt="Java 25+">
+  <img src="https://img.shields.io/badge/Velocity-Paper%20%7C%20Purpur%20%7C%20Leaf-aaa598?color=aaa598&labelColor=141413&style=flat-square" alt="Velocity, Paper, Purpur, Leaf">
+</p>
 
-| 功能 | 说明 |
-| --- | --- |
-| **一键部署** | 自动识别子服和大厅，配好代理、转发密钥、端口和防火墙。可以反复运行，加新子服也是点这一下 |
-| **自动调优** | 按 CPU、内存、插件数和在线高峰分配资源。卡顿时降低视距和模拟距离，空闲后恢复 |
-| **动态内存** | 子服运行中按实际占用伸缩内存，不用重启 |
-| **定时开放** | 到点自动开服，关服前提醒，把玩家送回大厅再关 |
-| **平滑重启** | 重启子服时玩家先去大厅，启动好再送回来 |
-| **连接状态** | 从外网地址检查 Java 版和基岩版玩家现在能不能连上，断了会写明原因 |
-| **检查更新** | 自动从 GitHub 下载新版并校验，点一下就装好，不用停服 |
-| **远程控制面板** | 在浏览器里管理所有子服：控制台、玩家、权限组、配置、备份和操作记录 |
+JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 代理、分配端口、接通跨版本和基岩版，再按顺序启动。之后的启停、内存、定时开放和远程管理也都用它。
+
+<p align="center">
+  <a href="#一键部署"><img src="images/ui/zh-CN/card-deploy.svg" width="400" alt="一键部署：认出子服和大厅，配好代理、端口和防火墙。加新子服也点这一下"></a>
+  <a href="#性能"><img src="images/ui/zh-CN/card-tune.svg" width="400" alt="自动调优：按机器配置和在线高峰分配资源，卡顿时降视距，空闲后恢复"></a>
+  <a href="#性能"><img src="images/ui/zh-CN/card-memory.svg" width="400" alt="动态内存：子服运行中按实际占用伸缩内存，不用重启"></a>
+  <a href="#定时开放"><img src="images/ui/zh-CN/card-clock.svg" width="400" alt="定时开放：到点自动开服，关服前提醒，把玩家送回大厅再关"></a>
+  <a href="#一键部署"><img src="images/ui/zh-CN/card-restart.svg" width="400" alt="平滑重启：重启子服时玩家先去大厅，启动好再送回来"></a>
+  <a href="#连接状态"><img src="images/ui/zh-CN/card-link.svg" width="400" alt="连接状态：检查 Java 版和基岩版玩家能不能连上，断了会写明原因"></a>
+  <a href="#更新"><img src="images/ui/zh-CN/card-update.svg" width="400" alt="检查更新：自动下载新版并校验，你点一下才安装，不用停服"></a>
+  <a href="#远程控制面板"><img src="images/ui/zh-CN/card-panel.svg" width="400" alt="远程控制面板：在浏览器里管理所有子服、玩家、权限组、配置和备份"></a>
+</p>
+
+<p align="center">
+  <a href="#快速开始">快速开始</a> · <a href="#工作方式">工作方式</a> · <a href="#一键部署">一键部署</a> · <a href="#性能">性能</a> · <a href="#定时开放">定时开放</a> · <a href="#连接状态">连接状态</a><br>
+  <a href="#远程控制面板">远程控制面板</a> · <a href="#端口和文件">端口和文件</a> · <a href="#更新">更新</a> · <a href="#常见问题">常见问题</a> · <a href="#已知限制">已知限制</a> · <a href="#从源码编译">从源码编译</a>
+</p>
 
 ## 快速开始
+
+<p align="center">
+  <img src="images/ui/zh-CN/step-1.svg" width="264" alt="1. 下载并解压">
+  <img src="images/ui/zh-CN/step-2.svg" width="264" alt="2. 放入子服">
+  <img src="images/ui/zh-CN/step-3.svg" width="264" alt="3. 点一键部署">
+</p>
 
 **你需要**：64 位的 Windows 10、11 或 Windows Server；能联网；Paper 系的服务端核心（Paper、Purpur、Leaf 等），1.13 以上。
 
@@ -67,25 +77,20 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。把几个子服的文件�
 
 ## 工作方式
 
-```mermaid
-flowchart LR
-    J["Java 版玩家"] -->|"TCP 25565"| V
-    B["基岩版玩家"] -->|"19132"| V
-    subgraph G["同一台 Windows 机器"]
-        V["Velocity 代理"] -->|"modern 转发"| S["大厅和各个子服<br/>只监听 127.0.0.1"]
-        D["部署器窗口<br/>启停、内存、定时开放"] -.-> S
-        P["远程控制面板"] -.->|"RCON"| S
-    end
-    W["管理员的浏览器"] -->|"HTTPS 8768"| P
-```
+<p align="center">
+  <img src="images/ui/zh-CN/arch.svg" width="100%" alt="工作方式">
+</p>
 
-部署器和面板也管理代理，图里省略了这两条线。子服只监听 `127.0.0.1`，并且只接受带转发密钥的连接，外人不能绕过代理直接进子服。
+子服只监听 `127.0.0.1`，并且只接受带转发密钥的连接，外人不能绕过代理直接进子服。部署器和面板也管理代理，图里省略了这两条线。
 
 关掉部署器窗口不影响正在运行的服务器，但动态内存、优先级调整和定时开放会暂停。
 
 ## 一键部署
 
 ![一键部署完成](images/deploy.png)
+
+<details>
+<summary><b>这一下具体做了什么</b></summary>
 
 | 步骤 | 做什么 |
 | --- | --- |
@@ -96,6 +101,8 @@ flowchart LR
 | 安装环境 | 缺 Java 25 或需要 PostgreSQL 时安装，并放行防火墙 |
 | 分配内存 | 按这台机器的配置算出每个子服的内存 |
 | 启动 | 按顺序启动数据库、子服、代理和控制面板 |
+
+</details>
 
 - **下载只走官方接口**：代理和插件来自 PaperMC、GeyserMC 和 Hangar，逐个核对 SHA-256，不一致就不用。
 - **可以放心重复运行**：已经配好的不动。第一次改动 `velocity.toml`、`server.properties` 这类现有配置前，会在旁边留一份 `.部署前` 备份。
@@ -204,7 +211,6 @@ flowchart LR
 
 > [!TIP]
 > 忘记密码时，在服务器上删掉 `console/data/account.json`，刷新页面就能重新设置。修改密码在面板左下角的钥匙图标。
-
 
 除了控制台，每一页都把所有子服放在一起，不用来回切换。
 
@@ -349,6 +355,9 @@ flowchart LR
 
 ## 从源码编译
 
+<details>
+<summary><b>编译步骤、改成自己的版本、目录说明</b></summary>
+
 需要 Windows 和 JDK 25 以上。JDK 装在 `C:\Program Files\Eclipse Adoptium`，或放在仓库根目录的 `openjdk-26`。
 
 仓库里不含第三方文件，先按下面的位置放好：
@@ -389,6 +398,8 @@ powershell -ExecutionPolicy Bypass -File 部署器\build.ps1
 | [`控制台/`](控制台) | 远程控制面板，Java，只依赖 Gson 和 PostgreSQL 驱动。见 [使用说明](控制台/使用说明.md) |
 | [`控制台/proxy-plugin/`](控制台/proxy-plugin) | JinkraConsole，代理插件：执行面板和部署器发给代理的命令，不开端口 |
 | [`控制台/test/`](控制台/test) | 面板的登录、权限和功能测试 |
+
+</details>
 
 ## 反馈
 
