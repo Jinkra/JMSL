@@ -5,7 +5,7 @@
 <p align="center">Windows 上的 Minecraft 群组服部署器，附带网页控制面板。<br>面板用 <a href="https://slatt.cn">slatt.cn</a> 账号登录，只有站务能进。</p>
 
 > [!NOTE]
-> 这个版本只给 SLATT 团队用。不是 SLATT 站务的话登录不了面板，请用 [JMSL 公共版](https://github.com/Jinkra/JMSL)，它用自己设置的账号密码登录。
+> 这个版本只给 SLATT 团队用。不是 SLATT 站务的话登录不了面板，其他人请用 [JMSL 公共发行版](https://github.com/Jinkra/JMSL)，它用自己设置的账号密码登录。
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/home-dark.png"><img src="images/home.png" alt="部署器总览"></picture>
 
