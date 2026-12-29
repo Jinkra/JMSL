@@ -21,12 +21,12 @@ function Get-McStatus([int]$port) { $s = Get-Services | Where-Object { $_.Port -
 function Add-FakeLog([string]$dir, [string]$text) { [IO.File]::AppendAllText((Join-Path $dir 'logs\latest.log'), ('[{0:HH:mm:ss}] [Server thread/INFO]: {1}' -f (Get-Date), $text) + "`n", (New-Object Text.UTF8Encoding $false)) }
 function Invoke-Rcon([string]$dir, [string]$command) {
     Add-FakeLog $dir ($command -replace '^say (§.)?', '[Rcon] ' -replace '§.', '')
-    if ($command -eq 'stop') { Set-FakeDown (Split-Path $dir -Leaf) }
+    if ($command -eq 'stop') { Add-FakeLog $dir 'Stopping server'; Set-FakeDown (Split-Path $dir -Leaf) }
     if ($command -match 'list$') { $id = Split-Path $dir -Leaf; $who = @(if ($id -eq 'lobby') { 'Jinkra', 'StarRiver', 'Maple_Leaf', 'Time_Keeper_', 'PixelFox', 'SnowLantern', 'MoonCake' } elseif ($id -eq 'survival') { 'Alex_Wu', 'RedFox', 'StarRiver', 'Tea_Egg', 'BlueWhale' }) | Where-Object { -not $Fake.Away -or $id -eq 'lobby' -or $Fake.Away -ne $id }; if ($id -eq 'lobby' -and $Fake.Away) { $who += 'Alex_Wu', 'RedFox', 'StarRiver', 'Tea_Egg', 'BlueWhale' }; return "There are $($who.Count) of a max of 66 players online: $($who -join ', ')" }
     if ($command -eq 'tps') { return 'TPS from last 5s, 1m, 5m, 15m: 20.0, 20.0, 19.9, 20.0' }
     '演示模式，没有真的执行'
 }
-function Send-ProxyCommand([string]$command) { Add-FakeLog $Root $command; if ($command -eq 'shutdown') { Set-FakeDown 'proxy' }; if ($command -match '^send (\S+) (\S+)$') { $Fake.Away = if ($Matches[2] -eq 'lobby') { 'survival' } else { $null } } }
+function Send-ProxyCommand([string]$command) { Add-FakeLog $Root $command; if ($command -eq 'shutdown') { Add-FakeLog $Root 'Shutting down the proxy...'; Set-FakeDown 'proxy' }; if ($command -match '^send (\S+) (\S+)$') { $Fake.Away = if ($Matches[2] -eq 'lobby') { 'survival' } else { $null } } }
 function Get-HostInfo { @{ Cpu = 0.18 + (Get-Random -Maximum 80) / 1000; MemTotal = 24GB; MemUsed = 2.6GB + (@(Get-Services | Where-Object { (Get-Fake $_.Id).Up } | ForEach-Object { (Get-Fake $_.Id).Memory }) | Measure-Object -Sum).Sum * 1GB + (Get-Random -Maximum 200) * 1MB; DiskTotal = 160GB; DiskUsed = 4.9GB; Drive = 'D:' } }
 function Get-FreeMemory { $h = Get-HostInfo; ($h.MemTotal - $h.MemUsed) / 1GB }
 function Get-DbService { [pscustomobject]@{ Name = 'postgresql-x64-17'; Status = $(if ($Fake.Db) { 'Running' } else { 'Stopped' }) } }
