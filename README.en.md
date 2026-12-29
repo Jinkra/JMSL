@@ -71,7 +71,7 @@ To see on the overview whether players can join, put your public address in `dep
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/home-dark.png"><img src="images/home.png" alt="Launcher overview"></picture>
 
-The overview draws how players, the proxy, your servers and the database are connected right now, and lists anything that needs attention. Switch between light and dark at the top right.
+The overview draws how players, the proxy, your servers and the database are connected right now, and lists anything that needs attention. Servers are green when running, gray when stopped, yellow while starting or restarting, and red when something is wrong. The proxy is a purple portal and the database is blue. The web panel uses the same colors. Switch between light and dark at the top right.
 
 > [!NOTE]
 > Creating and starting a server, or deploying, accepts the [Minecraft EULA](https://www.minecraft.net/eula) for you. JMSL tells you before you confirm.

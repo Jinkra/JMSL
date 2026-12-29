@@ -68,7 +68,7 @@ JMSL 是 Windows 上的 Minecraft 群组服部署器。它替你搭好 Velocity 
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/home-dark.png"><img src="images/home.png" alt="部署器总览"></picture>
 
-总览画出玩家、代理、子服和数据库现在怎么连着，右边列出需要处理的事。右上角可以切换浅色和深色。
+总览画出玩家、代理、子服和数据库现在怎么连着，右边列出需要处理的事。子服运行时是绿色，停着是灰色，启动和重启时是黄色，出问题是红色；代理是紫色传送门，数据库是蓝色。网页面板的总览用同一套颜色。右上角可以切换浅色和深色。
 
 > [!NOTE]
 > 创建并启动、一键部署都会替你同意 [Minecraft EULA](https://www.minecraft.net/eula)，点确认前会先提示。

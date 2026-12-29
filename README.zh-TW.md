@@ -71,7 +71,7 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/home-dark.png"><img src="images/home.png" alt="部署器總覽"></picture>
 
-總覽畫出玩家、代理、分流和資料庫現在怎麼連著，右邊列出需要處理的事。右上角可以切換淺色和深色。
+總覽畫出玩家、代理、分流和資料庫現在怎麼連著，右邊列出需要處理的事。分流運行時是綠色，停著是灰色，啟動和重啟時是黃色，出問題是紅色；代理是紫色傳送門，資料庫是藍色。網頁面板的總覽用同一套顏色。右上角可以切換淺色和深色。
 
 > [!NOTE]
 > 建立並啟動、一鍵部署都會替你同意 [Minecraft EULA](https://www.minecraft.net/eula)，按確認前會先提示。
