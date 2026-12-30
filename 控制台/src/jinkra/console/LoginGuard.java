@@ -29,7 +29,7 @@ final class LoginGuard {
     private static final String ON = "enabled", GROUP = "qq.group-openid", SECRET = "qq.app-secret", SECRET_FILE = "qq-secret.txt";
     private static final List<Field> FIELDS = List.of(
         text("qq.app-id", "QQ 机器人", "AppID", "QQ 开放平台里机器人的 AppID", 20),
-        text("qq.group-number", "QQ 机器人", "QQ 群号", "玩家被拦时会看到这个群号", 12),
+        text("qq.group-name", "QQ 机器人", "群名称", "玩家被拦时看到“请在……发送”。任何人都能看到，不要写群号", 30),
         text(GROUP, "QQ 机器人", "验证群", "机器人用的群编号，和群号不同。在群里发“验证”后，可以在“概况”里直接选", 64),
         choice("env.mode", "规则", "陌生环境登录", "换了省份或运营商时。刚上线建议先只记录，看几天再改", "observe", "observe=只记录，不拦", "enforce=要求 QQ 验证"),
         new Field("bind.grace-until", "规则", "老账号绑定截止日", "这天之前，没绑定 QQ 的老账号可以直接进。留空表示立即要求绑定", "date", "", 0, 10, List.of()),
@@ -141,7 +141,7 @@ final class LoginGuard {
         }
         if (next.isEmpty()) throw Fail.bad("没有改动");
         if (on(now)) {
-            for (String key : List.of("qq.app-id", "qq.group-number", GROUP)) if (next.getOrDefault(key, "x").isEmpty()) throw Fail.bad("登录防护开着时，" + label(key) + "不能留空");
+            for (String key : List.of("qq.app-id", GROUP)) if (next.getOrDefault(key, "x").isEmpty()) throw Fail.bad("登录防护开着时，" + label(key) + "不能留空");
             if (next.containsKey(GROUP) && !confirmed) throw Fail.confirm("换验证群后，已经绑定的玩家在新群里验证会被当成别人，要逐个解绑重新绑定。确定更换吗？");
             if (next.containsKey("bind.grace-until") && over(next.get("bind.grace-until")) && !confirmed) throw Fail.confirm("保存后，还没绑定 QQ 的老账号要先验证才能进服。确定吗？");
         }
@@ -155,7 +155,7 @@ final class LoginGuard {
         Map<String, String> now = PropsFile.values(file);
         if (on(now) == on) throw Fail.bad(on ? "已经是打开的" : "已经是关闭的");
         if (on) {
-            for (String key : List.of("qq.app-id", "qq.group-number", GROUP)) if (now.getOrDefault(key, "").isBlank()) throw Fail.bad("先填好" + label(key) + "再打开");
+            for (String key : List.of("qq.app-id", GROUP)) if (now.getOrDefault(key, "").isBlank()) throw Fail.bad("先填好" + label(key) + "再打开");
             JsonObject live = ask("overview", "", "", 4);
             // 机器人没通就打开，没绑定的人全都进不来
             if (!live.get("ready").getAsBoolean()) throw Fail.bad("机器人还没有连好（" + live.get("bot").getAsString() + "），现在打开会让需要验证的玩家都进不来");
@@ -220,7 +220,8 @@ final class LoginGuard {
             }
             default -> {
                 String rule = switch (f.key) {
-                    case "qq.app-id", "qq.group-number" -> "\\d*";
+                    case "qq.app-id" -> "\\d*";
+                    case "qq.group-name" -> "[^§\\\\]*";
                     case GROUP -> "[A-Za-z0-9_-]*";
                     case "admins" -> "[.\\w, ]*";
                     default -> "[0-9A-Fa-f:., ]*";

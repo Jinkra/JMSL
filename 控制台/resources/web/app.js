@@ -290,6 +290,7 @@ function moment(text) {
   return `${d === day ? '今天' : d === next ? '明天' : `${d.slice(0, 4) === day.slice(0, 4) ? '' : y + ' 年 '}${m} 月 ${n} 日`} ${t}`
 }
 /** 玩家从 Java 版、基岩版能不能连上。 */
+const WAITS = { BIND: '首次验证', LOGIN: '陌生环境', BOT_DOWN: '机器人断线，暂时进不来', REG_LIMIT: '这个 IP 注册太多' }
 const DOORS = { up: ['', '已连接', ''], local: ['', '已连接', '没有写外网地址，只查了本机'], blocked: ['off', '未连接', '服务器在运行，但从外网进不来，请检查域名和端口映射'], down: ['off', '未连接', '代理没有运行'], checking: ['wait', '正在检查', ''] }
 const doors = () => Object.entries({ java: 'Java 版', bedrock: '基岩版' }).filter(([k]) => now?.entrance?.[k]).map(([k, name]) => ({ name, ...now.entrance[k] }))
 const shut = () => doors().filter(d => d.state === 'blocked' || d.state === 'down')
@@ -934,7 +935,7 @@ async function guardPage(main, page) {
       live?.connected && (!group || live.groups.length > 0 && !live.groups.some(g => g.group === group)) && h('section', { class: 'card' }, h('h2', {}, '选择验证群'), h('p', { class: 'small soft' }, '在要用来验证的 QQ 群里发“验证”，几秒后会出现在这里。看清发消息的人，不要选错群。'),
         h('ul', { class: 'list' }, live.groups.length ? live.groups.map(g => h('li', {}, h('div', { class: 'grow' }, h('div', {}, `「${g.nickname}」在这个群发了消息`), h('div', { class: 'small soft' }, clock(g.at), ' · ', g.group)),
           h('button', { onclick: async () => { if (await change('/api/guard/settings', { rev: data.rev, changes: { 'qq.group-openid': g.group } }, '已选为验证群')) refresh() } }, '用这个群'))) : h('li', { class: 'empty' }, '还没有收到消息。'))),
-      open && h('section', { class: 'card' }, h('h2', {}, '最近 10 分钟被拦的玩家'), h('ul', { class: 'list' }, live.blocked.length ? live.blocked.map(b => h('li', {}, face(b.name), h('div', { class: 'grow' }, h('div', {}, b.name), h('div', { class: 'small soft' }, `${b.place} · ${clock(b.at)}`)), h('button', { onclick: () => act('pass', b.name) }, '放行'))) : h('li', { class: 'empty' }, '没有。')),
+      open && h('section', { class: 'card' }, h('h2', {}, '等待验证的玩家'), h('ul', { class: 'list' }, live.blocked.length ? live.blocked.map(b => h('li', {}, face(b.name), h('div', { class: 'grow' }, h('div', {}, b.name), h('div', { class: 'small soft' }, [WAITS[b.why], b.place, clock(b.at)].filter(Boolean).join(' · '))), h('button', { onclick: () => act('pass', b.name) }, '放行'))) : h('li', { class: 'empty' }, '没有。')),
         h('form', { class: 'bar after', onsubmit: e => { e.preventDefault(); const who = name.value.trim(); if (who) act('pass', who) } }, name, h('button', {}, '按名字放行'))),
       open && live.limits.length > 0 && h('section', { class: 'card' }, h('h2', {}, '暂时限制的 IP'), h('ul', { class: 'list' }, live.limits.map(l => h('li', {}, h('div', { class: 'grow' }, h('div', { class: 'num' }, l.ip), h('div', { class: 'small soft' }, `${WHY[l.reason] ?? l.reason}，到 ${due(l.until)}`)), h('button', { onclick: () => act('unlimit', l.ip) }, '解除')))))].filter(Boolean))
   }
