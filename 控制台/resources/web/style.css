@@ -44,7 +44,7 @@ button.danger:hover { background: var(--bad-bg); }
 button.text { border-color: transparent; background: transparent; color: var(--link); padding-inline: 10px; }
 button.text:hover { background: var(--hover); }
 button.square { width: 38px; padding: 0; }
-input[type=text], input[type=password], input[type=search], input[type=number], input[type=datetime-local], select, textarea { width: 100%; min-height: 40px; padding: 7px 12px; border: 1px solid var(--edge); border-radius: 9px; background: var(--field); }
+input[type=text], input[type=password], input[type=search], input[type=number], input[type=date], input[type=datetime-local], select, textarea { width: 100%; min-height: 40px; padding: 7px 12px; border: 1px solid var(--edge); border-radius: 9px; background: var(--field); }
 input::placeholder, textarea::placeholder { color: var(--faint); }
 select { padding-right: 30px; }
 textarea { padding: 10px 12px; resize: vertical; }
@@ -265,7 +265,9 @@ th { color: var(--soft); font-weight: 400; font-size: 13px; }
 .card > h2 + .field, .row + .field { margin-top: 12px; }
 .field label { margin-right: 10px; }
 .field .control { display: flex; justify-content: flex-end; gap: 10px; }
-.field .control input[type=number] { max-width: 150px; }
+.field .control input[type=number], .field .control input[type=date] { max-width: 150px; }
+.card > .field:first-child { padding-top: 0; border-top: 0; }
+.field .control > span { align-self: center; }
 .field code { display: block; width: fit-content; color: var(--faint); overflow-wrap: anywhere; }
 .changed > div > .label, .cell.changed label { color: var(--mark); }
 .field .label { margin-right: 8px; font-weight: 400; }

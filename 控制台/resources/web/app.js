@@ -183,7 +183,7 @@ const applies = (kind, pending, name = '') => h('span', { class: `when ${kind.sp
 const DAILY = 6
 const PAGES = [
   ['status', '总览', statusPage, 'home'], ['players', '玩家与封禁', playersPage, 'people', '玩家'], ['whitelist', '白名单', whitelistPage, 'list'], ['groups', '权限组', groupsPage, 'shield'], ['ops', 'OP', opsPage, 'crown'], ['schedule', '定时开放', schedulePage, 'clock', '定时'],
-  ['data', '运行数据', dataPage, 'pulse'], ['console', '控制台', consolePage, 'terminal'], ['rules', '游戏规则', rulesPage, 'sliders'], ['settings', '服务器配置', settingsPage, 'gear'], ['plugins', '插件', pluginsPage, 'puzzle'], ['backups', '配置备份', backupsPage, 'history'], ['audit', '操作记录', auditPage, 'note']
+  ['guard', '登录防护', guardPage, 'key'], ['data', '运行数据', dataPage, 'pulse'], ['console', '控制台', consolePage, 'terminal'], ['rules', '游戏规则', rulesPage, 'sliders'], ['settings', '服务器配置', settingsPage, 'gear'], ['plugins', '插件', pluginsPage, 'puzzle'], ['backups', '配置备份', backupsPage, 'history'], ['audit', '操作记录', auditPage, 'note']
 ]
 let pageAt = 0 // 现在是第几页，决定新的一页从左边还是右边滑进来
 let stop = () => {}
@@ -890,6 +890,142 @@ async function playersPage(main, page) {
   main.replaceChildren(heading('玩家与封禁', '踢出和封禁都会立即生效。', h('button', { class: 'danger', onclick: () => ban('') }, '封禁玩家')), failed, h('div', { class: 'bar' }, tabs, search), h('section', { class: 'card' }, list))
   let last = ''
   watch(page, s => { const key = everyone().map(p => p.name + p.server.id).join(); if (key !== last) { last = key; drawTabs(); draw() } })
+}
+
+// ---------- 登录防护 ----------
+
+const WHY = { FAILS: '输错密码太多', FAIL_NAMES: '试了多个账号', CODE_NAMES: '换名字刷验证码' }
+const EVENTS = { CODE_ISSUED: '要求验证', CODE_VERIFIED: 'QQ 验证通过', WRONG_CODE: '群里发错验证码', BOUND: '绑定 QQ', BIND_CONFLICT: '绑定冲突', LOGIN_OK: '登录成功', LOGIN_FAIL: '密码错误', REGISTER: '注册', IP_LIMIT: '限制 IP', ALERT: '账号被多处试密码', WOULD_VERIFY: '陌生环境（只记录）',
+  DENY_FROZEN: '拦下：已冻结', DENY_REG_LIMIT: '拦下：注册太多', DENY_BOT_DOWN: '拦下：机器人没连上', ADMIN_PASS: '管理员放行', ADMIN_PASS_USED: '使用了放行', FREEZE: '冻结', UNFREEZE: '解冻', EXEMPT: '免环境检查', UNEXEMPT: '恢复环境检查', UNBIND: '解绑', CLEAR_ENV: '清除常用环境', UNLIMIT: '解除 IP 限制' }
+const RISKY = /^(DENY|LOGIN_FAIL|IP_LIMIT|ALERT|WRONG|BIND_CONFLICT)/
+const VIA = { TRUSTED: '常用环境', EXEMPT: '免检查', PASS: 'QQ 验证', ADMIN: '管理员放行', GRACE: '绑定期内', OBSERVE: '只记录' }
+/** 记录里的说明带着程序内部的词，换成中文。 */
+const story = e => e.type === 'IP_LIMIT' ? WHY[e.detail] ?? '' : (e.detail ?? '').replace(/^(BIND|LOGIN) /, (_, k) => k === 'BIND' ? '绑定，' : '登录，').replace(/^([A-Z]+) /, (all, k) => VIA[k] ? VIA[k] + '，' : all)
+
+async function guardPage(main, page) {
+  let tab = 'home', data = await call('/api/guard')
+  if (!page.live()) return
+  const body = h('div', { class: 'stack' }), title = heading('登录防护', '新玩家和异地登录要先在 QQ 群验证。猜密码只限制来源 IP，不会锁账号。')
+  if (!data.installed) return main.replaceChildren(title, h('section', { class: 'card empty' }, '代理的 plugins 里没有 SlattGuard-Velocity 插件。'))
+  const edits = new Map()
+  dirty = () => edits.size > 0
+  let typing = null // 正在填的玩家名，定时刷新时不能冲掉
+  const refresh = async quiet => { data = await call('/api/guard'); if (page.live() && tab === 'home' && !(quiet === true && typing?.isConnected && (typing.value || typing === document.activeElement))) home() }
+  const act = async (op, name, then = refresh) => { const r = await change('/api/guard/act', { op, name }); if (r) { toast(r.reply || '已处理'); await then().catch(() => {}) } }
+
+  const notice = () => data.offline && h('div', { class: 'notice' }, h('p', {}, data.offline), now?.proxy && h('button', { onclick: () => power('restart-proxy') }, icon('restart'), '重启代理'))
+  function home() {
+    const live = data.live, open = !!live?.enabled
+    const toggle = h('input', { type: 'checkbox', class: 'switch', role: 'switch', id: 'guard-on', checked: data.on, disabled: !data.configured || !!data.offline, onchange: async () => {
+      const yes = toggle.checked
+      toggle.checked = data.on // 等服务端确认后再变
+      if (await change('/api/guard/power', { on: String(yes) }, `登录防护已${yes ? '打开' : '关闭'}`)) refresh()
+    } })
+    const name = h('input', { type: 'text', placeholder: '玩家名', 'aria-label': '要放行的玩家名', maxLength: 20, autocomplete: 'off', spellcheck: false })
+    typing = name
+    const row = (label, value, note, bad) => h('div', { class: 'field inline' }, h('div', {}, h('b', { class: 'label' }, label), note && h('div', { class: 'small soft' }, note)), h('div', { class: 'control' }, h('span', { class: bad ? 'managed' : '' }, value)))
+    const group = data.fields?.find(f => f.key === 'qq.group-openid')?.value
+    body.replaceChildren(...[notice(),
+      live?.broken && h('p', { class: 'notice' }, '登录防护启动失败，现在所有玩家都进不来。请到设置里检查，或先关闭它。'),
+      h('section', { class: 'card' }, h('div', { class: 'field inline' }, h('div', {}, h('label', { htmlFor: 'guard-on' }, h('b', {}, '登录防护')), ' ', applies('now'), h('div', { class: 'small soft' }, data.on ? '开着。新玩家要先绑定 QQ' : '关着。玩家进服和以前一样')), h('div', { class: 'control' }, toggle)),
+        live && row('QQ 机器人', live.bot, data.secret ? '' : '还没有填密钥，到“设置”里填写', !live.ready),
+        open && row('已绑定 QQ', `${live.bound} 人`, `一共注册了 ${live.registered} 人`),
+        open && live.wouldVerify > 0 && row('陌生环境登录', `${live.wouldVerify} 人`, '最近 24 小时，只记录没有拦')),
+      live?.connected && (!group || live.groups.length > 0 && !live.groups.some(g => g.group === group)) && h('section', { class: 'card' }, h('h2', {}, '选择验证群'), h('p', { class: 'small soft' }, '在要用来验证的 QQ 群里发“验证”，几秒后会出现在这里。看清发消息的人，不要选错群。'),
+        h('ul', { class: 'list' }, live.groups.length ? live.groups.map(g => h('li', {}, h('div', { class: 'grow' }, h('div', {}, `「${g.nickname}」在这个群发了消息`), h('div', { class: 'small soft' }, clock(g.at), ' · ', g.group)),
+          h('button', { onclick: async () => { if (await change('/api/guard/settings', { rev: data.rev, changes: { 'qq.group-openid': g.group } }, '已选为验证群')) refresh() } }, '用这个群'))) : h('li', { class: 'empty' }, '还没有收到消息。'))),
+      open && h('section', { class: 'card' }, h('h2', {}, '最近 10 分钟被拦的玩家'), h('ul', { class: 'list' }, live.blocked.length ? live.blocked.map(b => h('li', {}, face(b.name), h('div', { class: 'grow' }, h('div', {}, b.name), h('div', { class: 'small soft' }, `${b.place} · ${clock(b.at)}`)), h('button', { onclick: () => act('pass', b.name) }, '放行'))) : h('li', { class: 'empty' }, '没有。')),
+        h('form', { class: 'bar after', onsubmit: e => { e.preventDefault(); const who = name.value.trim(); if (who) act('pass', who) } }, name, h('button', {}, '按名字放行'))),
+      open && live.limits.length > 0 && h('section', { class: 'card' }, h('h2', {}, '暂时限制的 IP'), h('ul', { class: 'list' }, live.limits.map(l => h('li', {}, h('div', { class: 'grow' }, h('div', { class: 'num' }, l.ip), h('div', { class: 'small soft' }, `${WHY[l.reason] ?? l.reason}，到 ${due(l.until)}`)), h('button', { onclick: () => act('unlimit', l.ip) }, '解除')))))].filter(Boolean))
+  }
+
+  async function players() {
+    const search = h('input', { type: 'search', placeholder: '搜索玩家名', 'aria-label': '搜索玩家名' }), list = h('ul', { class: 'list' })
+    let turn = 0
+    const load = async () => {
+      const mine = ++turn, r = await call('/api/guard/players?q=' + encodeURIComponent(search.value.trim()))
+      if (!page.live() || mine !== turn) return
+      list.replaceChildren(...r.players.map(p => h('li', {}, face(p.name), h('div', { class: 'grow' }, h('div', {}, p.name, ' ', p.frozen && h('span', { class: 'tag managed' }, '已冻结'), p.alert && h('span', { class: 'tag managed' }, '近期有人试密码'), p.exempt && h('span', { class: 'tag' }, '免环境检查'), !p.registered && h('span', { class: 'tag' }, '没有注册')),
+        h('div', { class: 'small soft' }, [p.qq ? `QQ：${p.qq}` : p.voucher ? `没有绑定，${p.voucher} 担保` : '没有绑定 QQ', p.env && `常用环境：${p.env}`].filter(Boolean).join(' · '))),
+      h('button', { onclick: () => manage(p, load) }, '管理'))))
+      if (!r.players.length) list.append(h('li', { class: 'empty' }, '没有找到。'))
+      if (r.players.length === 200) list.append(h('li', { class: 'empty' }, '只显示前 200 个，请搜索名字。'))
+    }
+    let wait
+    search.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(() => load().catch(e => toast(e.message, true)), 250) })
+    body.replaceChildren(h('div', { class: 'bar' }, search), h('section', { class: 'card' }, list))
+    await load()
+  }
+  async function manage(p, load) {
+    let next = null
+    const go = (text, op, cls = '') => h('button', { type: 'button', class: cls, onclick: () => { next = op; $('dialog').close() } }, text)
+    await ask(p.name, h('div', { class: 'stack' }, h('p', { class: 'small soft' }, p.qq ? `已绑定 QQ：${p.qq}` : '没有绑定 QQ'), go('放行一次', 'pass'), p.exempt ? go('恢复检查登录环境', 'unexempt') : go('不再检查登录环境', 'exempt'), p.env && go('清除常用环境', 'clear'), p.qq && go('解绑 QQ', 'unbind'), p.frozen ? go('解冻', 'unfreeze') : go('冻结', 'freeze', 'danger')), '知道了')
+    if (next) act(next, p.name, load)
+  }
+
+  async function events() {
+    const { events } = await call('/api/guard/events')
+    if (!page.live()) return
+    let bad = ''
+    const search = h('input', { type: 'search', placeholder: '搜索玩家、IP 或地区', 'aria-label': '搜索记录' }), list = h('ul', { class: 'list' })
+    const draw = () => {
+      const q = search.value.trim().toLowerCase(), hit = events.filter(e => (!bad || RISKY.test(e.type)) && `${e.name ?? ''} ${e.ip ?? ''} ${story(e)} ${EVENTS[e.type] ?? e.type}`.toLowerCase().includes(q))
+      list.replaceChildren(...hit.map(e => h('li', {}, h('div', { class: 'small soft num' }, when(e.at)), h('div', { class: 'grow' }, h('div', { class: RISKY.test(e.type) ? 'managed' : '' }, EVENTS[e.type] ?? e.type, e.name && ` · ${e.name}`), h('div', { class: 'small soft' }, [e.ip, story(e)].filter(Boolean).join(' · '))))))
+      if (!hit.length) list.append(h('li', { class: 'empty' }, '没有记录。'))
+    }
+    search.addEventListener('input', draw)
+    draw()
+    body.replaceChildren(h('div', { class: 'bar' }, seg('记录', [['', '全部'], ['bad', '异常']], '', v => { bad = v; draw() }), search), h('section', { class: 'card' }, list))
+  }
+
+  function config() {
+    if (!data.fields) return body.replaceChildren(notice() || h('p', { class: 'notice' }, '插件还没有生成设置文件，重启一次代理后再来。'))
+    edits.clear()
+    const count = h('span'), bar = h('div', { class: 'save', hidden: true }, count, h('div', { class: 'actions' }, h('button', { onclick: config }, '放弃'), h('button', { class: 'main', onclick: save }, '保存')))
+    async function save() {
+      if (!await change('/api/guard/settings', { rev: data.rev, changes: Object.fromEntries(edits) }, data.offline ? '已保存，代理启动后生效' : '已保存并生效')) return
+      edits.clear()
+      data = await call('/api/guard')
+      if (page.live() && tab === 'config') config()
+    }
+    const newSecret = async () => {
+      const box = h('input', { type: 'password', autocomplete: 'off', spellcheck: false, maxLength: 128, required: true })
+      if (!await ask('填写机器人密钥', h('div', { class: 'stack' }, h('label', {}, 'AppSecret', box), h('p', { class: 'small soft' }, '在 QQ 开放平台的机器人设置里复制。保存后任何人都看不到它，只能换新的。')), '保存', () => box.value.trim() !== '')) return
+      if (!await change('/api/guard/secret', { secret: box.value.trim() }, '密钥已保存')) return
+      const keep = new Map(edits)
+      data = await call('/api/guard')
+      if (page.live() && tab === 'config') { config(); if (keep.size) toast('其他没保存的改动要重新填', true) }
+    }
+    const field = f => {
+      const id = 'guard-' + f.key.replace(/\W/g, '-'), input = f.type === 'choice' ? h('select', { id }, f.options.map(o => o.split('=')).map(([v, t]) => h('option', { value: v, selected: v === f.value }, t)))
+        : h('input', { id, type: f.type, value: f.value, min: f.type === 'number' ? f.min : undefined, max: f.type === 'number' ? f.max : undefined, maxLength: f.type === 'text' ? f.max : undefined, spellcheck: false })
+      const row = h('div', { class: 'field' }, h('div', {}, h('label', { htmlFor: id, class: 'label' }, f.label), f.help && h('div', { class: 'small soft' }, f.help)), h('div', { class: 'control' }, h('div', { class: 'cell' }, input)))
+      input.addEventListener('input', () => {
+        input.value === f.value ? edits.delete(f.key) : edits.set(f.key, input.value)
+        row.classList.toggle('changed', edits.has(f.key))
+        bar.hidden = !edits.size
+        count.textContent = `${edits.size} 项未保存`
+      })
+      return row
+    }
+    body.replaceChildren(...[notice(), ...[...new Set(data.fields.map(f => f.group))].map((g, i) => h('section', { class: 'card' }, h('h2', {}, g, ' ', applies('now')),
+      !i && h('div', { class: 'field' }, h('div', {}, h('b', { class: 'label' }, '机器人密钥'), h('div', { class: 'small soft' }, 'QQ 开放平台里的 AppSecret，不会显示出来')), h('div', { class: 'control' }, h('span', { class: data.secret ? '' : 'managed' }, data.secret ? '已填写 ' : '还没有填 '), h('button', { onclick: newSecret }, data.secret ? '更换' : '填写'))),
+      data.fields.filter(f => f.group === g).map(field))), bar].filter(Boolean))
+  }
+
+  const views = { home, players, config, events }
+  const show = async id => {
+    if (tab === 'config' && id !== tab && edits.size && !await ask('还有未保存的改动', '离开后改动会丢失。', '离开')) return tabs.replaceWith(tabs = pick())
+    if (id !== 'config') edits.clear()
+    tab = id
+    body.replaceChildren(h('p', { class: 'empty loading' }, '正在读取…'))
+    try { await views[id]() } catch (e) { if (page.live() && tab === id) body.replaceChildren(h('section', { class: 'card empty' }, h('p', {}, e.message), h('button', { onclick: () => show(id) }, '重试'))) }
+  }
+  const pick = () => seg('登录防护', [['home', '概况'], ['players', '玩家'], ['config', '设置'], ['events', '记录']], tab, show)
+  let tabs = pick()
+  main.replaceChildren(title, h('div', { class: 'bar' }, tabs), body)
+  home()
+  page.every(5000, () => tab === 'home' ? refresh(true) : null)
 }
 
 // ---------- 权限组 ----------

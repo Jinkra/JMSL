@@ -39,6 +39,7 @@ final class Web implements AutoCloseable {
     private final Consoles consoles;
     private final Power power;
     private final Schedule schedule;
+    private final LoginGuard guard;
     private final Plugins plugins = new Plugins();
     private final Map<java.nio.file.Path, Game> games = new ConcurrentHashMap<>();
     private final HttpsServer http;
@@ -65,6 +66,7 @@ final class Web implements AutoCloseable {
         log = new LogTail(config, layout);
         power = new Power(config, layout, status, consoles);
         schedule = new Schedule(config.root(), layout);
+        guard = new LoginGuard(layout);
         for (String f : FILES) try (InputStream in = Web.class.getResourceAsStream("/web/" + f)) {
             if (in == null) throw new IOException("程序包里缺少 " + f);
             files.put(f, in.readAllBytes());
@@ -198,6 +200,9 @@ final class Web implements AutoCloseable {
                 yield log.read(consoles.dir(at), Long.parseLong(from), q.getOrDefault("id", ""));
             }
             case "/api/consoles" -> Map.of("consoles", consoles.list());
+            case "/api/guard" -> guard.read();
+            case "/api/guard/players" -> guard.players(q.getOrDefault("q", "").strip());
+            case "/api/guard/events" -> guard.events();
             case "/api/audit" -> Map.of("records", audit.recent(500));
             default -> throw new Fail(404, "没有这个接口");
         };
@@ -411,6 +416,27 @@ final class Web implements AutoCloseable {
                     power.run(action, server, confirmed, (result, ok) -> audit.add(s.who.name(), s.who.id(), ip, "开关服结果", result, ok));
                     return null;
                 });
+            }
+            case "/api/guard/power" -> {
+                boolean on = text(in, "on").equals("true");
+                yield new Job("登录防护", on ? "打开" : "关闭", () -> guard.power(on, confirmed));
+            }
+            case "/api/guard/settings" -> {
+                String rev = text(in, "rev");
+                if (!in.has("changes") || !in.get("changes").isJsonObject()) throw Fail.bad("缺少 changes");
+                JsonObject changes = in.getAsJsonObject("changes");
+                yield new Job("修改登录防护", String.join("、", changes.keySet()), () -> guard.save(rev, changes, confirmed));
+            }
+            case "/api/guard/secret" -> {
+                String fresh = text(in, "secret").strip();
+                yield new Job("更换机器人密钥", "", () -> {
+                    guard.secret(fresh);
+                    return null;
+                });
+            }
+            case "/api/guard/act" -> {
+                String op = text(in, "op"), name = text(in, "name").strip();
+                yield new Job("登录防护", op + " " + name, () -> reply[0] = guard.act(op, name, s.who.name(), confirmed));
             }
             case "/api/password" -> {
                 limit("password " + s.who.id(), 10);
