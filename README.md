@@ -6,10 +6,6 @@
   <b>简体中文</b> · <a href="README.en.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a>
 </p>
 
-<p>
-[![长期维护](https://img.shields.io/badge/%E7%BB%B4%E6%8A%A4%E7%8A%B6%E6%80%81-%E9%95%BF%E6%9C%9F%E7%BB%B4%E6%8A%A4%20%C2%B7%20%E6%8C%81%E7%BB%AD%E6%9B%B4%E6%96%B0-238636?style=flat&logo=github&logoColor=white&labelColor=555555)](https://github.com/OWNER/REPO/commits)
-</p>
-
 <p align="center">
   <a href="https://github.com/Jinkra/JMSL/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/btn-download-dark.svg"><img src="images/ui/zh-CN/btn-download-light.svg" width="200" alt="下载最新版"></picture></a>
   <a href="https://jmsl.slatt.cn/"><picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/zh-CN/btn-site-dark.svg"><img src="images/ui/zh-CN/btn-site-light.svg" width="200" alt="官网"></picture></a>
