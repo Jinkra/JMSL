@@ -2,7 +2,7 @@
 # 只换部署器和控制面板的程序，不碰子服、代理和任何设置。换之前留一份在 deploy\上一版，中途失败会换回来。
 
 # 发新版时改这里，工具\pack-release.py 会核对
-$Version = '1.6.2'
+$Version = '1.6.3'
 . (Join-Path $PSScriptRoot 'brand.ps1')
 
 # ---------- 检查和下载 ----------

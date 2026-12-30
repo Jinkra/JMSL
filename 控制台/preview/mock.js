@@ -45,6 +45,12 @@
   const later = (texts, done) => { const next = () => { step = texts.shift() || null; if (step) setTimeout(next, 2500); else { target = null; done() } }; next() }
   let batch = { running: false, title: '', done: 0, total: 0, changed: 0, skipped: 0, failed: [] }
 
+  const guard = { on: true, secret: true, rev: 'a1', values: { 'qq.app-id': '1020304050', 'qq.group-name': '星河服务器群', 'qq.group-openid': 'A1B2C3D4E5F6', 'env.mode': 'observe', 'bind.grace-until': '2027-01-15', admins: 'Jinkra', 'code.seconds': '180', 'pass.minutes': '10', 'limit.fails-per-ip': '10', 'limit.fails-minutes': '30', 'limit.fail-names-per-ip': '3', 'limit.register-per-ip': '3', 'limit.ip-whitelist': '' },
+    blocked: [{ name: 'moonrabbit', place: '广东省 移动', why: 'BIND', at: now - 2 * MIN }, { name: 'steve_lee', place: '北京市 联通', why: 'LOGIN', at: now - 6 * MIN }], limits: [{ ip: '198.51.100.24', reason: 'FAIL_NAMES', until: now + 41 * MIN }],
+    players: first.map((n, i) => ({ name: n.toLowerCase(), registered: true, qq: i < 4 ? n + ' 的群名片' : null, frozen: i === 3, alert: i === 1, voucher: i === 5 ? 'Jinkra' : null, exempt: i === 2, env: i < 6 ? ['江苏省 电信', '上海市 联通'].slice(0, i % 2 + 1).join('、') : null })),
+    events: [['LOGIN_OK', 'jinkra', 1, 'TRUSTED 江苏省 电信'], ['CODE_ISSUED', 'moonrabbit', 2, 'BIND 广东省 移动'], ['IP_LIMIT', 'maple_leaf', 19, 'FAIL_NAMES'], ['LOGIN_FAIL', 'maple_leaf', 19], ['LOGIN_FAIL', 'pixelfox', 20], ['LOGIN_FAIL', 'starriver', 21], ['WOULD_VERIFY', 'snowlantern', 50, '浙江省 电信'], ['BOUND', 'pixelfox', 95], ['CODE_VERIFIED', 'pixelfox', 97]].map(([type, name, m, detail]) => ({ type, name, at: now - m * MIN, ip: /VERIFIED/.test(type) ? null : m > 15 && m < 30 ? '198.51.100.24' : '192.0.2.' + (10 + m % 40), detail })) }
+  const GF = [['qq.app-id', 'QQ 机器人', 'AppID', 'QQ 开放平台里机器人的 AppID'], ['qq.group-name', 'QQ 机器人', '群名称', '玩家被拦时看到“请在……发送”。任何人都能看到，不要写群号'], ['qq.group-openid', 'QQ 机器人', '验证群', '机器人用的群编号，和群号不同。在群里发“验证”后，可以在“概况”里直接选'], ['env.mode', '规则', '陌生环境登录', '换了省份或运营商时。刚上线建议先只记录，看几天再改', 'choice', ['observe=只记录，不拦', 'enforce=要求 QQ 验证']], ['bind.grace-until', '规则', '老账号绑定截止日', '这天之前，没绑定 QQ 的老账号可以直接进。留空表示立即要求绑定', 'date'], ['admins', '规则', '游戏里能用 /yz 的玩家', '用英文逗号隔开'],
+    ['code.seconds', '规则', '验证码有效时间（秒）', '', 'number'], ['pass.minutes', '规则', '验证后多久内要进服（分钟）', '管理员放行也用这个时间', 'number'], ['limit.fails-per-ip', '限制', '同一 IP 输错几次密码后限制', '只限制这个 IP，不会锁账号', 'number'], ['limit.fails-minutes', '限制', '限制多久（分钟）', '', 'number'], ['limit.fail-names-per-ip', '限制', '同一 IP 试错几个账号后限制', '', 'number'], ['limit.register-per-ip', '限制', '同一 IP 每天最多注册几个', '', 'number'], ['limit.ip-whitelist', '限制', '不受次数限制的 IP', '例如网吧、学校，用英文逗号隔开']]
   const read = (path, q) => {
     const S = of(q.get('server'))
     switch (path) {
@@ -73,6 +79,9 @@
       case '/api/worlds': return !S.up ? no(503, '连不上子服，它可能没有运行或正在启动') : { worlds: ['minecraft:overworld', 'minecraft:the_nether', 'minecraft:the_end'] }
       case '/api/gamerules': return S.up ? { rules: S.rules } : no(503, '连不上子服，它可能没有运行或正在启动')
       case '/api/audit': return { records: audits }
+      case '/api/guard': return { installed: true, configured: true, rev: guard.rev, on: guard.on, secret: guard.secret, fields: GF.map(([key, group, label, help, type = 'text', options = []]) => ({ key, group, label, help, type, options, min: 1, max: 1440, value: guard.values[key] })), live: { enabled: guard.on, broken: false, bot: '正常', connected: true, ready: true, groups: [{ group: 'A1B2C3D4E5F6', nickname: 'Jinkra', at: now - 3 * MIN }], bound: guard.players.filter(p => p.qq).length, registered: guard.players.length, wouldVerify: 1, limits: guard.limits, blocked: guard.blocked } }
+      case '/api/guard/players': return { players: guard.players.filter(p => p.name.includes(q.get('q').toLowerCase())) }
+      case '/api/guard/events': return { events: guard.events }
     }
     no(404, '预览里没有这个接口')
   }
@@ -94,6 +103,18 @@
           later([S.name + verb + '倒计时 5 秒', ...(move ? ['把玩家送到' + servers[0].name] : []), '正在保存并关闭' + S.name, ...(re ? [`等待${S.name}重新启动`] : [])], () => { S.up = re; S.start = Date.now(); settle(S.fields) })
         }
         return add('开关服', { start: '启动' + S.name, stop: '关闭' + S.name, restart: '重启' + S.name, 'restart-proxy': '重启代理' }[b.action])
+      case '/api/guard/power': sure(b.on === 'true' ? '打开后立即生效：新玩家要先在 QQ 群验证才能进服。确定打开吗？' : '关闭后立即生效：进服不再需要 QQ 验证。绑定和记录都会保留。确定关闭吗？'); guard.on = b.on === 'true'; return add('登录防护', guard.on ? '打开' : '关闭')
+      case '/api/guard/settings': Object.assign(guard.values, b.changes); return add('修改登录防护', Object.keys(b.changes).join('、'))
+      case '/api/guard/secret': guard.secret = true; return add('更换机器人密钥', '')
+      case '/api/guard/act': {
+        const p = guard.players.find(p => p.name === b.name.toLowerCase())
+        if (/pass|unbind|exempt$|^freeze/.test(b.op) && b.op !== 'unexempt') sure(`确定要对 ${b.name} 这样做吗？`)
+        if (p) Object.assign(p, { freeze: { frozen: true }, unfreeze: { frozen: false }, exempt: { exempt: true }, unexempt: { exempt: false }, unbind: { qq: null, env: null }, clear: { env: null } }[b.op])
+        if (b.op === 'unlimit') guard.limits = []
+        if (b.op === 'pass') guard.blocked = guard.blocked.filter(x => x.name !== b.name)
+        add('登录防护', b.op + ' ' + b.name)
+        return { reply: '已处理 ' + b.name }
+      }
       case '/api/schedule': schedule[S.id] = { on: b.on === 'true', from: b.from, to: b.to }; return add('定时开放', `${S.name}：${b.on === 'true' ? `${b.from} 到 ${b.to}` : '不再定时'}`)
       case '/api/schedule/extend': { const p = schedule[S.id]; p.to = new Date(Date.parse(p.to.replace(' ', 'T') + 'Z') + b.minutes * MIN).toISOString().slice(0, 16).replace('T', ' '); return add('延长开放', `${S.name}：延长到 ${p.to}`) }
       case '/api/proxy/reload': settle(proxyFields); return add('重载代理配置', 'velocity reload')

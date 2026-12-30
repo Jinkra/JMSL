@@ -282,6 +282,7 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
 
 | 頁面 | 內容 |
 | --- | --- |
+| [登入防護](#登入防護)（登录防护） | 進服前 QQ 群驗證，防小號和猜密碼；放行、凍結、解綁，查看登入記錄 |
 | 執行數據 | 每個分流和代理的 TPS、記憶體、CPU 和曲線，整台機器的資源 |
 | 主控台 | 實時記錄檔，依文字和級別篩選，發送指令 |
 | 遊戲規則 | 依世界修改，立即生效 |
@@ -309,6 +310,34 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
 </details>
 
 打開方式、對外開放和憑證設定見 [主控台使用說明](控制台/使用说明.md)。
+
+### 登入防護
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-guard-dark.png"><img src="images/panel-guard.png" alt="登入防護"></picture>
+
+沒有正版驗證的伺服器，容易被人開小號、猜密碼、冒用別人的名字。打開登入防護後，新玩家進服前要先在 QQ 群裡發驗證碼，帳號綁定這個 QQ；之後換了省份或電信業者，要用綁定的 QQ 再驗證一次，也可以只記錄不攔。猜密碼只限制來源 IP，不鎖帳號，所以沒辦法用輸錯密碼的方式害別人。
+
+<details open>
+<summary><b>怎麼開啟</b></summary>
+
+**需要**：大廳裝了 AuthMe，資料存在 PostgreSQL；代理和大廳都裝了 AuthMeVelocity；有一個 QQ 官方機器人，已經加進驗證群。
+
+1. 到 [發行版頁面](https://github.com/Jinkra/JMSL/releases/latest) 下載 `SlattGuard-Velocity` 和 `SlattGuard-Lobby`，分別放進代理和大廳的 `plugins`，重新啟動代理和大廳。JMSL 安裝包裡沒有這兩個外掛。
+2. 打開 `plugins/slattguard/config.properties`，填好資料庫。用 JMSL 自動安裝的資料庫這樣填：
+
+   ```properties
+   db.name=jmsl
+   db.user=jmsl
+   db.password-file=../../deploy/.db-password
+   ```
+
+3. 在面板「更多 → 登录防护 → 设置」裡填 AppID 和群名稱，點「填写」貼上機器人密鑰。
+4. 在驗證群裡 @機器人 發「验证」（要用簡體字），回到「概况」點「用这个群」。
+5. 機器人顯示「正常」後打開開關。沒連好時不讓打開，避免玩家都進不來。
+
+第 3 步以後都立即生效，不用再重新啟動。已經註冊的老玩家也要綁定，可以先設一個綁定截止日。群名稱會顯示給所有連線到伺服器的人，不要寫群號。
+
+</details>
 
 ## 資料庫
 
@@ -351,7 +380,7 @@ JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 
 | `console/backups/` | 面板自動保存的設定備份 |
 
 > [!CAUTION]
-> `forwarding.secret` 和 `deploy/.db-password` 是密鑰，不要傳給別人，也不要上傳到公開儲存庫。
+> `forwarding.secret`、`deploy/.db-password` 和 `plugins/slattguard/qq-secret.txt` 是密鑰，不要傳給別人，也不要上傳到公開儲存庫。
 
 ## 更新
 

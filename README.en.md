@@ -282,6 +282,7 @@ Pages you only need for maintenance are under **More** (更多):
 
 | Page | What's there |
 | --- | --- |
+| [Login protection](#login-protection) (登录防护) | QQ group check before joining, against alts and password guessing. Let players in, freeze, unlink, view login records |
 | Live data (运行数据) | TPS, memory, CPU and graphs for every server and the proxy, plus whole-machine usage |
 | Console (控制台) | Live log, filters by text and level, send commands |
 | Game rules (游戏规则) | Per world, applied at once |
@@ -309,6 +310,36 @@ The permission groups page needs LuckPerms to use PostgreSQL.
 </details>
 
 For ways to open it, outside access and certificates, see the [panel guide](控制台/使用说明.md) (Chinese).
+
+### Login protection
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-guard-dark.png"><img src="images/panel-guard.png" alt="Login protection"></picture>
+
+Servers without Mojang authentication attract alt accounts, password guessing and people using someone else's name. With login protection on, new players post a code in your QQ group before they can join, and the account is tied to that QQ user. If they later join from another province or internet provider, they verify again with the same QQ, or you can have it only logged. Password guessing limits the source IP and never locks the account, so nobody can lock out another player by typing wrong passwords.
+
+It relies on QQ groups and Chinese IP regions, so it's mainly useful for communities in mainland China.
+
+<details open>
+<summary><b>How to turn it on</b></summary>
+
+**You need** AuthMe in the lobby with its data in PostgreSQL, AuthMeVelocity on both the proxy and the lobby, and an official QQ bot that is already in your group.
+
+1. Download `SlattGuard-Velocity` and `SlattGuard-Lobby` from the [release page](https://github.com/Jinkra/JMSL/releases/latest), put them in the `plugins` folders of the proxy and the lobby, and restart both. They aren't in the JMSL package.
+2. Open `plugins/slattguard/config.properties` and fill in the database. For the one JMSL installs:
+
+   ```properties
+   db.name=jmsl
+   db.user=jmsl
+   db.password-file=../../deploy/.db-password
+   ```
+
+3. In the panel, go to **More** (更多) → **Login protection** (登录防护) → **Settings** (设置). Enter the AppID and a group name, then paste the bot secret under 填写.
+4. Mention the bot in the group with the word `验证`, go back to **Overview** (概况) and choose 用这个群.
+5. Turn the switch on once the bot shows 正常. The panel refuses while the bot isn't ready, so players don't get locked out.
+
+From step 3 on, changes apply at once without a restart. Existing players have to link a QQ account too; you can set a deadline for them first. Everyone who connects can see the group name, so don't put the group number in it.
+
+</details>
 
 ## Database
 
@@ -356,7 +387,7 @@ Ranks and player accounts can live in a PostgreSQL database that every server sh
 </details>
 
 > [!CAUTION]
-> `forwarding.secret` and `deploy/.db-password` are secrets. Don't send them to anyone or upload them to a public repository.
+> `forwarding.secret`, `deploy/.db-password` and `plugins/slattguard/qq-secret.txt` are secrets. Don't send them to anyone or upload them to a public repository.
 
 ## Updating
 
