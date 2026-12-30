@@ -38,7 +38,7 @@ public final class GuardTest {
         check("不能改没开放的设置", fails(() -> save(g, "db.password", "x", true), 400) && fails(() -> save(g, "enabled", "true", true), 400) && fails(() -> save(g, "qq.api-base", "x", true), 400));
         check("内容会校验", fails(() -> save(g, "qq.group-name", "12\n3", true), 400) && fails(() -> save(g, "code.seconds", "5", true), 400) && fails(() -> save(g, "bind.grace-until", "2027-13-01", true), 400) && fails(() -> save(g, "env.mode", "x", true), 400));
         save(g, "qq.app-id", "1", true);
-        save(g, "qq.group-name", "跨年活动群", true);
+        save(g, "qq.group-name", "星河服务器群", true);
         save(g, "qq.group-openid", "G", true);
         check("保存后其他内容不变，并让插件重新读取", Files.readString(file).startsWith("# 说明\nenabled=false\ndb.password=dbpass\nqq.app-id=1\n") && reloads == 4);
         check("旧页面不能覆盖别人的改动", fails(() -> g.save("old", one("qq.app-id", "9"), true), 409));

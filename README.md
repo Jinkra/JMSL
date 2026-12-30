@@ -18,7 +18,6 @@
 | **更新** | 只收到 `JMSL-SLATT` 的新版 | 只收到 `JMSL` 的新版 |
 | **安装包** | `JMSL-SLATT-版本号.zip` | `JMSL-版本号.zip` |
 | **网站状态页** | 可以把服务器负载发给 slatt.cn | 没有 |
-| **登录防护** | 进服前 QQ 群验证，防小号和猜密码 | 没有 |
 
 版本号前两位和公共版对应：`JMSL-SLATT v1.6.x` 包含 `JMSL v1.6` 的功能，最后一位各自更新。
 
@@ -99,7 +98,7 @@
 
 **需要**：大厅装了 AuthMe，代理和大厅都装了 AuthMeVelocity，数据库是 PostgreSQL，还有一个 QQ 官方机器人。
 
-1. 把 `SlattGuard-Velocity` 放进代理的 `plugins`，`SlattGuard-Lobby` 放进大厅的 `plugins`，重启代理和大厅。安装包里没有这两个插件，找 Jinkra 要。
+1. 把 `SlattGuard-Velocity` 放进代理的 `plugins`，`SlattGuard-Lobby` 放进大厅的 `plugins`，重启代理和大厅。安装包里没有这两个插件，到 [公共版发行页](https://github.com/Jinkra/JMSL/releases/latest) 下载。
 2. 在面板“更多 → 登录防护 → 设置”里填 AppID 和群名称，点“填写”粘贴机器人密钥。
 3. 在验证群里 @机器人 发“验证”，回到“概况”点“用这个群”。
 4. 机器人显示“正常”后打开开关。没连好时不让打开，避免玩家都进不来。
@@ -144,8 +143,8 @@
 
 ## 给维护的人
 
-- 这个分支是 `slatt`，从 `main` 合并功能，自己只保留品牌、站务登录、登录防护和说明。编译方法和 [公共版](https://github.com/Jinkra/JMSL#从源码编译) 一样。
-- 定制的地方：`部署器/brand.ps1`、`部署器/exe/partner.py`（画标志）、`控制台/resources/` 里的 `brand.properties`、`config.properties` 和 `web/brand.js`，还有 `控制台/src/jinkra/console/` 里的 `Sso.java`、`Reporter.java` 和 `LoginGuard.java`（页面在 `web/app.js` 的 `guardPage`）。
+- 这个分支是 `slatt`，从 `main` 合并功能，自己只保留品牌、站务登录和说明。编译方法和 [公共版](https://github.com/Jinkra/JMSL#从源码编译) 一样。
+- 定制的地方：`部署器/brand.ps1`、`部署器/exe/partner.py`（画标志）、`控制台/resources/` 里的 `brand.properties`、`config.properties` 和 `web/brand.js`，还有 `控制台/src/jinkra/console/` 里的 `Sso.java` 和 `Reporter.java`。
 - 发新版：标签用 `slatt-v版本号`，标题用 `JMSL-SLATT v版本号`，不要标成 Latest。发布后把同一份 `latest.json` 换到标签为 `slatt` 的发行版里，已经装好的定制版从那里检查更新，**不要删掉它**。
 
 ## 反馈和许可
