@@ -18,8 +18,9 @@
 | **更新** | 只收到 `JMSL-SLATT` 的新版 | 只收到 `JMSL` 的新版 |
 | **安装包** | `JMSL-SLATT-版本号.zip` | `JMSL-版本号.zip` |
 | **网站状态页** | 可以把服务器负载发给 slatt.cn | 没有 |
+| **登录防护** | 进服前 QQ 群验证，防小号和猜密码 | 没有 |
 
-包括一些其他的定制功能，主版本号对应：`JMSL-SLATT v1.6.2` 的功能和 `JMSL v1.6.2` 相同。
+版本号前两位和公共版对应：`JMSL-SLATT v1.6.x` 包含 `JMSL v1.6` 的功能，最后一位各自更新。
 
 ## 安装
 
@@ -79,9 +80,31 @@
 | 权限组 | 调整 LuckPerms 的组，一次最多 1000 人，可以限时 |
 | OP | 查看、添加、移除 |
 | 定时开放 | 设置开服和关服时间，临时延长 30 分钟 |
-| 更多 | 运行数据、控制台、游戏规则、服务器配置、插件、配置备份、操作记录 |
+| 更多 | 登录防护、运行数据、控制台、游戏规则、服务器配置、插件、配置备份、操作记录 |
 
 关服、重启、给 OP 这些操作会再确认一次。有人在线时，会先在游戏里倒计时 10 秒。详细说明见 [面板使用说明](控制台/使用说明.md)。
+
+## 登录防护
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/panel-guard-dark.png"><img src="images/panel-guard.png" alt="登录防护"></picture>
+
+新玩家进服前，要先在 QQ 群里发验证码。之后换了省份或运营商，再用绑定的 QQ 验证一次。猜密码只限制来源 IP，不会锁账号，所以没法用输错密码的办法害别人。
+
+| 分页 | 内容 |
+| --- | --- |
+| 概况 | 总开关、机器人状态、等待验证的玩家（可放行）、被限制的 IP（可解除） |
+| 玩家 | 绑定的 QQ 和常用地区，放行、冻结、解绑 |
+| 设置 | 机器人、绑定截止日、各种次数限制 |
+| 记录 | 登录、验证和密码错误，可以只看异常 |
+
+**需要**：大厅装了 AuthMe，代理和大厅都装了 AuthMeVelocity，数据库是 PostgreSQL，还有一个 QQ 官方机器人。
+
+1. 把 `SlattGuard-Velocity` 放进代理的 `plugins`，`SlattGuard-Lobby` 放进大厅的 `plugins`，重启代理和大厅。安装包里没有这两个插件，找 Jinkra 要。
+2. 在面板“更多 → 登录防护 → 设置”里填 AppID 和群名称，点“填写”粘贴机器人密钥。
+3. 在验证群里 @机器人 发“验证”，回到“概况”点“用这个群”。
+4. 机器人显示“正常”后打开开关。没连好时不让打开，避免玩家都进不来。
+
+开关和设置都立即生效，不用再重启。群名称会显示给所有连接服务器的人，不要写群号。
 
 ## 部署器能做什么
 
@@ -106,7 +129,7 @@
 | 8768 TCP | 控制面板 | 默认只有本机能打开 |
 
 > [!CAUTION]
-> `forwarding.secret`、`deploy/.db-password` 和 `console/data` 里的文件是密钥，不要发给别人，也不要上传到公开仓库。
+> `forwarding.secret`、`deploy/.db-password`、`plugins/slattguard/qq-secret.txt` 和 `console/data` 里的文件是密钥，不要发给别人，也不要上传到公开仓库。
 
 ## 更新
 
@@ -121,8 +144,8 @@
 
 ## 给维护的人
 
-- 这个分支是 `slatt`，从 `main` 合并功能，自己只保留品牌、站务登录和说明。编译方法和 [公共版](https://github.com/Jinkra/JMSL#从源码编译) 一样。
-- 定制的地方：`部署器/brand.ps1`、`部署器/exe/partner.py`（画标志）、`控制台/resources/` 里的 `brand.properties`、`config.properties` 和 `web/brand.js`，还有 `控制台/src/jinkra/console/` 里的 `Sso.java` 和 `Reporter.java`。
+- 这个分支是 `slatt`，从 `main` 合并功能，自己只保留品牌、站务登录、登录防护和说明。编译方法和 [公共版](https://github.com/Jinkra/JMSL#从源码编译) 一样。
+- 定制的地方：`部署器/brand.ps1`、`部署器/exe/partner.py`（画标志）、`控制台/resources/` 里的 `brand.properties`、`config.properties` 和 `web/brand.js`，还有 `控制台/src/jinkra/console/` 里的 `Sso.java`、`Reporter.java` 和 `LoginGuard.java`（页面在 `web/app.js` 的 `guardPage`）。
 - 发新版：标签用 `slatt-v版本号`，标题用 `JMSL-SLATT v版本号`，不要标成 Latest。发布后把同一份 `latest.json` 换到标签为 `slatt` 的发行版里，已经装好的定制版从那里检查更新，**不要删掉它**。
 
 ## 反馈和许可
