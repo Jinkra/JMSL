@@ -17,6 +17,7 @@
   <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=version&color=ffda4d&labelColor=141413&style=flat-square" alt="version"></a>
   <a href="https://github.com/Jinkra/JMSL/releases"><img src="https://img.shields.io/github/downloads/Jinkra/JMSL/total?label=downloads&color=63d392&labelColor=141413&style=flat-square" alt="downloads"></a>
   <a href="#license"><img src="https://img.shields.io/static/v1?message=proprietary&label=license&color=ff4d29&labelColor=141413&style=flat-square" alt="license"></a>
+  <a href="https://github.com/Jinkra/JMSL/commits/main"><img src="https://img.shields.io/static/v1?label=maintained&message=actively%20updated&color=238636&labelColor=141413&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgMi41IDQgNS42djUuOWMwIDQuOSAzLjMgOC4zIDggMTAgNC43LTEuNyA4LTUuMSA4LTEwVjUuNnoiLz48cGF0aCBkPSJNOC4zIDEybDIuNiAyLjYgNC44LTUiLz48L3N2Zz4%3D&style=flat-square" alt="maintained: actively updated"></a>
 </p>
 
 JMSL sets up a Minecraft server network on Windows. It installs the Velocity proxy, assigns ports, adds cross-version and Bedrock support, and starts everything in order. After that, you use it for power, memory, opening hours and remote management.

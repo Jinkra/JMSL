@@ -17,6 +17,7 @@
   <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=%E3%83%90%E3%83%BC%E3%82%B8%E3%83%A7%E3%83%B3&color=ffda4d&labelColor=141413&style=flat-square" alt="バージョン"></a>
   <a href="https://github.com/Jinkra/JMSL/releases"><img src="https://img.shields.io/github/downloads/Jinkra/JMSL/total?label=%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89&color=63d392&labelColor=141413&style=flat-square" alt="ダウンロード"></a>
   <a href="#ライセンス"><img src="https://img.shields.io/static/v1?message=%E7%8B%AC%E8%87%AA&label=%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9&color=ff4d29&labelColor=141413&style=flat-square" alt="ライセンス"></a>
+  <a href="https://github.com/Jinkra/JMSL/commits/main"><img src="https://img.shields.io/static/v1?label=%E9%95%B7%E6%9C%9F%E3%83%A1%E3%83%B3%E3%83%86%E3%83%8A%E3%83%B3%E3%82%B9&message=%E7%B6%99%E7%B6%9A%E7%9A%84%E3%81%AB%E6%9B%B4%E6%96%B0%E4%B8%AD&color=238636&labelColor=141413&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgMi41IDQgNS42djUuOWMwIDQuOSAzLjMgOC4zIDggMTAgNC43LTEuNyA4LTUuMSA4LTEwVjUuNnoiLz48cGF0aCBkPSJNOC4zIDEybDIuNiAyLjYgNC44LTUiLz48L3N2Zz4%3D&style=flat-square" alt="長期メンテナンス：継続的に更新中"></a>
 </p>
 
 JMSL は、Windows 上に Minecraft のサーバーネットワークを作るツールです。Velocity プロキシの導入、ポートの割り当て、異なるバージョンや統合版への対応を済ませ、順番に起動します。その後の起動と停止、メモリ、公開時間、リモート管理にも使えます。
@@ -201,7 +202,7 @@ JMSL は、Windows 上に Minecraft のサーバーネットワークを作る�
 
 ## 時間指定の公開
 
-ロビー以外のサーバーに、公開する時間を分単位で設定できます。時刻は**北京時間（UTC+8、日本時間より 1 時間遅い）**です。ランチャーとパネルのどちらで変えても同じ設定になります。
+ロビー以外のサーバーに、公開する時間を分単位で設定できます。時刻は**北京時間**（UTC+8、日本時間より 1 時間遅い）です。ランチャーとパネルのどちらで変えても同じ設定になります。
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="images/ui/ja/hours-1-dark.svg"><img src="images/ui/ja/hours-1-light.svg" width="264" alt="時刻どおりに起動: 自動で起動し、 ロビーに知らせる"></picture>

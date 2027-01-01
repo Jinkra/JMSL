@@ -17,6 +17,7 @@
   <a href="https://github.com/Jinkra/JMSL/releases/latest"><img src="https://img.shields.io/github/v/release/Jinkra/JMSL?label=%E7%89%88%E6%9C%AC&color=ffda4d&labelColor=141413&style=flat-square" alt="版本"></a>
   <a href="https://github.com/Jinkra/JMSL/releases"><img src="https://img.shields.io/github/downloads/Jinkra/JMSL/total?label=%E4%B8%8B%E8%BC%89&color=63d392&labelColor=141413&style=flat-square" alt="下載"></a>
   <a href="#授權條款"><img src="https://img.shields.io/static/v1?message=%E5%B0%88%E6%9C%89&label=%E6%8E%88%E6%AC%8A%E6%A2%9D%E6%AC%BE&color=ff4d29&labelColor=141413&style=flat-square" alt="授權條款"></a>
+  <a href="https://github.com/Jinkra/JMSL/commits/main"><img src="https://img.shields.io/static/v1?label=%E9%95%B7%E6%9C%9F%E7%B6%AD%E8%AD%B7&message=%E6%8C%81%E7%BA%8C%E6%9B%B4%E6%96%B0%E4%B8%AD&color=238636&labelColor=141413&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgMi41IDQgNS42djUuOWMwIDQuOSAzLjMgOC4zIDggMTAgNC43LTEuNyA4LTUuMSA4LTEwVjUuNnoiLz48cGF0aCBkPSJNOC4zIDEybDIuNiAyLjYgNC44LTUiLz48L3N2Zz4%3D&style=flat-square" alt="長期維護：持續更新中"></a>
 </p>
 
 JMSL 是 Windows 上的 Minecraft 群組伺服器部署工具。它替你架好 Velocity 代理、分配連接埠、接通跨版本和基岩版，再依序啟動。之後的啟動和停止、記憶體、定時開放和遠端管理也都用它。
